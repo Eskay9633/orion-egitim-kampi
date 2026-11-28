@@ -220,8 +220,11 @@ def komut_diyaloglari(n: int, seed: int = 11) -> list[dict]:
     return rows
 
 
-def orion(out: Path, n_komut: int = 60_000) -> dict:
-    a, k = ajan_diyaloglari(), komut_diyaloglari(n_komut)
+def orion(out: Path, n_komut: int = 0) -> dict:
+    # 2026-11-28: komut "iş mi, sohbet mi" satırları varsayılan KAPALI. 40.727 satırla diyalog-orion'un %99,8'iydi ve sohbet
+    # beyni gerçek sorulara cevap yerine etiket söylüyordu ("Bu bir iş değil; sohbet ya da soru. Cevaplarım.", sınav
+    # örnekleri). Ayırmayı komut beyni yapar; sohbet beyni yalnız sohbet sorularında çağrılır.
+    a, k = ajan_diyaloglari(), (komut_diyaloglari(n_komut) if n_komut > 0 else [])
     with gzip.open(out, "wt", encoding="utf-8") as f:
         for r in a + k:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -233,7 +236,7 @@ def main(argv=None) -> None:
     ap.add_argument("out")
     ap.add_argument("--cache", default="work/yeniveri-cache")
     ap.add_argument("--skip-sentetik", action="store_true")
-    ap.add_argument("--n-komut", type=int, default=60_000)
+    ap.add_argument("--n-komut", type=int, default=0, help="komut ayırma satırı (varsayılan 0: kapalı, bkz. orion())")
     a = ap.parse_args(argv)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
