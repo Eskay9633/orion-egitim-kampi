@@ -57,3 +57,63 @@ def test_xcopa_dialogs():
     out = bilgi.xcopa_dialogs(rows)
     assert len(out) == 1 and out[0]["a"] == "Daha olası sonucu: Musluktan su aktı."
     assert "sonucu hangisi" in out[0]["q"] and out[0]["license"] in __import__("orion_core.chat", fromlist=["x"]).EXTRA_LICENSES
+
+
+# ------------------------------------------------------------------ 2026-11-28: veri açığı
+def test_new_wikidata_families():
+    assert bilgi._acc("Tutunamayanlar") == "Tutunamayanlar'ı" and bilgi._acc("Kuyucaklı Yusuf") == "Kuyucaklı Yusuf'u"
+    lang = bilgi.language_dialogs([{"cL": "Japonya", "lL": "Japonca"}, {"cL": "İsviçre", "lL": "Almanca"}, {"cL": "İsviçre", "lL": "Fransızca"}])
+    assert any(r["a"] == "Japonya'nın resmî dili Japonca." for r in lang) and any("resmî dilleri: Almanca, Fransızca" in r["a"] for r in lang)
+    nb = bilgi.neighbor_dialogs([{"cL": "Türkiye", "nL": "Yunanistan"}, {"cL": "Türkiye", "nL": "Gürcistan"}])
+    assert any("Gürcistan, Yunanistan" in r["a"] for r in nb)
+    bk = bilgi.book_dialogs([{"bL": "Tutunamayanlar", "aL": "Oğuz Atay"}])
+    assert any(r["q"] == "Tutunamayanlar'ı kim yazdı?" and "Oğuz Atay" in r["a"] for r in bk)
+    fl = bilgi.film_dialogs([{"fL": "Eşkıya", "dL": "Yavuz Turgul", "y": "1996"}])
+    assert any("1996" in r["a"] for r in fl) and any("Yavuz Turgul" in r["a"] for r in fl)
+    cl = bilgi.club_dialogs([{"kL": "Göztepe", "sL": "İzmir", "y": "1925"}])
+    assert any(r["a"] == "Göztepe 1925 yılında kuruldu." for r in cl)
+    un = bilgi.university_dialogs([{"uL": "Ege Üniversitesi", "sL": "İzmir ili"}])
+    assert un[0]["a"] == "Ege Üniversitesi İzmir'de bulunur."
+    for r in lang + nb + bk + fl + cl + un:
+        assert r["license"] == "cc0-1.0" and r["training_allowed"] is True
+
+
+def test_wiki_reading_only_when_answer_in_text():
+    ext = {"https://tr.wikipedia.org/wiki/E%C5%9Fk%C4%B1ya": "Eşkıya, 1996 yapımı, Yavuz Turgul'un yönettiği bir Türk filmidir. Şener Şen oynar.",
+           "https://tr.wikipedia.org/wiki/Bos": None}
+    facts = bilgi.wiki_facts([], [{"fL": "Eşkıya", "dL": "Yavuz Turgul", "y": "1996", "art": "https://tr.wikipedia.org/wiki/E%C5%9Fk%C4%B1ya"},
+                                  {"fL": "Boş", "dL": "Kimse", "y": "2000", "art": "https://tr.wikipedia.org/wiki/Bos"}], [], [], [])
+    items = bilgi.wiki_context_items(facts, fetch=lambda a: ext.get(a), pause=0)
+    assert {q for _, q, _ in items} == {"Eşkıya filminin yönetmeni kim?", "Eşkıya filmi hangi yıl çıktı?"}
+    assert all("Eşkıya" in c for c, _, _ in items)
+
+
+def test_squad_license_gate_and_negatives():
+    assert bilgi.hf_license("x", getter=lambda u: b'{"cardData":{"license":"cc-by-sa-4.0"}}') == "cc-by-sa-4.0"
+    assert bilgi.hf_license("x", getter=lambda u: b'{"cardData":{}}') is None
+    assert bilgi.hf_license("x", getter=lambda u: (_ for _ in ()).throw(OSError())) is None
+    items = [{"context": "Ankara, Türkiye'nin başkentidir. Şehir İç Anadolu'dadır.", "question": "Türkiye'nin başkenti hangi şehirdir ki?",
+              "answers": {"text": ["Ankara"]}},
+             {"context": "Kediler evcil hayvanlardır.", "question": "Kedilerin kaç bacağı var acaba?", "answers": {"text": []}}]
+    rows = bilgi.squad_context_dialogs(items, random.Random(1), "cc-by-sa-4.0")
+    pos = [r for r in rows if r["source"] == "squad-tr"]
+    neg = [r for r in rows if r["source"] == "squad-tr-yok"]
+    assert pos and pos[0]["a"] == "Ankara." and "Ankara" in pos[0]["bilgi"]
+    assert neg and "araştır" in neg[0]["a"]
+    assert all(r["license"] == "cc-by-sa-4.0" for r in rows)
+
+
+def test_live_info_never_invents(tmp_path):
+    rows = bilgi.live_info_dialogs(random.Random(2), n_ctx=50)
+    plain = [r for r in rows if "bilgi" not in r]
+    assert plain and all(any(w in r["a"] for w in ("bakayım", "kontrol edeyim", "araştırayım", "bakıp")) for r in plain)
+    assert all(not any(ch.isdigit() for ch in r["a"]) for r in plain)  # bilgi yokken sayı söylenmez
+    ctx = [r for r in rows if "bilgi" in r]
+    assert all(r["a"].startswith("Bulduğum bilgiye göre") for r in ctx)
+    # Ek diyalog yükleyicisinden geçer (lisans orion-kendi, training_allowed)
+    f = tmp_path / "g.jsonl.gz"
+    with gzip.open(f, "wt", encoding="utf-8") as g:
+        for r in rows:
+            g.write(json.dumps(r, ensure_ascii=False) + "\n")
+    texts, st = chat.extra_dialogues(str(f), tmp_path / "c")
+    assert len(texts) >= len(rows) * 0.9, st
