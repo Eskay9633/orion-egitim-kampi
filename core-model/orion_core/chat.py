@@ -708,9 +708,13 @@ def clean_reply(raw: str) -> str:
     return s.split(f"\n{u}")[0].split(f"\n{b}")[0].strip()
 
 
+REPEAT_PENALTY = 1.15  # Kotlin ChatBrain.REPEAT_PENALTY ile aynı (2026-11-28); son REPEAT_WINDOW belirteç
+REPEAT_WINDOW = 64
+
+
 @torch.no_grad()
 def generate(model: TinyGpt, bpe: BPE, text: str, max_new: int = 80, temperature: float = 0.0, top_k: int = 40,
-             seed: int = 0) -> str:
+             seed: int = 0, repeat_penalty: float = REPEAT_PENALTY) -> str:
     # üreteç modelle aynı aygıtta olmalı (ekran kartında örneklemede "Expected a 'cuda' device type" hatası)
     g = torch.Generator(device=next(model.parameters()).device).manual_seed(seed)
     ids = [BOS] + bpe.encode(text)
@@ -719,6 +723,10 @@ def generate(model: TinyGpt, bpe: BPE, text: str, max_new: int = 80, temperature
     for _ in range(max_new):
         x = torch.tensor([ids[-model.config.ctx:]], device=next(model.parameters()).device)
         logits = model(x)[0, -1]
+        if repeat_penalty > 1 and out:
+            logits = logits.clone()
+            for t in set(out[-REPEAT_WINDOW:]):
+                logits[t] = logits[t] / repeat_penalty if logits[t] > 0 else logits[t] * repeat_penalty
         if temperature <= 0:
             nxt = int(torch.argmax(logits))
         else:

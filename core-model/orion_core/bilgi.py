@@ -432,7 +432,7 @@ def wiki_extract(article_url: str) -> str | None:
         return None
 
 
-def wiki_context_items(facts: list[tuple[str, str, str, str]], fetch=wiki_extract, limit: int = 3000, pause: float = 0.05) -> list[tuple[str, str, str]]:
+def wiki_context_items(facts: list[tuple[str, str, str, str]], fetch=wiki_extract, limit: int = 3000, pause: float = 0.05) -> list[tuple[str, str, str, str]]:
     """facts: (madde adresi, soru, cevap, cevabın metinde aranacak hâli). Cevap özette geçiyorsa (bağlam penceresi, soru,
     cevap) üçlüsü; geçmiyorsa atlanır (uydurma eşleşme yok)."""
     import time
@@ -449,7 +449,27 @@ def wiki_context_items(facts: list[tuple[str, str, str, str]], fetch=wiki_extrac
             continue
         ctx = answer_window(ext, needle, max_chars=MAX_LINE - len(PREFIX))
         if ctx:
-            out.append((ctx, q, a))
+            out.append((ctx, q, a, needle))
+    return out
+
+
+def wiki_dialogs(items: list[tuple[str, str, str, str]], rng: random.Random, neg_frac: float = 0.3) -> list[dict]:
+    """(bağlam, soru, cevap cümlesi, cevabın metindeki hâli) → "Bilgi:" satırlı diyalog. Cevap cümle hâlindedir; şart,
+    cevabın ÖZÜNÜN satırda geçmesi. Bir kısmına başka maddenin özeti verilir: orada öz geçmiyorsa "bilmiyorum, araştırayım"."""
+    from .knowledge_line import NO_INFO, PREFIX, knowledge_line
+    lines = [knowledge_line(c) for c, _, _, _ in items]
+    out = []
+    for i, ((ctx, q, a, needle), line) in enumerate(zip(items, lines)):
+        if line is None or needle not in line:
+            continue
+        out.append({"bilgi": line[len(PREFIX):], "q": q, "a": a, "source": "vikipedi-okuma", "license": "cc-by-sa-4.0",
+                    "training_allowed": True})
+        if rng.random() < neg_frac and len(items) > 1:
+            j = rng.randrange(len(items))
+            other = lines[j]
+            if j != i and other and needle not in other:
+                out.append({"bilgi": other[len(PREFIX):], "q": q, "a": rng.choice(NO_INFO), "source": "vikipedi-okuma-yok",
+                            "license": "cc-by-sa-4.0", "training_allowed": True})
     return out
 
 
@@ -584,13 +604,11 @@ def _q(key: str, q: str) -> list[dict]:
 
 
 def _wiki_rows(rng: random.Random) -> list[dict]:
-    from .knowledge_line import context_dialogs
     facts = wiki_facts(_q("book", Q_BOOK), _q("film", Q_FILM), _q("club", Q_CLUB), _q("uni", Q_UNI), _q("cart", Q_COUNTRY_ART))
     rng.shuffle(facts)
-    rows = context_dialogs(wiki_context_items(facts), rng, neg_frac=0.3)
-    for r in rows:
-        r["source"] = r["source"].replace("bilgi-satiri", "vikipedi-okuma")
-    return rows
+    items = wiki_context_items(facts)
+    print(f"bilgi: vikipedi {len(facts)} gerçek, {len(items)} özette doğrulandı", flush=True)
+    return wiki_dialogs(items, rng)
 
 
 SQUAD_REPO = "boun-tabi/squad_tr"

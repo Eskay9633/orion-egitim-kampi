@@ -84,8 +84,12 @@ def test_wiki_reading_only_when_answer_in_text():
     facts = bilgi.wiki_facts([], [{"fL": "Eşkıya", "dL": "Yavuz Turgul", "y": "1996", "art": "https://tr.wikipedia.org/wiki/E%C5%9Fk%C4%B1ya"},
                                   {"fL": "Boş", "dL": "Kimse", "y": "2000", "art": "https://tr.wikipedia.org/wiki/Bos"}], [], [], [])
     items = bilgi.wiki_context_items(facts, fetch=lambda a: ext.get(a), pause=0)
-    assert {q for _, q, _ in items} == {"Eşkıya filminin yönetmeni kim?", "Eşkıya filmi hangi yıl çıktı?"}
-    assert all("Eşkıya" in c for c, _, _ in items)
+    assert {q for _, q, _, _ in items} == {"Eşkıya filminin yönetmeni kim?", "Eşkıya filmi hangi yıl çıktı?"}
+    assert all("Eşkıya" in c for c, _, _, _ in items)
+    # Diyaloğa dönüşür (2026-11-28 ilk üretimde 0 çıkmıştı: tam cümle cevap metinde aranıyordu)
+    rows = bilgi.wiki_dialogs(items, random.Random(3), neg_frac=0)
+    assert len(rows) == 2 and all(r["source"] == "vikipedi-okuma" and "Eşkıya" in r["bilgi"] for r in rows)
+    assert {r["a"] for r in rows} == {"Eşkıya filminin yönetmeni Yavuz Turgul.", "Eşkıya filmi 1996 yılında gösterime girdi."}
 
 
 def test_squad_license_gate_and_negatives():
