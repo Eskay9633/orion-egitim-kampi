@@ -798,6 +798,13 @@ def _wiki_rows(rng: random.Random) -> list[dict]:
     return wiki_dialogs(items, rng)
 
 
+def _ajan_rows(rng: random.Random) -> list[dict]:
+    from . import ajan_veri
+    rows, st = ajan_veri.build_rows(rng)
+    print(f"bilgi: ajan {st}", flush=True)
+    return rows
+
+
 SQUAD_REPO = "boun-tabi/squad_tr"
 
 
@@ -826,6 +833,8 @@ def build(out: Path, seed: int = 7) -> dict:
                      ("kisiler", lambda: people_dialogs(_q("people", Q_PEOPLE), rng)[:15000]),
                      ("vikipedi-okuma", lambda: _wiki_rows(rng)), ("squad-tr", lambda: _squad_rows(rng)),
                      ("temel", basic_fact_dialogs), ("belirsiz", lambda: unsure_dialogs(rng)), ("yetenek", capability_dialogs),
+                     # 2026-11-29: ajan gelişim verisi (uzmanlık okuma, devretme, yöntem; ajan_veri.py)
+                     ("ajan", lambda: _ajan_rows(rng)),
                      ("guncel", lambda: live_info_dialogs(rng))]:
         try:
             got = fn()
