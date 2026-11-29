@@ -135,3 +135,18 @@ def test_people_basic_unsure_capability():
     assert cap and all("hatırlat" in r["a"].lower() or "çevir" in r["a"].lower() or "internet" in r["a"].lower() or "adres" in r["a"].lower() or "kripto" in r["a"].lower() for r in cap)
     ext = bilgi.wiki_extracts_batch  # ağ gerektirir; burada yalnız var olduğu denetlenir
     assert callable(ext)
+
+
+def test_wiki_extracts_batch_imports_ok(monkeypatch):
+    # 2026-11-29: işlev içindeki geç "import urllib.error" UnboundLocalError veriyordu (ajan verisi 0)
+    import json as _json
+    import urllib.request as _ur
+    from orion_core import bilgi as _b
+
+    class _R:
+        def read(self):
+            return _json.dumps({"query": {"pages": {"1": {"title": "Kedi", "extract": "Kedi bir hayvandır."}}}}).encode()
+
+    monkeypatch.setattr(_ur, "urlopen", lambda *a, **k: _R())
+    out = _b.wiki_extracts_batch(["https://tr.wikipedia.org/wiki/Kedi"], pause=0)
+    assert out["https://tr.wikipedia.org/wiki/Kedi"] == "Kedi bir hayvandır."

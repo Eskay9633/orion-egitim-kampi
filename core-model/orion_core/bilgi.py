@@ -16,6 +16,7 @@ import gzip
 import json
 import random
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -69,7 +70,6 @@ SPARQL_GAP = 65  # sn; testte 0
 
 def sparql(q: str) -> list[dict]:
     import time
-    import urllib.error
     url = SPARQL + "?" + urllib.parse.urlencode({"query": q, "format": "json"})
     req = urllib.request.Request(url, headers=UA)
     # Wikidata sorgu hizmeti zaman zaman dakikada bir isteğe iner (HTTP 429): bekleyip yeniden dene (en çok 4 kez)
@@ -81,7 +81,7 @@ def sparql(q: str) -> list[dict]:
             data = json.loads(urllib.request.urlopen(req, timeout=120).read(), strict=False)
             break
         except urllib.error.HTTPError as e:
-            if e.code != 429 or attempt == 5:
+            if e.code not in (429, 500, 502, 503, 504) or attempt == 5:
                 raise
             time.sleep(90)
     return [{k: v["value"] for k, v in b.items()} for b in data["results"]["bindings"]]
@@ -648,7 +648,6 @@ def wiki_extracts_batch(articles: list[str], pause: float = 0.2) -> dict[str, st
     out: dict[str, str | None] = {}
     titles = {a: urllib.parse.unquote(a.rsplit("/", 1)[-1]).replace("_", " ") for a in articles}
     items = list(titles.items())
-    import urllib.error
     for i in range(0, len(items), 20):
         grp = items[i:i + 20]
         q = urllib.parse.urlencode({"action": "query", "prop": "extracts", "exintro": 1, "explaintext": 1, "exlimit": 20,
@@ -853,7 +852,7 @@ def build(out: Path, seed: int = 7) -> dict:
             print(f"bilgi: {name} {len(got)} diyalog", flush=True)
         except Exception as e:  # bir kaynak inmezse diğerleri sürer
             stats[name] = f"atlandı: {e!r}"[:200]
-            if "429" in repr(e):
+            if any(c in repr(e) for c in ("429", "500", "502", "503", "504")):
                 retry.append((name, fn))
             print(f"bilgi: {name} atlandı: {e!r}", flush=True)
     # 2026-11-29: kısıtlamaya (429) takılanlar sonda bir kez daha (iki dakika bekleyip)
