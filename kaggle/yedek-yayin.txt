@@ -1,1 +1,1 @@
-44911721833  # 2026-11-21 21:20 UTC: 3. tur (270k), yeni kurala göre yeniden değerlendirilip yayınlansın
+46213041205  # 2026-11-29 08:32 UTC: v2 adım 537836 güvenlik tabanını geçti, Release 403 verdi; yedekten yayın
