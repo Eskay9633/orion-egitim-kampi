@@ -1,0 +1,1 @@
+2026-11-29 05:46 UTC: sahibin isteği — tek 2 saatlik oturum (yeni veri). Bitince yeni oturum açılmaz; sahip söyler.

@@ -1,1 +1,0 @@
-2026-11-28 22:54 UTC: sahibin isteği — tek 2 saatlik oturum başlatıldı (yeni veri). Bitince kendiliğinden yeni oturum açılmasın; sonuç toplanır ve yayınlanır. Yeni oturumu sahip söyler.

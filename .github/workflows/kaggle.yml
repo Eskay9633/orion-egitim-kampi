@@ -74,7 +74,7 @@ jobs:
           BASLAT=false; [ "${{ github.event_name }}" = "workflow_dispatch" ] && BASLAT=true
           BT=$(head -1 kaggle/baslat-istek.txt 2>/dev/null | tr -dc 0-9); NOW=$(date -u +%s)
           if [ -n "$BT" ] && [ $((NOW - BT)) -lt 1800 ] && [ $((NOW - BT)) -ge 0 ]; then BASLAT=true; fi
-          echo "elle başlatma: $BASLAT"
+          echo "elle başlatma: $BASLAT"; echo "baslat=$BASLAT" >> "$GITHUB_OUTPUT"
           case "$SURE" in ''|*[!0-9]*) SURE="";; esac
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"; echo "steps=$STEPS" >> "$GITHUB_OUTPUT"; echo "ceviri=${CEVIRI:-otomatik}" >> "$GITHUB_OUTPUT"
           echo "sure=$SURE" >> "$GITHUB_OUTPUT"
@@ -195,6 +195,10 @@ jobs:
         run: |
           if [ -f kaggle/beklet.txt ] && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
             echo "hold=true" >> "$GITHUB_OUTPUT"; echo "Bekletiliyor: $(head -1 kaggle/beklet.txt)"
+          # Tek oturum (2026-11-29): oturum çalışırken durmaz (beklet.txt'nin aksine orion_core'a dokunmaz), ama bitince
+          # zamanlanmış toplama yeni oturum AÇMAZ. Yalnız elle başlatma (baslat-istek / Run workflow) açar.
+          elif [ -f kaggle/tek-oturum.txt ] && [ "${{ steps.st.outputs.baslat }}" != "true" ] && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            echo "hold=true" >> "$GITHUB_OUTPUT"; echo "Tek oturum: sonuç toplanır, yeni oturum açılmaz ($(head -1 kaggle/tek-oturum.txt))"
           else echo "hold=false" >> "$GITHUB_OUTPUT"; fi
       - name: Yeni oturum başlat
         if: steps.hold.outputs.hold != 'true' && (steps.st.outputs.go == 'start' || steps.col.outputs.next == 'start')

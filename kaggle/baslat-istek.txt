@@ -1,2 +1,2 @@
-1795906230
-# 2026-11-28T22:50:30Z sahibin isteği: yeni veriyle (diyalog-bilgi 17.648, diyalog-orion temiz) 2 saatlik eğitim
+1795931188
+# 2026-11-29T05:46:28Z yeniden: önceki oturum beklet.txt yüzünden hazırlıkta durdu (hata bende)
