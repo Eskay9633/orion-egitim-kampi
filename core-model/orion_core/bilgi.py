@@ -648,12 +648,21 @@ def wiki_extracts_batch(articles: list[str], pause: float = 0.2) -> dict[str, st
     out: dict[str, str | None] = {}
     titles = {a: urllib.parse.unquote(a.rsplit("/", 1)[-1]).replace("_", " ") for a in articles}
     items = list(titles.items())
+    import urllib.error
     for i in range(0, len(items), 20):
         grp = items[i:i + 20]
         q = urllib.parse.urlencode({"action": "query", "prop": "extracts", "exintro": 1, "explaintext": 1, "exlimit": 20,
                                     "redirects": 1, "format": "json", "titles": "|".join(t for _, t in grp)})
         try:
-            raw = urllib.request.urlopen(urllib.request.Request(f"{WIKI_API}?{q}", headers={"User-Agent": UA["User-Agent"]}), timeout=60).read()
+            raw = None
+            for attempt in range(4):  # 2026-11-29: 429/5xx'te bekleyip yeniden dene (sessizce boş kalıyordu)
+                try:
+                    raw = urllib.request.urlopen(urllib.request.Request(f"{WIKI_API}?{q}", headers={"User-Agent": UA["User-Agent"]}), timeout=60).read()
+                    break
+                except urllib.error.HTTPError as e:
+                    if e.code not in (429, 500, 502, 503, 504) or attempt == 3:
+                        raise
+                    time.sleep(10 * (attempt + 1))
             data = json.loads(raw).get("query", {})
             norm = {n["from"]: n["to"] for n in data.get("normalized", []) + data.get("redirects", [])}
             by_title = {pg.get("title"): (pg.get("extract") or "").strip() or None for pg in (data.get("pages") or {}).values()}
@@ -664,6 +673,7 @@ def wiki_extracts_batch(articles: list[str], pause: float = 0.2) -> dict[str, st
             for a, _ in grp:
                 out[a] = None
         time.sleep(pause)
+    print(f"bilgi: vikipedi girişleri {sum(1 for v in out.values() if v)}/{len(out)} indi", flush=True)
     return out
 
 
@@ -820,6 +830,7 @@ def build(out: Path, seed: int = 7) -> dict:
     rng = random.Random(seed)
     rows: list[dict] = []
     stats: dict[str, object] = {}
+    retry: list = []
     for name, fn in [("ulkeler", lambda: country_dialogs(sparql(Q_COUNTRY), rng)), ("iller", lambda: province_dialogs(sparql(Q_PROVINCE))),
                      ("elementler", lambda: element_dialogs(sparql(Q_ELEMENT))),
                      ("xquad", lambda: xquad_dialogs(_records(_hf_get("google/xquad", "xquad.tr") or b"x.json\n[]"))),
@@ -830,11 +841,10 @@ def build(out: Path, seed: int = 7) -> dict:
                      ("diller", lambda: language_dialogs(_q("lang", Q_LANG))), ("komsular", lambda: neighbor_dialogs(_q("nb", Q_NEIGHBOR))),
                      ("kitaplar", lambda: book_dialogs(_q("book", Q_BOOK))), ("filmler", lambda: film_dialogs(_q("film", Q_FILM))),
                      ("kulupler", lambda: club_dialogs(_q("club", Q_CLUB))), ("universiteler", lambda: university_dialogs(_q("uni", Q_UNI))),
+                     ("ajan", lambda: _ajan_rows(rng)),
                      ("kisiler", lambda: people_dialogs(_q("people", Q_PEOPLE), rng)[:15000]),
                      ("vikipedi-okuma", lambda: _wiki_rows(rng)), ("squad-tr", lambda: _squad_rows(rng)),
                      ("temel", basic_fact_dialogs), ("belirsiz", lambda: unsure_dialogs(rng)), ("yetenek", capability_dialogs),
-                     # 2026-11-29: ajan gelişim verisi (uzmanlık okuma, devretme, yöntem; ajan_veri.py)
-                     ("ajan", lambda: _ajan_rows(rng)),
                      ("guncel", lambda: live_info_dialogs(rng))]:
         try:
             got = fn()
@@ -843,7 +853,20 @@ def build(out: Path, seed: int = 7) -> dict:
             print(f"bilgi: {name} {len(got)} diyalog", flush=True)
         except Exception as e:  # bir kaynak inmezse diğerleri sürer
             stats[name] = f"atlandı: {e!r}"[:200]
+            if "429" in repr(e):
+                retry.append((name, fn))
             print(f"bilgi: {name} atlandı: {e!r}", flush=True)
+    # 2026-11-29: kısıtlamaya (429) takılanlar sonda bir kez daha (iki dakika bekleyip)
+    import time as _t
+    for name, fn in retry:
+        _t.sleep(120)
+        try:
+            got = fn()
+            rows += got
+            stats[name] = len(got)
+            print(f"bilgi: {name} {len(got)} diyalog (ikinci deneme)", flush=True)
+        except Exception as e:
+            stats[name] = f"atlandı (iki deneme): {e!r}"[:200]
     rng.shuffle(rows)
     out.mkdir(parents=True, exist_ok=True)
     with gzip.open(out / "bilgi.jsonl.gz", "wt", encoding="utf-8") as f:
