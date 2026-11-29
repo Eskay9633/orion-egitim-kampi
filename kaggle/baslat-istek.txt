@@ -1,2 +1,2 @@
-1795931188
-# 2026-11-29T05:46:28Z yeniden: önceki oturum beklet.txt yüzünden hazırlıkta durdu (hata bende)
+1795995740
+# 2026-11-29T23:42:20Z sahibin isteği: uzun oturum (540 dk), yeni veri: diyalog-bilgi 47.438 + diyalog-kurgu 7.444

@@ -1,1 +1,1 @@
-dev 60000 otomatik 120
+dev 60000 otomatik
