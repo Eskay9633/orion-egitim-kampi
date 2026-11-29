@@ -121,3 +121,17 @@ def test_live_info_never_invents(tmp_path):
             g.write(json.dumps(r, ensure_ascii=False) + "\n")
     texts, st = chat.extra_dialogues(str(f), tmp_path / "c")
     assert len(texts) >= len(rows) * 0.9, st
+
+
+def test_people_basic_unsure_capability():
+    ppl = bilgi.people_dialogs([{"pL": "Oğuz Atay", "y": "1934", "bL": "İnebolu", "d": "Türk yazar"}], random.Random(1))
+    assert any(r["a"] == "Oğuz Atay 1934 yılında doğdu." for r in ppl) and any(r["a"] == "Oğuz Atay İnebolu'da doğdu." for r in ppl)
+    basic = bilgi.basic_fact_dialogs()
+    assert len(basic) > 150 and any(r["a"].startswith("Bir yılda 12 ay") for r in basic)
+    assert not any(dialogs.is_exam_question(r["q"]) for r in basic)  # sınav soruları birebir girmez
+    uns = bilgi.unsure_dialogs(random.Random(2), n_noise=50)
+    assert all(not any(c.isdigit() for c in r["a"]) for r in uns)  # geleceğe sayı uydurulmaz
+    cap = bilgi.capability_dialogs()
+    assert cap and all("hatırlat" in r["a"].lower() or "çevir" in r["a"].lower() or "internet" in r["a"].lower() or "adres" in r["a"].lower() or "kripto" in r["a"].lower() for r in cap)
+    ext = bilgi.wiki_extracts_batch  # ağ gerektirir; burada yalnız var olduğu denetlenir
+    assert callable(ext)

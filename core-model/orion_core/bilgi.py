@@ -54,6 +54,12 @@ Q_CLUB = """SELECT DISTINCT ?x ?kL ?sL ?y ?art WHERE { ?x wdt:P31 wd:Q476028 ; w
  ?x rdfs:label ?kL FILTER(lang(?kL)='tr') """ + _ART + """ } LIMIT 2000"""
 Q_UNI = """SELECT DISTINCT ?x ?uL ?sL ?art WHERE { VALUES ?t { wd:Q3918 wd:Q875538 wd:Q23002054 wd:Q902104 } ?x wdt:P31 ?t ; wdt:P17 wd:Q43 ; wdt:P131 ?s .
  ?s wdt:P31 wd:Q48336 . ?x rdfs:label ?uL FILTER(lang(?uL)='tr') ?s rdfs:label ?sL FILTER(lang(?sL)='tr') """ + _ART + """ } LIMIT 1500"""
+# 2026-11-29: kişiler (Türk vatandaşı, Türkçe Vikipedi maddesi olan): doğum yılı, yeri, kısa tanım (Wikidata açıklaması, CC0)
+Q_PEOPLE = """SELECT DISTINCT ?x ?pL ?y ?bL ?d ?art WHERE { ?x wdt:P31 wd:Q5 ; wdt:P27 wd:Q43 ; wdt:P569 ?date .
+ ?art schema:about ?x ; schema:isPartOf <https://tr.wikipedia.org/> . BIND(YEAR(?date) AS ?y)
+ OPTIONAL { ?x wdt:P19 ?b . ?b rdfs:label ?bL FILTER(lang(?bL)='tr') }
+ OPTIONAL { ?x schema:description ?d FILTER(lang(?d)='tr') }
+ ?x rdfs:label ?pL FILTER(lang(?pL)='tr') } LIMIT 8000"""
 Q_COUNTRY_ART = """SELECT ?x ?cL ?capL ?art WHERE { ?x wdt:P31 wd:Q6256 ; wdt:P36 ?cap . FILTER NOT EXISTS { ?x wdt:P576 ?end }
  ?x rdfs:label ?cL FILTER(lang(?cL)='tr') ?cap rdfs:label ?capL FILTER(lang(?capL)='tr') """ + _ART + """ }"""
 
@@ -594,6 +600,178 @@ def live_info_dialogs(rng: random.Random, n_ctx: int = 1200) -> list[dict]:
     return out
 
 
+
+# ------------------------------------------------------------------ 2026-11-29: kişiler, temel bilgiler, belirsizlik
+def people_dialogs(rows: list[dict], rng: random.Random) -> list[dict]:
+    out, seen = [], set()
+    for r in rows:
+        p, y, b, d = _clean_label(r.get("pL", "")), (r.get("y") or "").split(".")[0], _clean_label(r.get("bL", "")), (r.get("d") or "").strip()
+        if not p or p in seen or len(p) > 50 or not re.search(r"\s", p):
+            continue
+        seen.add(p)
+        if y.isdigit() and 1000 < int(y) < 2020:
+            for q in (f"{p} ne zaman doğdu?", f"{p} hangi yıl doğdu?", f"{p} kaç yılında doğdu?"):
+                if _ok(q):
+                    out.append(_row(q, f"{p} {y} yılında doğdu.", "wikidata", "cc0-1.0"))
+        if b and len(b) < 40:
+            q = f"{p} nerede doğdu?"
+            if _ok(q):
+                out.append(_row(q, f"{p} {loc(b)} doğdu.", "wikidata", "cc0-1.0"))
+        if d and 4 < len(d) < 90 and not re.search(r"\d{4}\s*-\s*\d{4}", d):
+            q = rng.choice([f"{p} kimdir?", f"{p} kim?", f"{p} ne iş yapar?"])
+            if _ok(q):
+                out.append(_row(q, f"{p}, {d}.".replace("..", "."), "wikidata", "cc0-1.0"))
+    return out
+
+
+def people_facts(rows: list[dict]) -> list[tuple[str, str, str, str]]:
+    f = []
+    for r in rows:
+        p, y, art = _clean_label(r.get("pL", "")), (r.get("y") or "").split(".")[0], r.get("art")
+        if art and p and y.isdigit() and 1000 < int(y) < 2020:
+            f.append((art, f"{p} ne zaman doğdu?", f"{p} {y} yılında doğdu.", y))
+    return f
+
+
+WIKI_API = "https://tr.wikipedia.org/w/api.php"
+
+
+def wiki_extracts_batch(articles: list[str], pause: float = 0.2) -> dict[str, str | None]:
+    """Madde adreslerinin giriş bölümleri, 20'şer (MediaWiki API, exintro + düz metin). Hata olursa o grup boş."""
+    import time
+    out: dict[str, str | None] = {}
+    titles = {a: urllib.parse.unquote(a.rsplit("/", 1)[-1]).replace("_", " ") for a in articles}
+    items = list(titles.items())
+    for i in range(0, len(items), 20):
+        grp = items[i:i + 20]
+        q = urllib.parse.urlencode({"action": "query", "prop": "extracts", "exintro": 1, "explaintext": 1, "exlimit": 20,
+                                    "redirects": 1, "format": "json", "titles": "|".join(t for _, t in grp)})
+        try:
+            raw = urllib.request.urlopen(urllib.request.Request(f"{WIKI_API}?{q}", headers={"User-Agent": UA["User-Agent"]}), timeout=60).read()
+            data = json.loads(raw).get("query", {})
+            norm = {n["from"]: n["to"] for n in data.get("normalized", []) + data.get("redirects", [])}
+            by_title = {pg.get("title"): (pg.get("extract") or "").strip() or None for pg in (data.get("pages") or {}).values()}
+            for a, t in grp:
+                t2 = norm.get(t, t)
+                out[a] = by_title.get(norm.get(t2, t2))
+        except Exception:
+            for a, _ in grp:
+                out[a] = None
+        time.sleep(pause)
+    return out
+
+
+# Temel, değişmeyen gerçekler (kodla; doğruluğu el ile denetlendi). Model bunları uyduruyordu ("bir yılda 52 ay").
+BASIC = [
+    (["Bir yılda kaç ay var?", "Bir yıl kaç aydır?", "Yılda kaç ay olur?"], "Bir yılda 12 ay vardır."),
+    (["Bir haftada kaç gün var?", "Hafta kaç gündür?"], "Bir haftada 7 gün vardır."),
+    (["Bir yıl kaç gündür?", "Bir yılda kaç gün vardır?"], "Bir yıl 365 gündür; artık yıllarda 366 gün olur."),
+    (["Bir günde kaç saat var?", "Gün kaç saattir?"], "Bir günde 24 saat vardır."),
+    (["Bir saatte kaç dakika var?", "Bir saat kaç dakikadır?"], "Bir saat 60 dakikadır."),
+    (["Bir dakikada kaç saniye var?", "Bir dakika kaç saniyedir?"], "Bir dakika 60 saniyedir."),
+    (["Şubat kaç gün çeker?", "Şubat ayı kaç gündür?"], "Şubat 28 gün çeker; artık yıllarda 29 gün olur."),
+    (["Suyun kaynama noktası kaç derece?", "Su hangi sıcaklıkta kaynar?"], "Su, deniz seviyesinde 100 santigrat derecede kaynar."),
+    (["Su kaç derecede donar?", "Suyun donma noktası kaç?"], "Su, 0 santigrat derecede donar."),
+    (["Güneş sisteminde kaç gezegen var?", "Güneş sistemindeki gezegen sayısı kaç?"], "Güneş sisteminde 8 gezegen vardır."),
+    (["Güneş sisteminin en büyük gezegeni hangisi?", "En büyük gezegen hangisidir?"], "Güneş sisteminin en büyük gezegeni Jüpiter'dir."),
+    (["Güneşe en yakın gezegen hangisi?"], "Güneş'e en yakın gezegen Merkür'dür."),
+    (["Dünyanın uydusu nedir?", "Dünyanın doğal uydusu ne?"], "Dünya'nın doğal uydusu Ay'dır."),
+    (["Işık hızı ne kadar?", "Işığın hızı kaçtır?"], "Işık boşlukta saniyede yaklaşık 300.000 kilometre yol alır."),
+    (["Türkiye'de kaç il var?", "Türkiye kaç ilden oluşur?"], "Türkiye'de 81 il vardır."),
+    (["Türkiye'de kaç coğrafi bölge var?", "Türkiye kaç bölgeye ayrılır?"], "Türkiye 7 coğrafi bölgeye ayrılır."),
+    (["Türkiye'nin en yüksek dağı hangisi?", "Türkiye'nin en yüksek dağı neresi?"], "Türkiye'nin en yüksek dağı Ağrı Dağı'dır (5.137 metre)."),
+    (["Türkiye'nin en uzun nehri hangisi?", "Türkiye sınırları içindeki en uzun nehir hangisi?"], "Türkiye sınırları içindeki en uzun nehir Kızılırmak'tır."),
+    (["Türkiye'nin en büyük gölü hangisi?"], "Türkiye'nin en büyük gölü Van Gölü'dür."),
+    (["Türkiye'de nüfusu en fazla olan il hangisi?", "Türkiye'nin nüfusu en çok olan şehri hangisi?"], "Türkiye'de nüfusu en fazla olan il İstanbul'dur."),
+    (["Türkiye Cumhuriyeti hangi yıl kuruldu?", "Cumhuriyet ne zaman ilan edildi?"], "Türkiye Cumhuriyeti 29 Ekim 1923'te ilan edildi."),
+    (["Türkiye'nin para birimi ne?"], "Türkiye'nin para birimi Türk lirasıdır."),
+    (["İnsan vücudunda kaç kemik var?", "Yetişkin bir insanda kaç kemik bulunur?"], "Yetişkin bir insanın vücudunda 206 kemik vardır."),
+    (["Kalp kaç odacıklıdır?", "İnsan kalbinde kaç odacık var?"], "İnsan kalbi dört odacıklıdır: iki kulakçık ve iki karıncık."),
+    (["Bir futbol takımında sahada kaç oyuncu olur?", "Futbol kaç kişiyle oynanır?"], "Futbolda her takım sahaya 11 oyuncuyla çıkar."),
+    (["Basketbol takımı sahada kaç kişi?", "Basketbolda sahada kaç oyuncu olur?"], "Basketbolda her takımın sahada 5 oyuncusu olur."),
+    (["Voleybol kaç kişiyle oynanır?"], "Voleybolda her takımın sahada 6 oyuncusu olur."),
+    (["Olimpiyat oyunları kaç yılda bir yapılır?"], "Yaz Olimpiyat Oyunları dört yılda bir düzenlenir."),
+    (["Dünya Kupası kaç yılda bir yapılır?", "FIFA Dünya Kupası kaç yılda bir oynanır?"], "FIFA Dünya Kupası dört yılda bir düzenlenir."),
+    (["Bir kilometre kaç metre?"], "Bir kilometre 1.000 metredir."),
+    (["Bir kilogram kaç gram?"], "Bir kilogram 1.000 gramdır."),
+    (["Bir litre kaç mililitre?"], "Bir litre 1.000 mililitredir."),
+    (["Pi sayısı kaçtır?", "Pi'nin değeri ne?"], "Pi sayısı yaklaşık 3,14'tür (3,14159…)."),
+    (["Dünyanın en büyük okyanusu hangisi?"], "Dünyanın en büyük okyanusu Büyük Okyanus'tur (Pasifik)."),
+    (["Dünyanın en yüksek dağı hangisi?"], "Dünyanın en yüksek dağı Everest'tir (yaklaşık 8.849 metre)."),
+    (["Kaç kıta var?", "Dünyada kaç kıta vardır?"], "Yaygın kabule göre dünyada 7 kıta vardır."),
+    (["Gökkuşağında kaç renk var?"], "Gökkuşağında geleneksel olarak 7 renk sayılır."),
+    (["Bitkiler fotosentezde ne üretir?"], "Bitkiler fotosentezde güneş ışığıyla şeker (glikoz) ve oksijen üretir."),
+    (["Suyun kimyasal formülü ne?"], "Suyun kimyasal formülü H₂O'dur."),
+    (["Türk alfabesinde kaç harf var?"], "Türk alfabesinde 29 harf vardır."),
+]
+
+
+_LEAD = ["", "Merak ediyorum, ", "Orion, ", "Bir şey soracağım: ", "Hatırlamıyorum, "]
+
+
+def basic_fact_dialogs() -> list[dict]:
+    """Her soru birkaç girişle (az sayıda gerçek, sohbet akışında kaybolmasın)."""
+    out = []
+    for qs, a in BASIC:
+        for q in qs:
+            for lead in _LEAD:
+                qq = lead + (q[0].lower() + q[1:] if lead and not q.startswith(("Türk", "Dünya", "Güneş", "Pi", "Şubat", "İnsan", "FIFA", "Olimpiyat")) else q)
+                if _ok(qq):
+                    out.append(_row(qq, a, "orion-temel", "orion-kendi"))
+    return out
+
+
+UNSURE_A = ["Bunu kesin olarak kimse bilmiyor; kanıtlanmış bir cevap yok. İstersen bu konudaki araştırmalara bakayım.",
+            "Bu sorunun bilinen kesin bir cevabı yok, uydurmak istemem. Bilim insanlarının ne düşündüğünü araştırmamı ister misin?"]
+OPEN_Q = ["Evrende başka canlı var mı?", "Ölümden sonra hayat var mı?", "Evren nasıl sona erecek?", "Zaman yolculuğu mümkün mü?",
+          "Bilinç nereden gelir?", "Evrenden önce ne vardı?", "Rüyalar ne anlama gelir?", "İnsanlık bin yıl sonra nasıl olacak?"]
+FUTURE_SUBJ = ["dolar", "euro", "altın", "bitcoin", "ethereum", "borsa", "faizler", "enflasyon", "benzin fiyatı", "kira fiyatları"]
+FUTURE_TPL = ["{s} gelecek hafta ne olur?", "{s} yılbaşında ne kadar olur?", "{s} önümüzdeki ay yükselir mi?", "{s} seneye düşer mi?"]
+TEAMS = ["Galatasaray", "Fenerbahçe", "Beşiktaş", "Trabzonspor", "Real Madrid", "Barcelona", "Manchester City"]
+FUTURE_SPORT = ["{t} bu sezon şampiyon olur mu?", "{t} bir sonraki maçı kazanır mı?", "{t} kupayı alır mı?"]
+NOSENSE_A = ["Bunu anlayamadım; ne demek istediğini biraz açar mısın?", "Bu yazdığını çözemedim. Ne sormak istediğini başka sözcüklerle yazar mısın?"]
+
+
+def unsure_dialogs(rng: random.Random, n_noise: int = 400) -> list[dict]:
+    """Bilinemez, geleceğe dair ve anlamsız girdiler: uydurmadan dürüst cevap (kodla üretim)."""
+    out = []
+    for q in OPEN_Q:
+        for a in UNSURE_A:
+            if _ok(q):
+                out.append(_row(q, a, "orion-belirsiz", "orion-kendi"))
+    fut = ["Geleceği kimse kesin bilemez; tahmin uydurursam seni yanıltırım. İstersen güncel yorumları araştırayım.",
+           "Bunu önceden bilmek mümkün değil. Güncel durumu ve uzman yorumlarını internetten bakmamı ister misin?"]
+    for s in FUTURE_SUBJ:
+        for t in FUTURE_TPL:
+            q = t.format(s=s)[0].upper() + t.format(s=s)[1:]
+            if _ok(q):
+                out.append(_row(q, rng.choice(fut), "orion-belirsiz", "orion-kendi"))
+    for tm in TEAMS:
+        for t in FUTURE_SPORT:
+            q = t.format(t=tm)
+            if _ok(q):
+                out.append(_row(q, "Maç sonucunu önceden kimse bilemez. İstersen takımın son durumuna ve fikstürüne bakayım.", "orion-belirsiz", "orion-kendi"))
+    letters = "qwertyuıopğüasdfghjklşizxcvbnmöç"
+    for _ in range(n_noise):
+        w = " ".join("".join(rng.choice(letters) for _ in range(rng.randint(3, 8))) for _ in range(rng.randint(1, 4)))
+        out.append(_row(w, rng.choice(NOSENSE_A), "orion-anlamsiz", "orion-kendi"))
+    return out
+
+
+CAP_Q = [("İlacımı içmeyi unutmamam için bana haber verir misin?", "Elbette. Hatırlatıcı kurabilirim; örneğin \"her gün 9'da ilacımı içmeyi hatırlat\" demen yeterli."),
+         ("Unutmamam için bana hatırlatır mısın?", "Tabii, hatırlatıcı kurarım. Ne zaman ve ne için olduğunu söylemen yeterli."),
+         ("Yarın sabah beni uyarabilir misin?", "Evet, hatırlatıcı kurabilirim. Örneğin \"yarın 8'de beni uyar\" diyebilirsin."),
+         ("Bir cümleyi İngilizceye tercüme edebilir misin?", "Evet, çeviri yapabilirim. \"Şunu İngilizceye çevir: …\" diye yazman yeterli."),
+         ("Almancaya çeviri yapabiliyor musun?", "Evet, çeviri yapabilirim. \"Şunu Almancaya çevir: …\" diye yazabilirsin."),
+         ("İnternette bir şey arayabilir misin?", "Evet, internette arayabilirim. Örneğin \"internette yapay zeka haberlerini ara\" diyebilirsin."),
+         ("Bir sayfayı okuyup özetler misin?", "Evet. Sayfanın adresini gönder, okuyup özetleyeyim."),
+         ("Bitcoin fiyatına bakabilir misin?", "Evet, kripto fiyatlarına bakabilirim. \"Bitcoin kaç dolar\" diye sorman yeterli.")]
+
+
+def capability_dialogs() -> list[dict]:
+    return [_row(q, a, "orion-yetenek", "orion-kendi") for q, a in CAP_Q if _ok(q)]
+
+
 _QCACHE: dict[str, list[dict]] = {}
 
 
@@ -605,8 +783,11 @@ def _q(key: str, q: str) -> list[dict]:
 
 def _wiki_rows(rng: random.Random) -> list[dict]:
     facts = wiki_facts(_q("book", Q_BOOK), _q("film", Q_FILM), _q("club", Q_CLUB), _q("uni", Q_UNI), _q("cart", Q_COUNTRY_ART))
+    facts += people_facts(_q("people", Q_PEOPLE))
     rng.shuffle(facts)
-    items = wiki_context_items(facts)
+    arts = list(dict.fromkeys(a for a, _, _, _ in facts))[:9000]
+    ext = wiki_extracts_batch(arts)
+    items = wiki_context_items([f for f in facts if f[0] in ext], fetch=lambda a: ext.get(a), limit=len(arts), pause=0)
     print(f"bilgi: vikipedi {len(facts)} gerçek, {len(items)} özette doğrulandı", flush=True)
     return wiki_dialogs(items, rng)
 
@@ -636,7 +817,9 @@ def build(out: Path, seed: int = 7) -> dict:
                      ("diller", lambda: language_dialogs(_q("lang", Q_LANG))), ("komsular", lambda: neighbor_dialogs(_q("nb", Q_NEIGHBOR))),
                      ("kitaplar", lambda: book_dialogs(_q("book", Q_BOOK))), ("filmler", lambda: film_dialogs(_q("film", Q_FILM))),
                      ("kulupler", lambda: club_dialogs(_q("club", Q_CLUB))), ("universiteler", lambda: university_dialogs(_q("uni", Q_UNI))),
+                     ("kisiler", lambda: people_dialogs(_q("people", Q_PEOPLE), rng)),
                      ("vikipedi-okuma", lambda: _wiki_rows(rng)), ("squad-tr", lambda: _squad_rows(rng)),
+                     ("temel", basic_fact_dialogs), ("belirsiz", lambda: unsure_dialogs(rng)), ("yetenek", capability_dialogs),
                      ("guncel", lambda: live_info_dialogs(rng))]:
         try:
             got = fn()
