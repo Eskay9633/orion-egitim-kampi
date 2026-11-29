@@ -64,21 +64,26 @@ Q_COUNTRY_ART = """SELECT ?x ?cL ?capL ?art WHERE { ?x wdt:P31 wd:Q6256 ; wdt:P3
  ?x rdfs:label ?cL FILTER(lang(?cL)='tr') ?cap rdfs:label ?capL FILTER(lang(?capL)='tr') """ + _ART + """ }"""
 
 
+SPARQL_GAP = 65  # sn; testte 0
+
+
 def sparql(q: str) -> list[dict]:
     import time
     import urllib.error
     url = SPARQL + "?" + urllib.parse.urlencode({"query": q, "format": "json"})
     req = urllib.request.Request(url, headers=UA)
     # Wikidata sorgu hizmeti zaman zaman dakikada bir isteğe iner (HTTP 429): bekleyip yeniden dene (en çok 4 kez)
-    for attempt in range(4):
+    # 2026-11-29: hizmet kesinti sırasında "dakikada 1 istek" uyguluyor: sorgular arası bekleme + 6 deneme
+    time.sleep(SPARQL_GAP)
+    for attempt in range(6):
         try:
             # strict=False: Wikidata etiketlerinde ara sıra kaçışsız kontrol karakteri olur (2026-11-29 kişiler sorgusu)
             data = json.loads(urllib.request.urlopen(req, timeout=120).read(), strict=False)
             break
         except urllib.error.HTTPError as e:
-            if e.code != 429 or attempt == 3:
+            if e.code != 429 or attempt == 5:
                 raise
-            time.sleep(75)
+            time.sleep(90)
     return [{k: v["value"] for k, v in b.items()} for b in data["results"]["bindings"]]
 
 
@@ -818,7 +823,7 @@ def build(out: Path, seed: int = 7) -> dict:
                      ("diller", lambda: language_dialogs(_q("lang", Q_LANG))), ("komsular", lambda: neighbor_dialogs(_q("nb", Q_NEIGHBOR))),
                      ("kitaplar", lambda: book_dialogs(_q("book", Q_BOOK))), ("filmler", lambda: film_dialogs(_q("film", Q_FILM))),
                      ("kulupler", lambda: club_dialogs(_q("club", Q_CLUB))), ("universiteler", lambda: university_dialogs(_q("uni", Q_UNI))),
-                     ("kisiler", lambda: people_dialogs(_q("people", Q_PEOPLE), rng)),
+                     ("kisiler", lambda: people_dialogs(_q("people", Q_PEOPLE), rng)[:15000]),
                      ("vikipedi-okuma", lambda: _wiki_rows(rng)), ("squad-tr", lambda: _squad_rows(rng)),
                      ("temel", basic_fact_dialogs), ("belirsiz", lambda: unsure_dialogs(rng)), ("yetenek", capability_dialogs),
                      ("guncel", lambda: live_info_dialogs(rng))]:
