@@ -1,0 +1,38 @@
+{"src": "akşam 7'de çöpü çıkarmayı hatırlat, sonra ethereum kaç tl bak", "cmds": ["reminder.set", "market.crypto"]}
+{"src": "bitcoin kaç dolar ve solana kaç dolar", "cmds": ["market.crypto", "market.crypto"]}
+{"src": "bugün takvimimde ne var, ardından hatırlatıcılarımı göster", "cmds": ["calendar.list", "reminder.list"]}
+{"src": "20 dakikalık zamanlayıcı kur ve mesajlarımı özetle", "cmds": ["timer.start", "msg.inbox"]}
+{"src": "yarın 8'de koşuya çıkmayı hatırlat ve cumartesi 11'de piknik ekle takvime", "cmds": ["reminder.set", "calendar.add"]}
+{"src": "not al: kira ödendi, sonra bitcoin ne durumda bak", "cmds": ["note.write", "market.crypto"]}
+{"src": "whatsapp mesajlarıma bak, ardından yarınki programımı göster", "cmds": ["msg.inbox", "calendar.list"]}
+{"src": "cuma 14:00'te sunum provası hatırlat ve 10 dakika geri sayım başlat", "cmds": ["reminder.set", "timer.start"]}
+{"src": "xrp kaç tl bak ve sonucu not al", "cmds": ["market.crypto", "note.write"], "step": {"1": {"text": "{onceki}"}}}
+{"src": "yarınki takvimime bak ve bunu notlarıma ekle", "cmds": ["calendar.list", "note.write"], "step": {"1": {"text": "{onceki}"}}}
+{"src": "hatırlatıcılarımı göster sonra bunu not al", "cmds": ["reminder.list", "note.write"], "step": {"1": {"text": "{onceki}"}}}
+{"src": "ethereum fiyatına bak ve bunu akşam 9'da bana hatırlat", "cmds": ["market.crypto", "reminder.set"], "step": {"1": {"text": "{onceki}"}}}
+{"src": "güneş panelleri hakkında araştırma yap ve özetini kaydet", "cmds": ["research.start", "note.write"], "step": {"1": {"text": "{onceki}"}}}
+{"src": "bitcoin kaç tl, 0,2 tanesi kaç eder", "cmds": ["market.crypto", "calc.eval"], "step": {"1": "calc"}}
+{"src": "solana fiyatına bak, 4 tane alsam kaç eder", "cmds": ["market.crypto", "calc.eval"], "step": {"1": "calc"}}
+{"src": "ethereum kaç dolar bak ve 3 tanesi ne tutar", "cmds": ["market.crypto", "calc.eval"], "step": {"1": "calc"}}
+{"src": "bitcoin 10 bin dolar düşerse haber ver", "cmds": ["market.crypto", "market.alert"], "step": {"1": "alert"}}
+{"src": "ethereum yüzde 12 yükselirse uyar", "cmds": ["market.crypto", "market.alert"], "step": {"1": "alert"}}
+{"src": "solana kaç dolar bak ve 20 dolar düşerse bildir", "cmds": ["market.crypto", "market.alert"], "step": {"1": "alert"}}
+{"src": "bitcoin fiyatına bak, yüzde 4 gerilerse haberim olsun", "cmds": ["market.crypto", "market.alert"], "step": {"1": "alert"}}
+{"src": "doge yüzde 30 artarsa haber ver", "cmds": ["market.crypto", "market.alert"], "step": {"1": "alert"}}
+{"src": "bitcoin 110 bin doların üstündeyse not al: biraz sat", "cmds": ["market.crypto", "note.write"], "step": {"1": "cond:above"}}
+{"src": "ethereum 3 bin doların altındaysa not al: almayı düşün", "cmds": ["market.crypto", "note.write"], "step": {"1": "cond:below"}}
+{"src": "solana 150 doları geçtiyse akşam 6'da kâr almayı hatırlat", "cmds": ["market.crypto", "reminder.set"], "step": {"1": "cond:above"}}
+{"src": "bitcoin düşüşteyse yarın 10'da piyasaya bakmayı hatırlat", "cmds": ["market.crypto", "reminder.set"], "step": {"1": "cond:down"}}
+{"src": "ethereum yükselişteyse not al: ethereum yükseliyor", "cmds": ["market.crypto", "note.write"], "step": {"1": "cond:up"}}
+{"src": "bugün doktor randevum varsa 12:30'da hatırlat", "cmds": ["calendar.list", "reminder.set"], "step": {"1": "cond:has"}}
+{"src": "bugün ingilizce dersim varsa 5 dakikalık sayaç kur", "cmds": ["calendar.list", "timer.start"], "step": {"1": "cond:has"}}
+{"src": "hiç hatırlatıcım yoksa akşam 9'da kitap okumayı hatırlat", "cmds": ["reminder.list", "reminder.set"], "step": {"1": "cond:none"}}
+{"src": "bekleyen hatırlatıcım varsa not al: hatırlatıcıları gözden geçir", "cmds": ["reminder.list", "note.write"], "step": {"1": "cond:some"}}
+{"src": "yarın 9'da dişçiyi ara diye hatırlat", "cmds": ["reminder.set"]}
+{"src": "not al: süt ve ekmek al", "cmds": ["note.write"]}
+{"src": "bitcoin 100 bin dolara çıkınca haber ver", "cmds": ["market.alert"]}
+{"src": "ethereum kaç tl", "cmds": ["market.crypto"]}
+{"src": "kahve ve çay hakkında araştırma yap", "cmds": ["research.start"]}
+{"src": "15 dakikalık zamanlayıcı kur", "cmds": ["timer.start"]}
+{"src": "annemle babamı aramayı yarın 10'da hatırlat", "cmds": ["reminder.set"]}
+{"src": "hatırlatıcılarımı göster", "cmds": ["reminder.list"]}

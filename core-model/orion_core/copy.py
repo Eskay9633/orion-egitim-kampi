@@ -68,16 +68,23 @@ def mark_target(bpe: BPE, src_ids: list[int], tgt: str) -> str:
         obj = json.loads(tgt)
     except json.JSONDecodeError:
         return tgt
+    def mark(args: dict) -> dict:
+        args = dict(args)
+        for k in COPY_KEYS:
+            v = args.get(k)
+            if isinstance(v, str):
+                mk = copy_marker(bpe, src_ids, v)
+                if mk:
+                    args[k] = mk
+        return args
+    # Plan hedefi (2026-11-28): her adımın argümanları aynı biçimde kopyalanır
+    if isinstance(obj, dict) and isinstance(obj.get("plan"), list):
+        obj["plan"] = [dict(st, args=mark(st["args"])) if isinstance(st, dict) and isinstance(st.get("args"), dict) else st
+                       for st in obj["plan"]]
+        return json.dumps(obj, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     if not isinstance(obj, dict) or not isinstance(obj.get("args"), dict):
         return tgt
-    args = dict(obj["args"])
-    for k in COPY_KEYS:
-        v = args.get(k)
-        if isinstance(v, str):
-            mk = copy_marker(bpe, src_ids, v)
-            if mk:
-                args[k] = mk
-    obj["args"] = args
+    obj["args"] = mark(obj["args"])
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
 
 

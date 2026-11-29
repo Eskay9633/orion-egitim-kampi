@@ -9,12 +9,22 @@ def test_all_generated_commands_validate():
         for ex in datagen.generate(3000, split, seed=1):
             if ex["task"] == "t2c":
                 obj = json.loads(ex["tgt"])
+                if "plan" in obj:  # cümle → plan (yalnız eğitimde): her adım geçerli bir komut
+                    assert split == "train" and 2 <= len(obj["plan"]) <= 3
+                    for st in obj["plan"]:
+                        args = dict(st["args"])
+                        if st.get("use", {}).get("kind") == "alert":
+                            args["price"] = 1
+                        if st.get("use", {}).get("kind") == "calc":
+                            args = {"expr": "0"}
+                        validate_request({"v": 1, "id": "x", "cmd": st["cmd"], "args": args})
+                    continue
                 validate_request({"v": 1, "id": "x", "cmd": obj["cmd"], "args": obj["args"]})
             assert ex["src"] and ex["tgt"]
 
 
 def test_every_command_covered():
-    seen = {json.loads(e["tgt"])["cmd"] for e in datagen.t2c_set(5000, "train", seed=2)}
+    seen = {json.loads(e["tgt"])["cmd"] for e in datagen.t2c_set(5000, "train", seed=2) if "plan" not in json.loads(e["tgt"])}
     assert seen == set(datagen.TEMPLATES)
 
 

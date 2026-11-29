@@ -110,6 +110,14 @@ def inf_accusative(inf: str) -> str | None:
     return None
 
 
+def acc_to_inf(acc: str) -> str:
+    """'su içmeyi' → 'su içmek' (inf_accusative'in tersi; ASCII yazım da: 'içmeyi'/'almayi'). Mastar değilse aynen."""
+    for suf, rep in (("meyi", "mek"), ("mayı", "mak"), ("mayi", "mak")):
+        if acc.endswith(suf):
+            return acc[: -len(suf)] + rep
+    return acc
+
+
 # --------------------------------------------------------------------------- bölme
 
 def split_pool(items: list, split: str) -> list:

@@ -769,6 +769,11 @@ def t2c_example(rng: random.Random, split: str = "train", noise: bool = True) ->
     return _t2c_example_once(rng, split, noise)
 
 
+def _plan_frac() -> float:
+    from . import plan_data as _P
+    return _P.PLAN_FRAC
+
+
 def _t2c_example_once(rng: random.Random, split: str, noise: bool) -> dict:
     cmds = list(WEIGHTS)
     cmd = rng.choices(cmds, weights=[WEIGHTS[c] for c in cmds])[0]
@@ -782,7 +787,11 @@ def _t2c_example_once(rng: random.Random, split: str, noise: bool) -> dict:
         cmd, tr, args = skill_example(rng)  # Tur 19 yeni beceri aileleri (yalnızca eğitim)
     elif r_train < CONTRAST_FRAC + IDENTITY_FRAC + SKILL_FRAC + REALGAP_FRAC:
         cmd, tr, args = realgap_example(rng)  # Tur 21 gerçek cümle açıkları (yalnızca eğitim)
-    elif r_train < CONTRAST_FRAC + IDENTITY_FRAC + SKILL_FRAC + REALGAP_FRAC + _V2.V2_FRAC:
+    elif r_train < CONTRAST_FRAC + IDENTITY_FRAC + SKILL_FRAC + REALGAP_FRAC + _plan_frac():
+        # Cümle → plan (2026-11-28): çok işli, koşullu ya da sonucu aktaran cümle tek komut değil plan olur (yalnız eğitim)
+        from . import plan_data as _P
+        return _P.plan_example(rng)
+    elif r_train < CONTRAST_FRAC + IDENTITY_FRAC + SKILL_FRAC + REALGAP_FRAC + _plan_frac() + _V2.V2_FRAC:
         # Veri seti v2 (2026-11-28): yeni kalıplar ya da sıradan bir örneğin telefonda yazılmış (hatalı, gündelik) hâli
         if rng.random() < 0.3:
             cmd, tr, args = _V2.new_pattern(rng)
@@ -872,6 +881,8 @@ def plan_for(req: dict) -> str:
 
 def plan_example(rng: random.Random, split: str = "train") -> dict:
     ex = t2c_example(rng, split, noise=False)
+    while "plan" in json.loads(ex["tgt"]):  # cümle → plan örneği (2026-11-28) iç plan görevine girmez
+        ex = t2c_example(rng, split, noise=False)
     req = json.loads(ex["tgt"])
     return {"task": "plan", "src": ex["tgt"], "tgt": plan_for(req)}
 
@@ -1368,6 +1379,21 @@ CRYPTO_ONE = ["{C} kaç {P}", "{C} fiyatı ne", "{C} ne durumda", "{C} kaç para
               "{C} fiyatına bak", "{C} ne kadar oldu"]
 CUR_WORDS = [("lira", "try"), ("TL", "try"), ("dolar", "usd"), ("euro", "eur")]
 
+# Tur 27 (2026-11-30, ölçüm): eğitim yalnız COINS'in ilk 12 adını görüyordu; test_iid'nin ayrılmış 4 coini (shiba, toncoin,
+# pepe, sui) iç dağılımda bile %18-20 doğrulukla "ask"/"reminder.set" sanılıyordu — model adı kopyalamayı öğrenmemişti.
+# Eğitimde yarı yarıya bu geniş GERÇEK coin listesinden çekilir (rastgele sözcük değil: "domates kaç TL" kripto sanılmasın).
+# Ayrılmış dört ad bu listede YOK (ölçü dürüst kalsın).
+EXTRA_COINS = ["aptos", "near", "arbitrum", "optimism", "injective", "render", "kaspa", "stellar", "monero", "cosmos",
+               "filecoin", "algorand", "hedera", "fantom", "celestia", "bonk", "floki", "worldcoin", "jupiter", "ondo",
+               "aave", "uniswap", "maker", "tezos", "iota", "zcash", "dash", "neo", "vechain", "theta", "gala", "sandbox",
+               "decentraland", "stacks", "mantle", "starknet", "polygon", "ethereum classic", "bitcoin cash", "kava",
+               "APT", "ARB", "OP", "INJ", "KAS", "XLM", "XMR", "ATOM", "FIL", "ALGO", "HBAR", "FTM", "TIA", "WLD", "JUP",
+               "AAVE", "UNI", "MKR", "XTZ", "ZEC", "VET", "SAND", "MANA", "STX", "ETC", "BCH", "LTC", "ADA", "SOL", "DOT"]
+
+
+def pick_coin(rng, sp):
+    return pick(rng, COINS, sp, lambda r: r.choice(EXTRA_COINS), 0.5)
+
 
 # EkBot fiyat alarmı (2026-11-13): "bitcoin 100 bin dolara çıkınca haber ver" → market.alert. Yön kelimesi varsa yazılır,
 # yoksa (ör. "... olunca haber ver") yürütücü anlık fiyata göre seçer. Para birimi yalnız lira denince yazılır (varsayılan usd).
@@ -1394,7 +1420,7 @@ def _alert_price(rng) -> tuple[int, str]:
 
 
 def g_alert(rng, sp, hf, hv):
-    coin = pick(rng, COINS, sp)
+    coin = pick_coin(rng, sp)
     price, ptxt = _alert_price(rng)
     to, bare, gen, acc, cur = rng.choice(ALERT_CUR)
     r = rng.random()
@@ -1419,8 +1445,8 @@ def g_crypto(rng, sp, hf, hv):
             w, c = rng.choice(CUR_WORDS)
             return f"{s}, {w} olarak", {"currency": c}
         return s, {}
-    # Rastgele kelime kullanılmaz: "domates kaç TL" kripto sorusu sanılmasın.
-    coin = pick(rng, COINS, sp)
+    # Rastgele kelime kullanılmaz: "domates kaç TL" kripto sorusu sanılmasın (geniş gerçek coin listesi: pick_coin).
+    coin = pick_coin(rng, sp)
     f = G.choose(rng, CRYPTO_ONE, sp, hf or hv)
     w, c = rng.choice(CUR_WORDS)
     args = {"coin": coin}
@@ -1639,12 +1665,23 @@ REPO_FIX_PATHS = ["README.md", "docs/KURULUM.md", "main.py", "src/index.js", "co
 REPO_FIX_VERBS = ["düzelt", "güncelle", "değiştir", "düzenle"]
 
 
+def random_repo_path(rng: random.Random) -> str:
+    """Tur 27: eğitim 7 sabit yol görüyordu; test_iid'nin ayrılmış yolları (docs/PROTOCOL.md, ci.yml...) %17 doğrulukla
+    kopyalanıyordu. Rastgele ama gerçekçi yol: klasör + ad + uzantı."""
+    d = rng.choice(["", "src/", "docs/", "lib/", "scripts/", "tests/", "app/src/main/", "core/", "web/", ".github/workflows/",
+                    "config/", "server/", "packages/ui/"])
+    name = rng.choice(["main", "index", "app", "utils", "settings", "router", "api", "README", "KILAVUZ", "setup", "deploy",
+                       "build", "styles", "models", "auth", "Notlar", "veri", "ayarlar", "Program", "test_api"])
+    ext = rng.choice([".md", ".py", ".kt", ".js", ".ts", ".yml", ".json", ".txt", ".kts", ".toml", ".css", ".html"])
+    return d + name + ext
+
+
 def g_code_repo(rng, sp, hf, hv):
     rep = pick(rng, REPOS, sp, random_repo, 0.85)
     x = pick(rng, REPO_FIX_THINGS, sp)
     v = G.choose(rng, REPO_FIX_VERBS, sp, hv)
     if rng.random() < 0.7:
-        pth = pick(rng, REPO_FIX_PATHS, sp)
+        pth = pick(rng, REPO_FIX_PATHS, sp, random_repo_path, 0.6)
         f = G.choose(rng, ["{R} deposunda {P} dosyasındaki {X} {V}", "{R} reposunda {P} içinde {X} {V}", "{R} {P} {X} {V}",
                            "{R} deposundaki {P} dosyasında {X} {V}", "{R} için {P} dosyasındaki {X} {V}"], sp, hf)
         tr = _fill(f, R=rep, P=pth, X=x, V=v)
@@ -2343,7 +2380,7 @@ def _fence() -> dict:
         from pathlib import Path
         base = Path(__file__).resolve().parents[2] / "shared" / "core-model"
         srcs = []
-        for name in ("handwritten-eval.jsonl", "blind-eval.jsonl", "ajan-sinavi.jsonl", "ajan-sinavi-2.jsonl"):
+        for name in ("handwritten-eval.jsonl", "blind-eval.jsonl", "ajan-sinavi.jsonl", "ajan-sinavi-2.jsonl", "ajan-sinavi-3.jsonl", "ajan-sinavi-4.jsonl", "plan-eval.jsonl"):
             p = base / name
             if p.exists():
                 srcs += [json.loads(x)["src"] for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
@@ -2378,7 +2415,7 @@ def skill_example(rng: random.Random, family: str | None = None) -> tuple[str, s
 # (resim arama, rezervasyon, çalma listesi, hava durumu) ve olumsuz/iptal cümleleri ("beni uyandırma", "alarmı iptal et")
 # bir işe çevriliyordu. Doğrusu: saatsiz gün → 09:00 (Kotlin TimeParser varsayılanı), yapılamayan istek → ask.
 # Değerler kendi listelerimizden; elle yazılmış/kör kümeler ve (hazırsa) MASSIVE/xSID değerlendirme cümleleri çitle dışlanır.
-REALGAP_FRAC = 0.10  # Tur 26: 0.08 → 0.10 (tüm ajanlar)
+REALGAP_FRAC = 0.12  # Tur 26: 0.08 → 0.10 (tüm ajanlar); Tur 27: 0.12 (eklenen 0.02 yalnız Tur 27 ailesine)
 
 GAP_INF = ["eczaneden ilaç almak", "kuzenimi aramak", "su faturasını yatırmak", "kargoyu teslim almak", "bisikleti tamir ettirmek",
            "anneannemi ziyaret etmek", "kütüphaneye kitap iade etmek", "arabayı yıkatmak", "ödevi teslim etmek",
@@ -2550,13 +2587,14 @@ def _gap_tur25(rng):
         x = rng.choice(T25_DAILY_X)
         verb = rng.choice(["hatırlat", "hatırlatır mısın", "her seferinde hatırlat"])
         tr = pre + f.replace("{k}", clk) + f" {x} {verb}"
-        return "reminder.set", tr, {"at": f"d+0@{hm}", "text": x, "repeat": "daily"}
+        # Tur 27: hedef metin mastar ("su içmek"); önceden "su içmeyi" yazılıyordu ve öteki ailelerle çelişiyordu
+        return "reminder.set", tr, {"at": f"d+0@{hm}", "text": G.acc_to_inf(x), "repeat": "daily"}
     if r < 0.32:
         tr_d, code = rng.choice(T25_WEEK)
         clk, hm = rng.choice(GAP_CLOCK)
         x = rng.choice(T25_WEEK_X)
         tr = pre + f"{tr_d} {clk} {x} hatırlat"
-        return "reminder.set", tr, {"at": f"{code}@{hm}", "text": x, "repeat": "weekly"}
+        return "reminder.set", tr, {"at": f"{code}@{hm}", "text": G.acc_to_inf(x), "repeat": "weekly"}
     if r < 0.55:
         tr_d, code = rng.choice(GAP_DAYS[:7])
         clk, hm = rng.choice(GAP_CLOCK)
@@ -2688,7 +2726,8 @@ def _t26_emma(rng):
         f, u = rng.choice(T26_EMMA_REL)
         n = rng.choice([5, 10, 15, 20, 30, 45]) if u == "m" else rng.choice([1, 2, 3, 4])
         x = rng.choice(T26_EMMA_X)
-        return "reminder.set", f.replace("{n}", str(n)).replace("{X}", x), {"at": f"+{n}{u}", "text": x}
+        # Tur 27: hedef metin mastar (bkz. _gap_tur25)
+        return "reminder.set", f.replace("{n}", str(n)).replace("{X}", x), {"at": f"+{n}{u}", "text": G.acc_to_inf(x)}
     tr, d = rng.choice(T26_EMMA_DAYQ)
     return "calendar.list", tr, {"day": d}
 
@@ -2735,6 +2774,87 @@ def _gap_tur26_once(rng):
     if cmd != "ask" and rng.random() < 0.45:
         tr = T26_NAMES[agent] + rng.choice([", ", " "]) + tr
     return cmd, tr, args
+
+
+# Tur 27 (2026-11-30, ölçüm: komut-s-…-a537836'ın elle yazılmış sınav ve iç dağılım yanlışları). Sınavın cümleleri DEĞİL
+# (çitli; söyleyişler farklı). Her alt aile tek bir ölçülmüş açığa karşılık gelir.
+T27_APPS_LIST = ["telefonda yüklü uygulamalar neler", "cihazımda hangi uygulamalar kurulu", "yüklü uygulamalarımı listele",
+                 "bu telefonda hangi programlar var", "kurulu uygulamaları say", "telefonuma neler yüklenmiş, uygulama olarak",
+                 "hangi uygulamalar yüklü bende", "telefondaki uygulamaları göster"]
+T27_ADVISE = ["sence nasıl daha iyi bir asistan olursun", "Orion'u daha iyi yapmak için ne önerirsin",
+              "daha iyi olman için ne yapmalıyız", "seni nasıl geliştirebiliriz", "kendinde neyi değiştirirdin",
+              "daha işe yarar olman için önerin ne", "asistan olarak nerede zayıfsın, nasıl düzelir"]
+T27_DISCOVER = ["limiti dolmayan bir API bul", "kotası bitmeyen ücretsiz bir servis bul", "sınırsız kullanımlı yeni bir API ara",
+                "kotası daha geniş bir yapay zeka servisi bul", "ücretsiz kotası olan başka bir sağlayıcı ara"]
+T27_DAYS = [("bugün", "d+0"), ("yarın", "d+1"), ("öbür gün", "d+2"), ("yarından sonra", "d+2")]
+T27_DAYQ = ["{D} randevum var mı", "{D} toplantım var mı", "{D} bir işim var mı", "{D} takvimimde bir şey var mı",
+            "{D} boş muyum", "{D} bir planım var mıydı"]
+T27_TOPICS = ["spor", "kira", "toplantı", "tatil", "yedek", "fatura", "diyet", "kitap", "proje", "araba", "sınav", "doktor"]
+T27_NOTEQ = ["notlarımdan {X} olanları getir", "notlarımdan {X} olanları aç", "notlarımda {X} olanları bul",
+             "{X} hakkında ne yazmıştım", "{X} ile ilgili ne not almıştım", "{X} konusunda yazdıklarımı göster",
+             "{X} diye not almış mıydım, bak"]
+T27_IMGQ = [("hatayı çöz", ["fotoğraftaki", "resimdeki", "ekran görüntüsündeki"]),
+            ("yazıyı çevir", ["fotoğraftaki", "resimdeki"]), ("sorunu açıkla", ["ekran görüntüsündeki", "fotoğraftaki"]),
+            ("bitkinin adını söyle", ["fotoğraftaki", "resimdeki"]), ("kodu incele", ["ekran görüntüsündeki"]),
+            ("tabloyu özetle", ["fotoğraftaki", "görseldeki"])]
+T27_PLACES = [("Kadıköy'ü", "Kadıköy"), ("Beşiktaş'ı", "Beşiktaş"), ("Taksim'i", "Taksim"), ("Ankara'yı", "Ankara"),
+              ("İzmir'i", "İzmir"), ("Bursa'yı", "Bursa"), ("Moda'yı", "Moda"), ("Karaköy'ü", "Karaköy"),
+              ("Bodrum'u", "Bodrum"), ("Eminönü'nü", "Eminönü")]
+T27_MAP_APPS = [("Haritalarda", "Haritalar"), ("Google Haritalar'da", "Google Haritalar"), ("Yandex'te", "Yandex")]
+T27_WEBQ = [("ikinci el telefon fiyatlarını", "ikinci el telefon fiyatları"), ("kiralık daire ilanlarını", "kiralık daire ilanları"),
+            ("uçak bileti fiyatlarını", "uçak bileti fiyatları"), ("hafta sonu hava durumunu", "hafta sonu hava durumu"),
+            ("yakındaki eczaneleri", "yakındaki eczaneler"), ("elektrikli araç menzillerini", "elektrikli araç menzilleri"),
+            ("konser tarihlerini", "konser tarihleri")]
+T27_WEBV = ["internette {Q} araştırıp bul", "internetten {Q} bulup getir", "webde {Q} araştır, bul", "internette {Q} bir ara bakalım"]
+T27_URLS = ["https://www.haberturk.com/ekonomi/altin-fiyatlari", "https://www.bbc.com/turkce/articles/c1234",
+            "https://www.cnnturk.com/teknoloji/yeni-telefon", "https://ornekblog.com/kahve-demleme",
+            "https://www.hurriyet.com.tr/spor/derbi-sonucu", "https://tr.wikipedia.org/wiki/Kuantum_bilgisayar"]
+T27_READ = ["şu sayfadaki yazıyı okuyup özetler misin {U}", "bu linkteki haberi okuyup anlat {U}",
+            "{U} şu haberi okuyup bana anlatır mısın", "şu adresteki makaleyi oku, ne diyor {U}"]
+
+
+def _gap_tur27(rng):
+    for _ in range(20):
+        cmd, tr, args = _gap_tur27_once(rng)
+        try:
+            validate_request({"v": 1, "id": "g", "cmd": cmd, "args": args})
+            return cmd, tr, args
+        except ProtocolError:
+            continue
+    return "app.list", rng.choice(T27_APPS_LIST), {}
+
+
+def _gap_tur27_once(rng):
+    r = rng.random()
+    if r < 0.08:
+        return "app.list", rng.choice(T27_APPS_LIST), {}
+    if r < 0.15:
+        return "self.advise", rng.choice(T27_ADVISE), {}
+    if r < 0.21:
+        return "provider.discover", rng.choice(T27_DISCOVER), {}
+    if r < 0.33:
+        d, code = rng.choice(T27_DAYS)
+        return "calendar.list", rng.choice(T27_DAYQ).replace("{D}", d), {"day": code}
+    if r < 0.47:
+        x = rng.choice(T27_TOPICS)
+        return "note.search", rng.choice(T27_NOTEQ).replace("{X}", x), {"query": x}
+    if r < 0.58:
+        q, pres = rng.choice(T27_IMGQ)
+        tr = f"{rng.choice(pres)} {q}" + rng.choice(["", " lütfen", ", hadi"])
+        return "image.analyze", tr, {"question": q, "uri": "content://orion/ek"}
+    if r < 0.68:
+        acc, base = rng.choice(T27_PLACES)
+        loc, app = rng.choice(T27_MAP_APPS)
+        return "app.open", f"{loc} {acc} {rng.choice(['göster', 'aç', 'bul'])}", {"name": app, "query": base}
+    if r < 0.76:
+        n = rng.choice([2, 3, 4, 5, 10])
+        tr = rng.choice([f"son {n} e-postamı göster", f"son {n} maili oku", f"en son gelen {n} e-postayı getir"])
+        return "mail.check", tr, {"count": n}
+    if r < 0.88:
+        acc, base = rng.choice(T27_WEBQ)
+        return "web.search", rng.choice(T27_WEBV).replace("{Q}", acc), {"query": base}
+    u = rng.choice(T27_URLS)
+    return "web.read", rng.choice(T27_READ).replace("{U}", u), {"url": u}
 
 
 def _gap_day_reminder(rng):
@@ -2789,6 +2909,11 @@ def _gap_ext_fenced(src: str) -> bool:
 def realgap_example(rng: random.Random) -> tuple[str, str, dict]:
     """(komut, cümle, argümanlar): yarısı saatsiz/gün sözlü hatırlatıcı, yarısı yapılamayan istek → ask."""
     for _ in range(30):
+        if rng.random() < 1 / 6:  # Tur 27: realgap'in 1/6'sı (≈ eklenen pay); diğer aileler eski paylarını korur
+            cmd, tr, args = _gap_tur27(rng)
+            if not _fenced(tr) and not _gap_ext_fenced(tr):
+                return cmd, tr, args
+            continue
         r = rng.random()
         # Tur 25: Emma ailesi %22 pay alır (sahibin önceliği); diğer aileler aynı sırayla daraldı
         # Tur 26: tüm ajanlar (öncelik Zoe, Emma, Mike) %30 pay; Tur 25 Emma ailesi %14

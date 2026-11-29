@@ -47,6 +47,45 @@ def load_handwritten(path: Path | None = None) -> list[dict]:
     return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
+PLAN_EVAL_PATH = SHARED / "core-model" / "plan-eval.jsonl"
+
+
+def load_plan_eval(path: Path | None = None) -> list[dict]:
+    p = path or PLAN_EVAL_PATH
+    if not p.exists():
+        return []
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def plan_hit(row: dict, out: str) -> bool:
+    """Plan sınavı: komut sırası tutmalı; işaretli adımda önceki sonucu kullanma / hesap / alarm / koşul türü de tutmalı.
+    Tek işli cümlede plan değil tek komut beklenir (beyin her şeyi plana çevirmesin)."""
+    try:
+        o = json.loads(out)
+    except (json.JSONDecodeError, TypeError):
+        return False
+    if not isinstance(o, dict):
+        return False
+    cmds = row["cmds"]
+    if len(cmds) == 1:
+        return "plan" not in o and o.get("cmd") == cmds[0]
+    plan = o.get("plan")
+    if not isinstance(plan, list) or [isinstance(st, dict) and st.get("cmd") for st in plan] != cmds:
+        return False
+    for k, want in (row.get("step") or {}).items():
+        st = plan[int(k)]
+        if isinstance(want, dict):
+            if any(st.get("args", {}).get(a) != v for a, v in want.items()):
+                return False
+        elif want in ("calc", "alert"):
+            if (st.get("use") or {}).get("kind") != want:
+                return False
+        elif want.startswith("cond:"):
+            if (st.get("cond") or {}).get("kind") != want[5:]:
+                return False
+    return True
+
+
 def handwritten_set_sha(rows: list[dict]) -> str:
     """Kümenin kimliği: (cümle, beklenen çıktı) çiftlerinin sırasıyla özeti. Meta alanlar (tarih, kaynak) kimliği
     değiştirmez; cümle ya da beklenen çıktı değişirse iki ölçüm artık aynı kümede yapılmamış sayılır."""
@@ -94,9 +133,9 @@ def run_eval(model_bin: Path, tok: Path, n_iid: int = 600, n_ood: int = 400, n_p
 
     confs: dict = {}
 
-    def gen(task: str, srcs: list[str], key: str | None = None) -> list[str]:
+    def gen(task: str, srcs: list[str], key: str | None = None, max_new: int = 96) -> list[str]:
         prompts = [prompt_ids(bpe, task, s) for s in srcs]
-        outs, conf = model.greedy_batch(prompts, EOS, PAD, max_new=96, batch=batch, with_conf=True)
+        outs, conf = model.greedy_batch(prompts, EOS, PAD, max_new=max_new, batch=batch, with_conf=True)
         if key:
             confs[key] = conf
         return [decode_output(bpe, p[2:-1], o) for p, o in zip(prompts, outs)]
@@ -132,6 +171,14 @@ def run_eval(model_bin: Path, tok: Path, n_iid: int = 600, n_ood: int = 400, n_p
         res["handwritten"] = {"exact": sum(hits) / len(hw), "n": len(hw), "set_sha256": handwritten_set_sha(hw),
                               "fails": [{"src": h["src"], "want": h["tgt"], "got": o}
                                         for h, o, ok in zip(hw, outs, hits) if not ok][:15]}
+
+    # Cümle → plan (2026-11-28): elle yazılmış plan sınavı, YALNIZCA RAPOR (kapıya girmez)
+    pe = load_plan_eval()
+    if pe:
+        outs = gen("t2c", [r["src"] for r in pe], None, max_new=160)
+        hits = [plan_hit(r, o) for r, o in zip(pe, outs)]
+        res["plan_eval"] = {"exact": sum(hits) / len(pe), "n": len(pe),
+                            "fails": [{"src": r["src"], "want": r["cmds"], "got": o} for r, o, h in zip(pe, outs, hits) if not h][:15]}
 
     # Gerçek Türkçe cümleler (MASSIVE dev+test, xSID valid+test): YALNIZCA RAPOR, kapı/taban eşiklerine girmez.
     from . import massive
@@ -287,6 +334,8 @@ def main(argv=None) -> None:
     print(f"plan: {res['plan']['exact']:.3f}  cevap: {res['ans']['exact']:.3f}")
     if "handwritten" in res:
         print(f"elle yazılmış (yalnızca rapor): {res['handwritten']['exact']:.3f} ({res['handwritten']['n']} örnek)")
+    if "plan_eval" in res:
+        print(f"cümle → plan (yalnızca rapor): {res['plan_eval']['exact']:.3f} ({res['plan_eval']['n']} örnek)")
     for name in EXT_SETS:
         e = res.get(name, {})
         if "exact" in e:

@@ -164,7 +164,8 @@ def test_train_labels_consistent():
     """Aynı cümle eğitimde iki farklı komuta etiketlenmez (model çelişkili veriyle yanlış iş öğrenir)."""
     by_src: dict = {}
     for e in datagen.t2c_set(20000, "train", seed=41):
-        by_src.setdefault(e["src"], set()).add(json.loads(e["tgt"])["cmd"])
+        o = json.loads(e["tgt"])
+        by_src.setdefault(e["src"], set()).add(o.get("cmd") or "plan:" + ",".join(st["cmd"] for st in o["plan"]))
     bad = {s: c for s, c in by_src.items() if len(c) > 1}
     assert not bad, list(bad.items())[:5]
 

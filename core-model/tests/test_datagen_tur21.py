@@ -26,6 +26,9 @@ def test_realgap_valid_and_fenced():
             pass  # Tur 24 (şema validate_request ile denetlendi)
         elif cmd in ("calendar.add", "timer.start", "reminder.list"):
             pass  # Tur 25 Emma ailesi (test_datagen_tur25)
+        elif cmd in ("app.list", "self.advise", "provider.discover", "image.analyze", "app.open", "mail.check", "web.search",
+                     "web.read"):
+            pass  # Tur 27 ailesi (test_datagen_tur27)
         elif cmd != "msg.inbox":
             # Tur 26: tüm ajanların komutları (şema validate_request ile denetlendi)
             assert cmd in {c for cs in datagen.T26_AGENT_CMDS.values() for c in cs} | {"ask"}

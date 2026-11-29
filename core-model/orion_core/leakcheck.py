@@ -14,7 +14,7 @@ from pathlib import Path
 from . import datagen
 from .massive import EVAL_FILES, EXTRA_TRAIN_FILES, SHARED, TRAIN_FILE, norm_key
 
-REPO_SETS = ("handwritten-eval.jsonl", "blind-eval.jsonl", "ajan-sinavi.jsonl", "ajan-sinavi-2.jsonl")
+REPO_SETS = ("handwritten-eval.jsonl", "blind-eval.jsonl", "ajan-sinavi.jsonl", "ajan-sinavi-2.jsonl", "ajan-sinavi-3.jsonl", "ajan-sinavi-4.jsonl", "plan-eval.jsonl")
 NEAR = 0.8
 
 
