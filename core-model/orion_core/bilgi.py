@@ -72,7 +72,8 @@ def sparql(q: str) -> list[dict]:
     # Wikidata sorgu hizmeti zaman zaman dakikada bir isteğe iner (HTTP 429): bekleyip yeniden dene (en çok 4 kez)
     for attempt in range(4):
         try:
-            data = json.loads(urllib.request.urlopen(req, timeout=120).read())
+            # strict=False: Wikidata etiketlerinde ara sıra kaçışsız kontrol karakteri olur (2026-11-29 kişiler sorgusu)
+            data = json.loads(urllib.request.urlopen(req, timeout=120).read(), strict=False)
             break
         except urllib.error.HTTPError as e:
             if e.code != 429 or attempt == 3:
