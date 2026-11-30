@@ -2415,7 +2415,7 @@ def skill_example(rng: random.Random, family: str | None = None) -> tuple[str, s
 # (resim arama, rezervasyon, çalma listesi, hava durumu) ve olumsuz/iptal cümleleri ("beni uyandırma", "alarmı iptal et")
 # bir işe çevriliyordu. Doğrusu: saatsiz gün → 09:00 (Kotlin TimeParser varsayılanı), yapılamayan istek → ask.
 # Değerler kendi listelerimizden; elle yazılmış/kör kümeler ve (hazırsa) MASSIVE/xSID değerlendirme cümleleri çitle dışlanır.
-REALGAP_FRAC = 0.12  # Tur 26: 0.08 → 0.10 (tüm ajanlar); Tur 27: 0.12 (eklenen 0.02 yalnız Tur 27 ailesine)
+REALGAP_FRAC = 0.14  # Tur 26: 0.08 → 0.10 (tüm ajanlar); Tur 27: 0.12; Tur 28: 0.14 (eklenen 0.02 yalnız Tur 28'e)
 
 GAP_INF = ["eczaneden ilaç almak", "kuzenimi aramak", "su faturasını yatırmak", "kargoyu teslim almak", "bisikleti tamir ettirmek",
            "anneannemi ziyaret etmek", "kütüphaneye kitap iade etmek", "arabayı yıkatmak", "ödevi teslim etmek",
@@ -2857,6 +2857,97 @@ def _gap_tur27_once(rng):
     return "web.read", rng.choice(T27_READ).replace("{U}", u), {"url": u}
 
 
+# Tur 28 (2026-11-30, ölçüm: 770k modelinin MASSIVE'deki 40 yanlış işi). Sınav cümleleri DEĞİL (çitli).
+# Kök sebepler: (1) tanımadığı sözcüklü kısa cümlede rastgele iş (Tur 27 coin genellemesi "X tanımına bak"ı kripto
+# sandırdı; "ne izlemeye değer" → rehberden SİLME); (2) desteklenmeyen istek (alarmı iptal) iş sanılıyor;
+# (3) e-postada gönderen adı ekinden ayrılamıyor ("zerrin'den" → "errin"); (4) sözle yazılmış sayı ("iki yüz bölü
+# on" → 200/1); (5) metinsiz "N dakika sonra hatırlat" sayaç yerine boş hatırlatıcı.
+T28_RARE = ["müsamaha", "tevazu", "ahenk", "nostalji", "melankoli", "ironi", "paradoks", "metafor", "sinerji", "empati",
+            "entropi", "simbiyoz", "fotosentez", "rönesans", "barok", "sürrealizm", "nihilizm", "stoacılık", "kaprisli",
+            "mütevazı", "efemera", "serendipite", "kakofoni", "anakronizm", "eklektik", "pragmatizm", "hegemonya"]
+T28_DEF = ["{W} tanımına bak", "{W} kelimesinin anlamı ne", "{W} ne demek", "{W} ne anlama geliyor", "{W} sözcüğünü açıkla",
+           "{W} nedir, kısaca", "sözlükte {W} ne diyor"]
+T28_WHO = ["{W} kimlerdi", "{W} kimdir", "{W} kim olabilir", "{W} diye biri var mıydı"]
+T28_CHAT = ["akıllı mısın", "komik misin", "sabırlı mısın", "yorgun musun", "ne izlesem iyi olur", "hangi film izlenir",
+            "iyi bir ilk izlenim nasıl bırakılır", "kararların sonuçları ne olur", "hayatın anlamı ne", "bugün nasıl hissediyorsun",
+            "canım sıkılıyor", "biraz sohbet edelim mi", "bana bir şey anlat", "en sevdiğin renk ne", "hiç uyur musun",
+            "tozları kim alır", "ev işlerini sevmem", "yemek yapmayı sever misin", "hangi dizi güzel", "keyifler nasıl"]
+T28_UNSUPPORTED = ["alarmlarımı {V}", "tüm alarmları {V}", "hatırlatıcılarımın hepsini {V}", "bütün hatırlatıcıları {V}",
+                   "sabah alarmımı {V}", "bildirimlerimi göster", "son bildirimleri aç", "bunu {SA} paylaş", "bunu {SL} yayınla"]
+T28_UNS_V = ["iptal et", "sil", "kapat", "ertele", "durdur"]
+# Yabancı adda ek okunuşa göre (Facebook "feysbuk" → 'a/'ta): (yönelme, bulunma) elle
+T28_SOCIAL = [("instagram'a", "instagram'da"), ("facebook'a", "facebook'ta"), ("twitter'a", "twitter'da"), ("linkedin'e", "linkedin'de")]
+T28_SENDERS = ["ayşe", "mehmet", "zeynep", "burak", "selin", "kaan", "derya", "emre", "gizem", "tolga", "nesrin", "oğuz",
+               "Ayşe", "Mehmet", "Zeynep", "Burak", "patron", "muhasebe"]
+T28_MAIL = ["{N} gelen e-postaları kontrol et", "{N} gelen okunmamış mailleri göster", "sadece {N} gelen yeni e-postaları bildir",
+            "{N} mail gelmiş mi bak", "{N} gelen son e-postayı oku"]
+_T28_ONES = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
+_T28_TENS = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"]
+
+
+def tr_number_words(n: int) -> str:
+    """0–999 → Türkçe sözle ("iki yüz on"). Kodla; ezberlenmez."""
+    if n == 0:
+        return "sıfır"
+    h, t, o = n // 100, (n // 10) % 10, n % 10
+    parts = []
+    if h:
+        parts.append("yüz" if h == 1 else f"{_T28_ONES[h]} yüz")
+    if t:
+        parts.append(_T28_TENS[t])
+    if o:
+        parts.append(_T28_ONES[o])
+    return " ".join(parts)
+
+
+def tr_ablative(name: str) -> str:
+    """Özel ada ayrılma eki kesme işaretiyle: ayşe'den, burak'tan, mehmet'ten, zeynep'ten (ünlü uyumu + sertleşme)."""
+    from .lexicon import HARD, _two
+    return f"{name}'{'t' if name[-1].lower() in HARD else 'd'}{_two(name.lower(), 'en', 'an')}"
+
+
+def _gap_tur28(rng):
+    for _ in range(20):
+        cmd, tr, args = _gap_tur28_once(rng)
+        try:
+            validate_request({"v": 1, "id": "g", "cmd": cmd, "args": args})
+            return cmd, tr, args
+        except ProtocolError:
+            continue
+    q = rng.choice(T28_CHAT)
+    return "ask", q, {"question": q}
+
+
+def _gap_tur28_once(rng):
+    r = rng.random()
+    if r < 0.18:
+        w = rng.choice(T28_RARE)
+        q = rng.choice(T28_DEF).replace("{W}", w)
+    elif r < 0.26:
+        w = rng.choice(T28_RARE).capitalize() + rng.choice(["ler", "lar", " ailesi", " kardeşler"])
+        q = rng.choice(T28_WHO).replace("{W}", w)
+    elif r < 0.44:
+        q = rng.choice(T28_CHAT)
+    elif r < 0.58:
+        sa, sl = rng.choice(T28_SOCIAL)
+        q = rng.choice(T28_UNSUPPORTED).replace("{V}", rng.choice(T28_UNS_V)).replace("{SA}", sa).replace("{SL}", sl)
+    elif r < 0.74:
+        n = rng.choice(T28_SENDERS)
+        tr = rng.choice(T28_MAIL).replace("{N}", tr_ablative(n))
+        return "mail.check", tr, {"query": n}
+    elif r < 0.87:
+        a, b = rng.randint(2, 999), rng.choice([2, 3, 4, 5, 8, 10, 12, 20, 25, 50, 100])
+        op_w, op = rng.choice([("bölü", "/"), ("çarpı", "*"), ("artı", "+"), ("eksi", "-")])
+        tr = f"{tr_number_words(a)} {op_w} {tr_number_words(b)} {rng.choice(['nedir', 'kaç eder', 'kaç', 'hesapla'])}"
+        return "calc.eval", tr, {"expr": f"{a}{op}{b}"}
+    else:
+        unit, mult = rng.choice([("dakika", 1), ("saat", 60)])
+        n = rng.choice([2, 3, 5, 10, 15, 20, 30, 40, 45]) if unit == "dakika" else rng.choice([1, 2, 3, 4])
+        tr = f"{tr_number_words(n)} {unit} sonra {rng.choice(['bana hatırlat', 'beni uyar', 'haber ver', 'beni dürt'])}"
+        return "timer.start", tr, {"minutes": n * mult}
+    return "ask", q, {"question": q}  # "lütfen" vb. gürültüyü t2c_example ekler
+
+
 def _gap_day_reminder(rng):
     tr_d, code = rng.choice(GAP_DAYS)
     inf = rng.choice(GAP_INF)
@@ -2909,8 +3000,9 @@ def _gap_ext_fenced(src: str) -> bool:
 def realgap_example(rng: random.Random) -> tuple[str, str, dict]:
     """(komut, cümle, argümanlar): yarısı saatsiz/gün sözlü hatırlatıcı, yarısı yapılamayan istek → ask."""
     for _ in range(30):
-        if rng.random() < 1 / 6:  # Tur 27: realgap'in 1/6'sı (≈ eklenen pay); diğer aileler eski paylarını korur
-            cmd, tr, args = _gap_tur27(rng)
+        u = rng.random()
+        if u < 2 / 7:  # Tur 27 ve 28: realgap'in 1/7'şer payı (≈ eklenen 0,02'şer); diğer aileler eski paylarını korur
+            cmd, tr, args = (_gap_tur27 if u < 1 / 7 else _gap_tur28)(rng)
             if not _fenced(tr) and not _gap_ext_fenced(tr):
                 return cmd, tr, args
             continue
