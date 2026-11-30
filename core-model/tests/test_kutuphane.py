@@ -34,6 +34,7 @@ def test_pd_rule_uses_death_year_and_requires_text():
     assert K.pd_status(1956, 5000, 2026) == "uygun-degil"     # 2026'da henüz değil
     assert K.pd_status(None, 5000, 2026) == "dogrulanmadi"    # ölüm yılı okunamadı
     assert K.pd_status(1920, 100, 2026) == "dogrulanmadi"     # metin yok
+    assert K.pd_status(1920, 5000, 2026, ["Telif_bilgisi_bulunmayan_maddeler"]) == "dogrulanmadi"  # baskı belirsiz
 
 
 def test_died_from_wikidata_claims():

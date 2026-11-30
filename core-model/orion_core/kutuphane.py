@@ -80,10 +80,18 @@ def split_chapters(paras: list[str], chapters: int) -> list[dict]:
     return out
 
 
-def pd_status(died: int | None, chars: int, this_year: int | None = None) -> str:
-    """FSEK: ölümden sonra 70 yıl dolup ertesi yıl başı kamu malı. Ölüm yılı okunamadıysa ya da metin yoksa doğrulanmadı."""
+# Vikikaynak'ın kendi "telif bilgisi yok" işareti: yazar kamu malı olsa da sayfadaki metnin hangi baskıdan geldiği
+# (sadeleştirilmiş baskıda sadeleştirenin hakkı olabilir) belli değil → doğrulanmadı (sahibin kuralı: emin değilsen alma).
+UNCLEAR_CATS = ("Telif_bilgisi_bulunmayan", "Telif bilgisi bulunmayan")
+
+
+def pd_status(died: int | None, chars: int, this_year: int | None = None, categories: list[str] | None = None) -> str:
+    """FSEK: ölümden sonra 70 yıl dolup ertesi yıl başı kamu malı. Ölüm yılı okunamadıysa, metin yoksa ya da sayfa
+    "telif bilgisi yok" işaretliyse doğrulanmadı."""
     y = this_year or date.today().year
     if died is None or chars < MIN_CHARS:
+        return "dogrulanmadi"
+    if any(u in c for c in (categories or []) for u in UNCLEAR_CATS):
         return "dogrulanmadi"
     return "dogrulandi" if died + PD_YEARS < y else "uygun-degil"
 
@@ -149,7 +157,7 @@ def build(catalog: list[dict], out: Path, stats_out: Path | None = None) -> dict
             print(f"kutuphane: {w['title']} indirilemedi: {e!r}", flush=True)
             page, paras, cats = None, [], []
         chars = sum(len(p) for p in paras)
-        lic = pd_status(died, chars)
+        lic = pd_status(died, chars, categories=cats)
         if died is not None and w.get("died_hint") and abs(died - w["died_hint"]) > 1:
             print(f"kutuphane: {w['author']} katalog yılı {w['died_hint']} ≠ Wikidata {died} (Wikidata esas)", flush=True)
         stats[lic] += 1
