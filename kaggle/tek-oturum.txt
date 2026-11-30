@@ -1,1 +1,1 @@
-2026-11-29 23:42 UTC: sahibin isteği — tek uzun oturum (540 dk). Bitince yeni oturum açılmaz; sahip söyler.
+2026-11-30 16:19 UTC: sahibin isteği — tek uzun oturum (540 dk, yeni veri). Bitince yeni oturum açılmaz; sahip söyler.
