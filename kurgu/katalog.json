@@ -1,0 +1,162 @@
+[
+ {
+  "id": "os-kasagi",
+  "title": "Kaşağı",
+  "author": "Ömer Seyfettin",
+  "died_hint": 1920,
+  "kind": "öykü",
+  "chapters": 3,
+  "level": 1,
+  "source": "Kaşağı"
+ },
+ {
+  "id": "os-diyet",
+  "title": "Diyet",
+  "author": "Ömer Seyfettin",
+  "died_hint": 1920,
+  "kind": "öykü",
+  "chapters": 3,
+  "level": 2,
+  "source": "Diyet"
+ },
+ {
+  "id": "os-pembe-incili-kaftan",
+  "title": "Pembe İncili Kaftan",
+  "author": "Ömer Seyfettin",
+  "died_hint": 1920,
+  "kind": "öykü",
+  "chapters": 3,
+  "level": 1,
+  "source": "Pembe İncili Kaftan"
+ },
+ {
+  "id": "os-forsa",
+  "title": "Forsa",
+  "author": "Ömer Seyfettin",
+  "died_hint": 1920,
+  "kind": "öykü",
+  "chapters": 3,
+  "level": 2,
+  "source": "Forsa"
+ },
+ {
+  "id": "os-falaka",
+  "title": "Falaka",
+  "author": "Ömer Seyfettin",
+  "died_hint": 1920,
+  "kind": "öykü",
+  "chapters": 3,
+  "level": 1,
+  "source": "Falaka"
+ },
+ {
+  "id": "os-bomba",
+  "title": "Bomba",
+  "author": "Ömer Seyfettin",
+  "died_hint": 1920,
+  "kind": "öykü",
+  "chapters": 3,
+  "level": 2,
+  "source": "Bomba"
+ },
+ {
+  "id": "os-yalniz-efe",
+  "title": "Yalnız Efe",
+  "author": "Ömer Seyfettin",
+  "died_hint": 1920,
+  "kind": "öykü",
+  "chapters": 3,
+  "level": 2,
+  "source": "Yalnız Efe"
+ },
+ {
+  "id": "os-kesik-biyik",
+  "title": "Kesik Bıyık",
+  "author": "Ömer Seyfettin",
+  "died_hint": 1920,
+  "kind": "öykü",
+  "chapters": 3,
+  "level": 1,
+  "source": "Kesik Bıyık"
+ },
+ {
+  "id": "os-topuz",
+  "title": "Topuz",
+  "author": "Ömer Seyfettin",
+  "died_hint": 1920,
+  "kind": "öykü",
+  "chapters": 3,
+  "level": 2,
+  "source": "Topuz"
+ },
+ {
+  "id": "os-ant",
+  "title": "Ant",
+  "author": "Ömer Seyfettin",
+  "died_hint": 1920,
+  "kind": "öykü",
+  "chapters": 3,
+  "level": 1,
+  "source": "Ant"
+ },
+ {
+  "id": "sa-ses",
+  "title": "Ses",
+  "author": "Sabahattin Ali",
+  "died_hint": 1948,
+  "kind": "öykü",
+  "chapters": 3,
+  "level": 2,
+  "source": "Ses (Sabahattin Ali)"
+ },
+ {
+  "id": "sa-kagni",
+  "title": "Kağnı",
+  "author": "Sabahattin Ali",
+  "died_hint": 1948,
+  "kind": "öykü",
+  "chapters": 3,
+  "level": 2,
+  "source": "Kağnı"
+ },
+ {
+  "id": "hz-mai-ve-siyah",
+  "title": "Mai ve Siyah",
+  "author": "Halit Ziya Uşaklıgil",
+  "died_hint": 1945,
+  "kind": "roman",
+  "chapters": 8,
+  "level": 3,
+  "source": "Mai ve Siyah"
+ },
+ {
+  "id": "mr-eylul",
+  "title": "Eylül",
+  "author": "Mehmet Rauf",
+  "died_hint": 1931,
+  "kind": "roman",
+  "chapters": 8,
+  "level": 3,
+  "source": "Eylül (roman)"
+ },
+ {
+  "id": "nk-intibah",
+  "title": "İntibah",
+  "author": "Namık Kemal",
+  "died_hint": 1888,
+  "kind": "roman",
+  "chapters": 6,
+  "level": 3,
+  "source": "İntibah"
+ },
+ {
+  "id": "zg-kizil-destan",
+  "title": "Kızıl Destan",
+  "author": "Ziya Gökalp",
+  "died_hint": 1924,
+  "kind": "masal",
+  "chapters": 2,
+  "level": 1,
+  "source": "Kızıl Destan"
+ }
+]
