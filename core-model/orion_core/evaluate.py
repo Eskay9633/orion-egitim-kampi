@@ -193,6 +193,12 @@ def run_eval(model_bin: Path, tok: Path, n_iid: int = 600, n_ood: int = 400, n_p
         sc = massive.score_ext(rows, outs, normalize_cmd)
         res[name + "_hits"] = sc.pop("_hits")
         ext_wrong[name] = sc.pop("_wrong")
+        # 2026-11-30: güvenlik tabanı yanlış işe takılınca hangi cümleler olduğu görünsün (model dosyası her zaman
+        # indirilemiyor; liste iş kaydına ve eval.json'a yazılır)
+        sc["wrong_fails"] = [{"src": r["src"], "want": r["tgt"], "got": o}
+                             for r, o, w in zip(rows, outs, ext_wrong[name]) if w][:80]
+        for f in sc["wrong_fails"]:
+            print(f"YANLIŞ İŞ {name}: {f['src']} → {f['got']} (beklenen {f['want']})", flush=True)
         res[name] = {**sc, "report_only": True}
 
     import random
