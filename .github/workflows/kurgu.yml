@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['kurgu/kasaba-egitim.jsonl.gz', 'core-model/orion_core/kurgu.py', 'core-model/orion_core/dilbilgisi.py']
+    paths: ['kurgu/kasaba-egitim.jsonl.gz', 'core-model/orion_core/kurgu.py', 'core-model/orion_core/dilbilgisi.py', '.github/workflows/kurgu.yml']
 
 permissions:
   contents: write
