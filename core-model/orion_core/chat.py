@@ -92,7 +92,8 @@ from . import mkqa as _mkqa  # noqa: E402
 
 # orion-kendi: Orion'un kendi çözümü, son cevabı kodla doğrulanmış (selflearn.py; sahibin onayı 2026-11-05)
 # cc0-1.0: Wikidata gerçekleri (bilgi.py, 2026-11-14)
-EXTRA_LICENSES = {"apache-2.0", "mit", "cc-by-4.0", "cc-by-sa-3.0", "cc-by-sa-4.0", "orion-kendi", "cc0-1.0"}
+EXTRA_LICENSES = {"apache-2.0", "mit", "cc-by-4.0", "cc-by-sa-3.0", "cc-by-sa-4.0", "orion-kendi", "cc0-1.0",
+                  "kamu-mali"}  # 2026-11-30: kamu malı edebi metin (kutuphane.py: Wikidata ölüm yılı + 70 yıl doğrulandı)
 
 
 def extra_dialogues(src: str, cache: Path) -> tuple[list[str], dict]:

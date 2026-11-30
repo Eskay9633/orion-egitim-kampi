@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['kurgu/kasaba-egitim.jsonl.gz', 'core-model/orion_core/kurgu.py']
+    paths: ['kurgu/kasaba-egitim.jsonl.gz', 'core-model/orion_core/kurgu.py', 'core-model/orion_core/dilbilgisi.py']
 
 permissions:
   contents: write
@@ -36,14 +36,25 @@ jobs:
       - name: Test
         working-directory: core-model
         run: python -m pytest -q tests/test_kurgu.py
+      # 2026-11-30: okul dersleri kütüphane metniyle birleşir (yalnız lisansı doğrulanmış eserler; kutuphane-metin)
+      - name: Kütüphane metinleri
+        run: gh release download kutuphane-metin --pattern kutuphane.jsonl.gz --dir kurgu-out --clobber || echo "kutuphane-metin yok: ders soruları üretilmez"
       - name: Üret
         working-directory: core-model
-        run: python -m orion_core.kurgu ../kurgu/kasaba-egitim.jsonl.gz ../kurgu-out/kurgu.jsonl.gz --stats ../kurgu-out/kurgu.json
+        run: |
+          K=""; [ -f ../kurgu-out/kutuphane.jsonl.gz ] && K="--kutuphane ../kurgu-out/kutuphane.jsonl.gz"
+          python -m orion_core.kurgu ../kurgu/kasaba-egitim.jsonl.gz ../kurgu-out/kurgu.jsonl.gz --stats ../kurgu-out/kurgu.json $K
+          python -m pytest -q tests/test_dilbilgisi.py
+          python -m orion_core.dilbilgisi ../kurgu-out/dilbilgisi.jsonl.gz --stats ../kurgu-out/dilbilgisi.json
       - name: Yayınla (diyalog-kurgu)
         run: |
           N=$(python3 -c "import json;print(json.load(open('kurgu-out/kurgu.json'))['toplam'])")
           if [ "$N" -lt 500 ]; then echo "::error::çok az diyalog ($N); yayınlanmadı"; exit 1; fi
-          NOTES="Kurgu kasaba diyalogları: $(tr -d '\n ' < kurgu-out/kurgu.json). Kaynak: AgentTownLab simülasyonu (sahibin kendi projesi, lisans orion-kendi; kişisel veri yok; Orion adı kasabada Arin olarak değiştirildi)."
+          NOTES="Kurgu kasaba diyalogları (sahne, kişi, ilişki, mahalle, olay; 2026-11-30: pazar/matematik, adliye/kural-çelişki, çok turlu bağlam, okul+kütüphane dersleri — ders satırları kamu malı metin, lisans kamu-mali): $(tr -d '\n ' < kurgu-out/kurgu.json). Kaynak: AgentTownLab simülasyonu (sahibin kendi projesi, lisans orion-kendi; kişisel veri yok; Orion adı kasabada Arin olarak değiştirildi)."
           gh release view diyalog-kurgu >/dev/null 2>&1 || gh release create diyalog-kurgu --prerelease --title "Diyalog: kurgu kasaba" --notes "$NOTES"
           gh release edit diyalog-kurgu --notes "$NOTES"
           gh release upload diyalog-kurgu kurgu-out/kurgu.jsonl.gz kurgu-out/kurgu.json --clobber
+          NOTES2="Türkçe dilbilgisi dersleri (kurallı çekim motoru: hâl ekleri, kök-ek ayırma, yanlış eki düzeltme, boşluk doldurma; yumuşamalı ve istisna sözcükler dışarıda): $(tr -d '\n ' < kurgu-out/dilbilgisi.json). Lisans orion-kendi."
+          gh release view diyalog-dilbilgisi >/dev/null 2>&1 || gh release create diyalog-dilbilgisi --prerelease --title "Diyalog: Türkçe dilbilgisi" --notes "$NOTES2"
+          gh release edit diyalog-dilbilgisi --notes "$NOTES2"
+          gh release upload diyalog-dilbilgisi kurgu-out/dilbilgisi.jsonl.gz kurgu-out/dilbilgisi.json --clobber

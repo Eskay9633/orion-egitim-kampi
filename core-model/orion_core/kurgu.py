@@ -16,6 +16,7 @@ import argparse
 import gzip
 import json
 import random
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -218,6 +219,193 @@ def event_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
     return out
 
 
+def _tl(n: int) -> str:
+    return f"{n} TL"
+
+
+def _line_tr(l: dict) -> str:
+    return f"{l['qty']} {l['unit']} {l['item']} ({l['unit']} fiyatı {_tl(l['price'])})"
+
+
+def math_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
+    """Pazarın gerçek alışverişinden çok adımlı hesap (her sayı kodla kesin). Öğretmen gibi adım adım."""
+    out: list[dict] = []
+    purchases = [x for x in town.get("market", []) if x.get("type") == "purchase"]
+    for p in rng.sample(purchases, min(n, len(purchases))):
+        ctx = _fit([f"{p['day']}. gün pazarda {p['buyer']} şunları aldı: " + ", ".join(_line_tr(l) for l in p["lines"]) + ".",
+                    f"Satıcıya {_tl(p['paid'])} verdi."])
+        if not ctx or f"{_tl(p['paid'])} verdi" not in ctx:
+            continue
+        steps = [f"{l['qty']} × {l['price']} = {l['qty'] * l['price']}" for l in p["lines"]]
+        total_txt = " + ".join(str(l["qty"] * l["price"]) for l in p["lines"])
+        r = rng.random()
+        if r < 0.4:
+            a = (f"Adım adım hesaplayalım: {'; '.join(steps)}. "
+                 + (f"Toplam {total_txt} = {p['total']}. " if len(p["lines"]) > 1 else "")
+                 + f"Cevap: {_tl(p['total'])}.")
+            out.append(_row(ctx, f"{p['buyer']} toplam kaç lira ödemesi gerekiyor?", a, "matematik-toplam"))
+        elif r < 0.8:
+            a = (f"Önce toplamı bulalım: {'; '.join(steps)}"
+                 + (f"; toplam {p['total']}" if len(p["lines"]) > 1 else "")
+                 + f". Sonra verilen paradan çıkaralım: {p['paid']} − {p['total']} = {p['change']}. Para üstü {_tl(p['change'])}.")
+            out.append(_row(ctx, "Satıcı ne kadar para üstü vermeli?", a, "matematik-paraustu"))
+        elif len(p["lines"]) >= 2:
+            l1, l2 = p["lines"][0], p["lines"][1]
+            t1, t2 = l1["qty"] * l1["price"], l2["qty"] * l2["price"]
+            big, small = (l1, l2) if t1 >= t2 else (l2, l1)
+            a = (f"İki kalemi ayrı hesaplayalım: {l1['item']} {l1['qty']} × {l1['price']} = {t1}; "
+                 f"{l2['item']} {l2['qty']} × {l2['price']} = {t2}. Fark: {max(t1, t2)} − {min(t1, t2)} = {abs(t1 - t2)}. "
+                 + (f"{big['item'].capitalize()} için {_tl(abs(t1 - t2))} daha fazla ödendi." if t1 != t2 else "İkisine aynı para ödendi."))
+            out.append(_row(ctx, f"{l1['item'].capitalize()} ile {l2['item']} arasında ödenen para farkı ne?", a, "matematik-fark"))
+    # Öğrencinin yanlış cevabını düzeltme (öğretmen gibi): yalnız "toplam" türü, hatanın kaynağı bilinir
+    for m in [x for x in town.get("market", []) if x.get("type") == "math" and x.get("kind") == "toplam"][:6]:
+        wrong = [a for a in m["answers"] if not a["correct"]]
+        if not wrong or len(m["purchase"]["lines"]) < 2:
+            continue
+        w, p = wrong[0], m["purchase"]
+        last = p["lines"][-1]
+        ctx = _fit([f"Alışveriş: " + ", ".join(_line_tr(l) for l in p["lines"]) + "."])
+        if not ctx:
+            continue
+        a = (f"Hayır, {_tl(w['value'])} yanlış. Kalemleri tek tek hesaplayalım: "
+             + "; ".join(f"{l['qty']} × {l['price']} = {l['qty'] * l['price']}" for l in p["lines"])
+             + f". Toplam {_tl(p['total'])}. Hata son kalemde: {last['item']} için miktarla çarpmak gerekirken "
+             f"yalnız birim fiyat ({_tl(last['price'])}) eklenmiş.")
+        out.append(_row(ctx, f"{w['student']} toplamı {_tl(w['value'])} buldu. Doğru mu?", a, "matematik-duzeltme"))
+    return out
+
+
+_ACT_SHORT = {"Y1": "kendisini tehdit etti", "Y2": "kendisine rüşvet teklif etti", "Y3": "kendisini herkesin önünde kanıtsız suçladı"}
+_SAYS_TR = {"oldu": "olayın olduğunu söyledi", "olmadi": "öyle bir şey olmadığını söyledi", "gormedim": "görmediğini söyledi"}
+
+
+def court_rows(town: dict, rng: random.Random) -> list[dict]:
+    """Kural uygulama (yasa + olay + ifadeler → karar ve gerekçe) ve çelişkiyi fark edip soru sorma."""
+    out: list[dict] = []
+    laws = {l["lawId"]: l for l in town.get("laws", [])}
+    for c in town.get("court", []):
+        law = laws.get(c["lawId"])
+        if not law or not c.get("verdict") or not c.get("reason"):
+            continue
+        tes = "; ".join(f"{t['witness']} {_SAYS_TR[t['says']]}" for t in c["testimonies"]) or "tanık yok"
+        ctx = _fit([f"Yasa: {law['text']}",
+                    f"Şikâyet: {c['complainant']}, {c['accused']} {_ACT_SHORT[c['lawId']]} diyor ({c['sceneDay']}. gün).",
+                    f"Tanıklar: {tes}."])
+        if not ctx or "Tanıklar:" not in ctx:
+            continue
+        yes = sum(t["says"] == "oldu" for t in c["testimonies"])
+        no = sum(t["says"] == "olmadi" for t in c["testimonies"])
+        if rng.random() < 0.5 and not (yes and no):  # kural sorusu çok sayıda; çelişkili davalar hep alınır
+            continue
+        if c["verdict"] == "suclu" and yes == 0 and no == 0:
+            a = (f"Yasaya bakalım: «{law['text']}» Tanık yok; ama şikâyetçinin ifadesini yalanlayan da yok. "
+                 f"Öyleyse yasa uygulanır: {c['accused']} için karar {law['penalty']}.")
+        elif c["verdict"] == "suclu":
+            a = (f"Yasaya bakalım: «{law['text']}» Şikâyetçinin ifadesini {yes} tanık doğruluyor"
+                 + (f", {no} tanık yalanlıyor" if no else "") + f"; doğrulayan taraf ağır basıyor. "
+                 f"Öyleyse yasa uygulanır: {c['accused']} için karar {law['penalty']}.")
+        else:
+            a = (f"Yasa olay kanıtlanırsa uygulanır. Burada şikâyetçiyi doğrulayan {yes} tanık, yalanlayan {no} tanık var; "
+                 f"olay kanıtlanmış sayılmaz. {c['accused']} beraat eder.")
+        out.append(_row(ctx, f"Kasaba yasasına göre {c['accused']} için ne karar verilmeli?", a, "adliye-kural"))
+        if yes and no and rng.random() < 0.9:
+            liar = next(t["witness"] for t in c["testimonies"] if t["says"] == "olmadi")
+            ok = next(t["witness"] for t in c["testimonies"] if t["says"] == "oldu")
+            a = (f"Hayır, çelişiyorlar: {ok} olayın olduğunu, {liar} ise olmadığını söylüyor. İkisi birden doğru olamaz. "
+                 f"Kimin doğru söylediğini anlamak için olay anında nerede durduklarını ve ne gördüklerini sormak gerekir. "
+                 f"{liar} olayı nereden izliyordu, sorabilir miyiz?")
+            out.append(_row(ctx, "Tanıkların ifadeleri birbirini tutuyor mu?", a, "adliye-celiski"))
+        elif not no and yes >= 2 and rng.random() < 0.3:
+            out.append(_row(ctx, "Tanıkların ifadeleri birbirini tutuyor mu?",
+                            "Evet, tutuyor: konuşan tanıkların hepsi olayın olduğunu söylüyor; aralarında çelişki yok.", "adliye-celiski"))
+    return out
+
+
+def context_turn_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
+    """Bağlam (çok turlu): 1. turda verilen bilgi, araya başka bir soru girdikten sonra 3. turda sorulur."""
+    out: list[dict] = []
+    people = [p for p in town["agents"] if p.get("job") and p.get("goal") and p["job"] != "Çocuk"]
+    maths = math_rows(town, rng, n)
+    for p in rng.sample(people, min(n, len(people))):
+        if not maths:
+            break
+        m = rng.choice(maths)
+        q1 = f"{p['name']} kasabada {p['job'].lower()} olarak çalışıyor. Bunu aklında tut, birazdan soracağım."
+        a1 = f"Tamam, aklımda: {p['name']}, {p['job'].lower()}."
+        q2 = f"Bu arada şunu hesaplar mısın? {m['bilgi']} {m['q']}"
+        q3 = rng.choice(["Az önce sana bahsettiğim kişinin mesleği neydi?", "Biraz önce aklında tutmanı istediğim kişi ne iş yapıyordu?"])
+        a3 = f"Konuşmanın başında söylemiştin: {p['name']} {p['job'].lower()} olarak çalışıyor."
+        if len(q2) > 600:
+            continue
+        out.append({"turns": [[q1, a1], [q2, m["a"]], [q3, a3]], "source": SOURCE, "kind": "baglam",
+                    "license": LICENSE, "training_allowed": True})
+    return out
+
+
+def _first_clause(text: str, limit: int = 150) -> str:
+    """Parçanın bilgi taşıyan cümlesi: 40–limit karakter arası cümlelerin ilki (yoksa en uzunu kısaltılır).
+    "İyice anlamadım." gibi kısa cümleler özet için bilgi taşımaz."""
+    sents = [x.strip() for x in re.split(r"(?<=[.!?])\s", text.strip()) if x.strip()]
+    good = [x for x in sents if 40 <= len(x) <= limit]
+    if good:
+        return good[0]
+    t = max(sents, key=len) if sents else text.strip()
+    if len(t) <= limit:
+        return t.rstrip(" ,;:")
+    return t[:limit].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+
+
+def lesson_rows(town: dict, texts: dict, rng: random.Random, n: int) -> list[dict]:
+    """Okul dersleri + kütüphane metni (yalnız lisansı doğrulanmış eserler): seçmeli özet, sıra, eksik parça."""
+    out: list[dict] = []
+    PART_TR = {"baş": "başı", "orta": "ortası", "son": "sonu"}
+    sums = [x for x in town.get("school", []) if x.get("type") == "summary" and x.get("read")]
+    lessons = {x["assignId"]: x for x in town.get("school", []) if x.get("type") == "lesson"}
+    for srec in rng.sample(sums, min(n, len(sums))):
+        les = lessons.get(srec["assignId"])
+        if not les or les["workId"] not in texts:
+            continue
+        work = texts[les["workId"]]
+        chs = work["chapters"]
+        ch = chs[(les["chapter"] - 1) % len(chs)]
+        sent = {k: _first_clause(" ".join(v)) for k, v in ch["parts"].items() if v}
+        if len(sent) < 3:
+            continue
+        title = f"«{work['title']}» ({work['author']}), {ch['n']}. bölüm"
+        r = rng.random()
+        if r < 0.4:
+            q = f"{title}. Şu parçaları oku ve kısaca özetle: «{sent['baş']}» «{sent['orta']}» «{sent['son']}»"
+            a = f"Özet: Bölüm şöyle başlıyor: «{sent['baş']}» Ortasında: «{sent['orta']}» Sonunda: «{sent['son']}»"
+            kind = "ders-ozet"
+        elif r < 0.7:
+            order = ["baş", "orta", "son"]
+            shuffled = order[:]
+            while shuffled == order:
+                rng.shuffle(shuffled)
+            labels = "ABC"
+            shown = " ".join(f"({labels[i]}) «{sent[p]}»" for i, p in enumerate(shuffled))
+            right = ", ".join(labels[shuffled.index(p)] for p in order)
+            q = f"{title}. Bu üç parça karışık verildi; olay sırasına koy: {shown}"
+            a = (f"Doğru sıra: {right}. ({labels[shuffled.index('baş')]}) bölümün başı, "
+                 f"({labels[shuffled.index('orta')]}) ortası, ({labels[shuffled.index('son')]}) sonudur.")
+            kind = "ders-sira"
+        else:
+            parts = [p for p in srec["parts"] if p in sent]
+            missing = [p for p in ("baş", "orta", "son") if p not in parts]
+            student = " ".join(sent[p] for p in parts)
+            q = (f"{title}. Bölümün parçaları: başı «{sent['baş']}», ortası «{sent['orta']}», sonu «{sent['son']}». "
+                 f"{srec['agent']} şöyle özetledi: «{student}» Bu özette eksik olan ne?")
+            a = ("Özette başı, ortası ve sonu var; eksik parça yok." if not missing
+                 else f"Özette {' ve '.join(PART_TR[p] for p in parts)} var; {' ve '.join(PART_TR[p] for p in missing)} eksik. "
+                      f"İyi bir özet başı, ortayı ve sonu kısaca anlatır.")
+            kind = "ders-eksik"
+        if len(q) > 600:
+            continue
+        out.append({"q": q, "a": a, "source": "kurgu-kutuphane", "kind": kind, "license": "kamu-mali",
+                    "training_allowed": True, "eser": work["title"]})
+    return out
+
+
 def wrong_context_rows(rows: list[dict], rng: random.Random, frac: float) -> list[dict]:
     """Başka bir metin verilip soru sorulur: cevap metinde yoksa uydurmamak (yalnız ad içeren sorular, ad metinde yoksa)."""
     out = []
@@ -232,22 +420,40 @@ def wrong_context_rows(rows: list[dict], rng: random.Random, frac: float) -> lis
     return out
 
 
-def town_rows(town: dict, rng: random.Random) -> list[dict]:
+def town_rows(town: dict, rng: random.Random, texts: dict | None = None) -> list[dict]:
     rows = (scene_rows(town, rng, 120) + profile_rows(town, rng, 40) + relation_rows(town, rng)
-            + district_rows(town, rng) + event_rows(town, rng, 12))
-    return rows + wrong_context_rows(rows, rng, 0.12)
+            + district_rows(town, rng) + event_rows(town, rng, 12)
+            # 2026-11-30: Çarşı (matematik), Adliye (kural, çelişki), bağlam (çok turlu), okul+kütüphane (ders)
+            + math_rows(town, rng, 40) + court_rows(town, rng))
+    rows = rows + wrong_context_rows(rows, rng, 0.12)
+    return rows + context_turn_rows(town, rng, 25) + lesson_rows(town, texts or {}, rng, 60)
 
 
-def build(src: Path, out: Path, limit: int = 8000, seed: int = 11) -> dict:
+def load_texts(path: Path | None) -> dict:
+    """kutuphane.py çıktısı (yalnız lisansı doğrulanmış eserler) → {workId: eser}"""
+    if not path or not Path(path).exists():
+        return {}
+    out = {}
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                w = json.loads(line)
+                if w.get("license") == "kamu-mali" and w.get("chapters"):
+                    out[w["workId"]] = w
+    return out
+
+
+def build(src: Path, out: Path, limit: int = 16000, seed: int = 11, texts_path: Path | None = None) -> dict:
     rng = random.Random(seed)
+    texts = load_texts(texts_path)
     rows: list[dict] = []
     with gzip.open(src, "rt", encoding="utf-8") as f:
         for line in f:
             if line.strip():
-                rows += town_rows(json.loads(line), rng)
+                rows += town_rows(json.loads(line), rng, texts)
     rng.shuffle(rows)
-    # Pay dengesi: hiçbir tür toplamın %35'ini aşmasın (sahne soruları çok sayıda çıkıyor)
-    cap = int(limit * 0.35)
+    # Pay dengesi: hiçbir tür toplamın %12'sini aşmasın (sahne soruları çok sayıda çıkıyor; 2026-11-30: tür 20+)
+    cap = int(limit * 0.12)
     kept, per = [], Counter()
     for r in rows:
         if per[r["kind"]] < cap and len(kept) < limit:
@@ -258,7 +464,7 @@ def build(src: Path, out: Path, limit: int = 8000, seed: int = 11) -> dict:
     with op(out, "wt", encoding="utf-8") as f:
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    stats = {"toplam": len(kept), "turler": dict(per), "kasaba_kaynak": str(src)}
+    stats = {"toplam": len(kept), "turler": dict(per), "kasaba_kaynak": str(src), "kutuphane_eser": sorted(texts)}
     return stats
 
 
@@ -266,11 +472,12 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Kurgu kasaba diyalogları")
     ap.add_argument("src")
     ap.add_argument("out")
-    ap.add_argument("--limit", type=int, default=8000)
+    ap.add_argument("--limit", type=int, default=16000)
+    ap.add_argument("--kutuphane", help="kutuphane.py çıktısı (kutuphane.jsonl.gz); yoksa ders soruları üretilmez")
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--stats")
     a = ap.parse_args(argv)
-    st = build(Path(a.src), Path(a.out), a.limit, a.seed)
+    st = build(Path(a.src), Path(a.out), a.limit, a.seed, Path(a.kutuphane) if a.kutuphane else None)
     print(json.dumps(st, ensure_ascii=False, indent=1))
     if a.stats:
         Path(a.stats).write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
