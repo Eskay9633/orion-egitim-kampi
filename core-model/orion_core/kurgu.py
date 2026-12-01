@@ -21,8 +21,10 @@ from collections import Counter
 from pathlib import Path
 
 from .knowledge_line import MAX_LINE, PREFIX
+from .kurgu_borsa import borsa_rows
 
 SOURCE = "kurgu-kasaba"
+FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -321,6 +323,81 @@ def court_rows(town: dict, rng: random.Random) -> list[dict]:
     return out
 
 
+# 2026-12-01 (sahibin isteği: "Mike'a yönetme iç güdüsü"): proje ekipleri. Her cevap simülasyonun verdiği kararın kendisi
+# ve gerekçesidir (kod karar verdi, kod doğrular): görev kime (beceri → yük → ödünç), hangi sırayla (bağımlılık),
+# engelde ne yapılır (bekleyen görevi hızlandır / müşteriden bilgi iste / hastalıkta devret / erken haber ver), neden gecikti.
+_KIND_Q = {"bagimlilik": "Bu görev neden başlayamıyor, ne yapmalı?", "bilgi": "Bu görevde ne yapmalı?",
+           "hastalik": "Görev sahibi hastalandı; ne yapmalı?", "gecikme": "Proje yetişmeyecek gibi; ne yapmalı?"}
+
+
+def project_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
+    out: list[dict] = []
+    log = town.get("projects", [])
+    plans = {x["projectId"]: x for x in log if x["type"] == "plan" and x.get("tasks")}
+    for p in rng.sample(list(plans.values()), min(n, len(plans))):
+        # Sıra için beceri gerekmez; satır kısa kalsın (uzun projeler de sığsın)
+        deps = [t["task"] + (f" (önce: {', '.join(t['after'])})" if t["after"] else "") for t in p["tasks"]]
+        ctx = _fit([f"Proje: {p['title']}.", "Görevler: " + "; ".join(deps) + "."])
+        if ctx and ctx.endswith(".") and "Görevler:" in ctx and len(p["order"]) >= 3:
+            # Kademe: görev, beklediği görevlerin en geç kademesinden bir sonra; aynı kademedekiler aynı anda yapılabilir
+            lvl: dict[str, int] = {}
+            for name in p["order"]:
+                t = next(x for x in p["tasks"] if x["task"] == name)
+                lvl[name] = 1 + max((lvl[a] for a in t["after"]), default=0)
+            steps = [[k for k in p["order"] if lvl[k] == i] for i in range(1, max(lvl.values()) + 1)]
+            txt = "; ".join(f"{i}) " + (" ve ".join(st) + " (aynı anda yapılabilir)" if len(st) > 1 else st[0])
+                            for i, st in enumerate(steps, 1))
+            a = (f"Bir görev, beklediği işler bitmeden başlamaz; birbirini beklemeyenler paralel yürür. Sıra: {txt}.")
+            out.append(_row(ctx, "Görevleri hangi sırayla yaparsın?", a, "yonetim-sira"))
+        for asg in [x for x in p["assignments"] if x.get("owner") and x.get("job")][:2]:
+            task = next(t for t in p["tasks"] if t["task"] == asg["task"])
+            borrowed = "ödünç" in asg["reason"]
+            ctx = _fit([f"Proje: {p['title']}. Görev: {task['task']} ({task['skill']} işi, {task['effort']} gün).",
+                        f"Proje ekibinde {task['skill'].lower()} yok; başka iş yerinde yükü en az olan: {asg['owner']} ({asg['job']})."
+                        if borrowed else
+                        f"Ekipte bu beceride iş yükü en az olan: {asg['owner']} ({asg['job']})."])
+            if not ctx:
+                continue
+            a = (f"{asg['owner']} alır. Görev {task['skill'].lower()} işi; ekipte bu beceride kimse olmadığı için başka iş yerinden "
+                 f"ödünç alınır. Beceri uymayan birine vermek işi yavaşlatır." if borrowed else
+                 f"{asg['owner']} alır: işin becerisi ({task['skill'].lower()}) onda var ve aynı beceridekiler içinde yükü en hafif olan o. "
+                 f"İşi yükü dolu birine vermek darboğaz yaratır.")
+            out.append(_row(ctx, f"«{task['task']}» görevini kime verirsin?", a, "yonetim-atama"))
+    for b in [x for x in log if x["type"] == "blocker"]:
+        if rng.random() > (0.15 if b["kind"] == "bagimlilik" else 0.6):
+            continue
+        p = plans.get(b["projectId"])
+        if not p:
+            continue
+        who = "" if b["task"] == "proje" else f" Görev: {b['task']} ({b['owner']})."
+        ctx = _fit([f"Proje: {p['title']} ({p['client']} için).{who}", f"Durum: {b['reason']}"])
+        if not ctx or "Durum:" not in ctx:
+            continue
+        out.append(_row(ctx, _KIND_Q[b["kind"]], f"Karar: {b['decision']}. Gerekçe: {b['reason']}", "yonetim-engel"))
+    for d in [x for x in log if x["type"] == "delivery"]:
+        p = plans.get(d["projectId"])
+        if not p:
+            continue
+        bl = Counter(x["kind"] for x in log if x["type"] == "blocker" and x["projectId"] == d["projectId"])
+        tr = {"bagimlilik": "görev beklemesi", "bilgi": "eksik bilgi", "hastalik": "hastalık", "gecikme": "erteleme"}
+        parts = ", ".join(f"{tr[k]} {v}" for k, v in bl.most_common()) or "engel yok"
+        when = "zamanında" if d["onTime"] else f"{d['late']} gün geç"
+        ctx = _fit([f"Proje: {d['title']}, {d['day']}. gün {when} teslim edildi.", f"Engel kaydı: {parts}."])
+        if not ctx:
+            continue
+        if not bl:
+            a = "Engel çıkmadı; plan tuttu."
+        else:
+            top = bl.most_common(1)[0][1]
+            worst = [tr[k] for k, v in bl.items() if v == top]
+            a = (f"En çok {' ve '.join(worst)} zaman kaybettirdi (ikisi de {top} kez)." if len(worst) == 2 else
+                 f"En çok {worst[0]} zaman kaybettirdi ({top} kez)." if len(worst) == 1 else
+                 f"Engeller eşit dağılmış (her biri {top} kez); tek bir sebep öne çıkmıyor.")
+            a += " Bir sonraki projede bu engellere önceden önlem alınmalı."
+        out.append(_row(ctx, "Bu projede en çok neyden zaman kaybedildi?", a, "yonetim-teslim"))
+    return out
+
+
 def context_turn_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
     """Bağlam (çok turlu): 1. turda verilen bilgi, araya başka bir soru girdikten sonra 3. turda sorulur."""
     out: list[dict] = []
@@ -424,7 +501,11 @@ def town_rows(town: dict, rng: random.Random, texts: dict | None = None) -> list
     rows = (scene_rows(town, rng, 120) + profile_rows(town, rng, 40) + relation_rows(town, rng)
             + district_rows(town, rng) + event_rows(town, rng, 12)
             # 2026-11-30: Çarşı (matematik), Adliye (kural, çelişki), bağlam (çok turlu), okul+kütüphane (ders)
-            + math_rows(town, rng, 40) + court_rows(town, rng))
+            + math_rows(town, rng, 40) + court_rows(town, rng)
+            # 2026-12-01: proje ekipleri (yönetim)
+            + project_rows(town, rng, 6)
+            # 2026-12-01: kasaba borsası (EK BOT okuma dili; kurgu coin, yatırım tavsiyesi değil)
+            + borsa_rows(town, rng))
     rows = rows + wrong_context_rows(rows, rng, 0.12)
     return rows + context_turn_rows(town, rng, 25) + lesson_rows(town, texts or {}, rng, 60)
 
@@ -443,7 +524,7 @@ def load_texts(path: Path | None) -> dict:
     return out
 
 
-def build(src: Path, out: Path, limit: int = 16000, seed: int = 11, texts_path: Path | None = None) -> dict:
+def build(src: Path, out: Path, limit: int = 20000, seed: int = 11, texts_path: Path | None = None) -> dict:
     rng = random.Random(seed)
     texts = load_texts(texts_path)
     rows: list[dict] = []
@@ -452,19 +533,23 @@ def build(src: Path, out: Path, limit: int = 16000, seed: int = 11, texts_path: 
             if line.strip():
                 rows += town_rows(json.loads(line), rng, texts)
     rng.shuffle(rows)
-    # Pay dengesi: hiçbir tür toplamın %12'sini aşmasın (sahne soruları çok sayıda çıkıyor; 2026-11-30: tür 20+)
+    # Pay dengesi: hiçbir tür toplamın %12'sini aşmasın (sahne soruları çok sayıda çıkıyor; 2026-11-30: tür 20+).
+    # 2026-12-01: aile payı da sınırlı — borsa (EK BOT dili) en çok %20, yönetim en çok %8; yeni aileler eskileri ezmesin.
     cap = int(limit * 0.12)
-    kept, per = [], Counter()
+    fam_cap = {fam: int(limit * share) for fam, share in FAMILY_SHARE.items()}
+    kept, per, fam = [], Counter(), Counter()
     for r in rows:
-        if per[r["kind"]] < cap and len(kept) < limit:
+        f = r["kind"].split("-")[0]
+        if per[r["kind"]] < cap and len(kept) < limit and fam[f] < fam_cap.get(f, limit):
             kept.append(r)
             per[r["kind"]] += 1
+            fam[f] += 1
     out.parent.mkdir(parents=True, exist_ok=True)
     op = gzip.open if str(out).endswith(".gz") else open
     with op(out, "wt", encoding="utf-8") as f:
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    stats = {"toplam": len(kept), "turler": dict(per), "kasaba_kaynak": str(src), "kutuphane_eser": sorted(texts)}
+    stats = {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "kasaba_kaynak": str(src), "kutuphane_eser": sorted(texts)}
     return stats
 
 
@@ -472,7 +557,7 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Kurgu kasaba diyalogları")
     ap.add_argument("src")
     ap.add_argument("out")
-    ap.add_argument("--limit", type=int, default=16000)
+    ap.add_argument("--limit", type=int, default=20000)
     ap.add_argument("--kutuphane", help="kutuphane.py çıktısı (kutuphane.jsonl.gz); yoksa ders soruları üretilmez")
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--stats")

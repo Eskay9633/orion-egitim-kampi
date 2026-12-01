@@ -5,11 +5,17 @@ name: kurgu-verisi
 # (core-model/orion_core/kurgu.py). Okuyarak cevaplama, sebep-sonuç, sayma/karşılaştırma, zaman sırası ve uydurmama.
 # Sonuç "diyalog-kurgu" Release'ine konur; Kaggle oturumu "diyalog-*" Release'lerini ek diyalog olarak indirir.
 # Sınav kasabaları (kurgu/kurgu-sinav.jsonl.gz, tohum 900+) eğitime girmez.
+# 2026-12-01 (sahibin kararı: "simülasyon açık depoda sürekli üretsin"): 6 saatte bir simulasyon/ motoru YENİ tohumlarla
+# 20 kasaba kurar (tohum 10000 + çalıştırma no × 20; 900–904 sınav tohumlarına hiç değmez); bu kasabalar sabit
+# kasaba-egitim ile birlikte soru-cevaba çevrilir. Kaggle oturumu her açılışta en yeni kasabaları görür.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
   push:
     branches: [main]
-    paths: ['kurgu/kasaba-egitim.jsonl.gz', 'core-model/orion_core/kurgu.py', 'core-model/orion_core/dilbilgisi.py', '.github/workflows/kurgu.yml']
+    paths: ['kurgu/kasaba-egitim.jsonl.gz', 'core-model/orion_core/kurgu.py', 'core-model/orion_core/kurgu_borsa.py',
+            'core-model/orion_core/dilbilgisi.py', 'simulasyon/**', '.github/workflows/kurgu.yml']
 
 permissions:
   contents: write
@@ -29,6 +35,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Yeni kasabalar (simülasyon)
+        working-directory: simulasyon
+        run: |
+          npm ci --silent
+          npx esbuild scripts/export-kurgu.ts --bundle --platform=node --format=esm --outfile=/tmp/kasaba.mjs --log-level=error
+          START=$((10000 + ${{ github.run_number }} * 20))
+          mkdir -p ../kurgu-out
+          node /tmp/kasaba.mjs ../kurgu-out/kasaba-yeni.jsonl $START 20 1200
+          gzip -dc ../kurgu/kasaba-egitim.jsonl.gz | cat - ../kurgu-out/kasaba-yeni.jsonl | gzip > ../kurgu-out/kasabalar.jsonl.gz
+          echo "TOHUM=$START" >> $GITHUB_ENV
       - name: Kurulum
         run: |
           pip install --index-url https://download.pytorch.org/whl/cpu torch
@@ -44,14 +63,14 @@ jobs:
         working-directory: core-model
         run: |
           K=""; [ -f ../kurgu-out/kutuphane.jsonl.gz ] && K="--kutuphane ../kurgu-out/kutuphane.jsonl.gz"
-          python -m orion_core.kurgu ../kurgu/kasaba-egitim.jsonl.gz ../kurgu-out/kurgu.jsonl.gz --stats ../kurgu-out/kurgu.json $K
+          python -m orion_core.kurgu ../kurgu-out/kasabalar.jsonl.gz ../kurgu-out/kurgu.jsonl.gz --stats ../kurgu-out/kurgu.json $K
           python -m pytest -q tests/test_dilbilgisi.py
           python -m orion_core.dilbilgisi ../kurgu-out/dilbilgisi.jsonl.gz --stats ../kurgu-out/dilbilgisi.json
       - name: Yayınla (diyalog-kurgu)
         run: |
           N=$(python3 -c "import json;print(json.load(open('kurgu-out/kurgu.json'))['toplam'])")
           if [ "$N" -lt 500 ]; then echo "::error::çok az diyalog ($N); yayınlanmadı"; exit 1; fi
-          NOTES="Kurgu kasaba diyalogları (sahne, kişi, ilişki, mahalle, olay; 2026-11-30: pazar/matematik, adliye/kural-çelişki, çok turlu bağlam, okul+kütüphane dersleri — ders satırları kamu malı metin, lisans kamu-mali): $(tr -d '\n ' < kurgu-out/kurgu.json). Kaynak: AgentTownLab simülasyonu (sahibin kendi projesi, lisans orion-kendi; kişisel veri yok; Orion adı kasabada Arin olarak değiştirildi)."
+          NOTES="Kurgu kasaba diyalogları (sahne, kişi, ilişki, mahalle, olay; 2026-11-30: pazar/matematik, adliye/kural-çelişki, çok turlu bağlam, okul+kütüphane dersleri — ders satırları kamu malı metin, lisans kamu-mali; 2026-12-01: proje ekipleri/yönetim, kasaba borsası — kurgu coin, yatırım tavsiyesi değildir). Yeni kasabalar tohum ${TOHUM}+20: $(tr -d '\n ' < kurgu-out/kurgu.json). Kaynak: AgentTownLab simülasyonu (sahibin kendi projesi, lisans orion-kendi; kişisel veri yok; Orion adı kasabada Arin olarak değiştirildi)."
           gh release view diyalog-kurgu >/dev/null 2>&1 || gh release create diyalog-kurgu --prerelease --title "Diyalog: kurgu kasaba" --notes "$NOTES"
           gh release edit diyalog-kurgu --notes "$NOTES"
           gh release upload diyalog-kurgu kurgu-out/kurgu.jsonl.gz kurgu-out/kurgu.json --clobber

@@ -1,0 +1,9 @@
+{
+  "name": "orion-kasaba-simulasyonu",
+  "private": true,
+  "type": "module",
+  "description": "AgentTownLab kasaba simülasyonunun motoru (arayüz yok). Kod AgentTownLab'da değişir, buraya eşitlenir.",
+  "devDependencies": {
+    "esbuild": "0.28.1"
+  }
+}

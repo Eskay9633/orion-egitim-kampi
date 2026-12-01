@@ -59,3 +59,82 @@ def test_build_writes_gz_and_respects_limit(tmp_path):
         f.write(json.dumps(_town(), ensure_ascii=False) + "\n")
     st = kurgu.build(src, tmp_path / "out.jsonl.gz", limit=20)
     assert 0 < st["toplam"] <= 20
+
+
+# 2026-12-01: proje ekipleri (yönetim). Örnek kayıt AgentTownLab dışa aktarımından (tohum 1, 600 faz) alındı.
+def _projects():
+    from pathlib import Path
+    return json.loads((Path(__file__).parent / "fixtures_projeler.json").read_text(encoding="utf-8"))
+
+
+def test_project_rows_names_in_answer_come_from_context():
+    town = {"projects": _projects()}
+    rows = kurgu.project_rows(town, random.Random(5), 6)
+    kinds = {r["kind"] for r in rows}
+    assert {"yonetim-atama", "yonetim-sira", "yonetim-engel", "yonetim-teslim"} <= kinds
+    for r in rows:
+        assert len(PREFIX + r["bilgi"]) <= MAX_LINE and r["training_allowed"]
+        if r["kind"] == "yonetim-atama":
+            assert r["a"].split(" alır")[0] in r["bilgi"]
+
+
+def test_project_order_respects_dependencies_and_marks_parallel():
+    town = {"projects": _projects()}
+    for r in kurgu.project_rows(town, random.Random(6), 6):
+        if r["kind"] != "yonetim-sira":
+            continue
+        plan = next(p for p in town["projects"] if p["type"] == "plan" and p["title"] in r["bilgi"])
+        steps = r["a"].split("Sıra: ")[1]
+        for t in plan["tasks"]:
+            for a in t["after"]:
+                assert steps.index(a) < steps.index(t["task"])
+
+
+# 2026-12-01: kasaba borsası. Örnek kayıt AgentTownLab dışa aktarımından (tohum 3, 800 faz); cevapları simülasyon hesapladı.
+def _borsa():
+    from pathlib import Path
+    return json.loads((Path(__file__).parent / "fixtures_borsa.json").read_text(encoding="utf-8"))
+
+
+def test_borsa_rows_fit_cover_topics_and_carry_note():
+    from orion_core import kurgu_borsa as kb
+    rows = []
+    for seed in range(12):
+        rows += kb.borsa_rows({"borsa": _borsa()}, random.Random(seed))
+    kinds = {r["kind"] for r in rows}
+    for t in ["formasyon", "yapi", "supurme", "rsi", "ema", "hacim", "defter", "emir", "terim"]:
+        assert f"borsa-{t}" in kinds, t
+    for r in rows:
+        assert len(PREFIX + r["bilgi"]) <= MAX_LINE and r["training_allowed"]
+        if r["kind"] not in ("borsa-emir", "borsa-terim") and "Emir:" not in r["bilgi"]:  # emir mekaniği tavsiye değil
+            assert "yatırım tavsiyesi değildir" in r["a"]
+        assert "alıcı (taker)" not in r["a"]  # taker "alıcı" değil "fiyat alan": satış emri de taker olabilir
+
+
+def test_borsa_order_answer_matches_simulation_status():
+    from orion_core import kurgu_borsa as kb
+    for x in _borsa():
+        if x["type"] != "order":
+            continue
+        ctx, q, a = kb._order_row(x["coin"], x["order"], x["bids"], x["asks"], x["result"])
+        assert ctx and kb.STATUS_TR[x["result"]["status"]] in a
+        assert str(x["order"]["qty"]) in ctx
+
+
+def test_borsa_denetim_says_wrong_and_gives_right_label_once():
+    from orion_core import kurgu_borsa as kb
+    rows = [r for s in range(20) for r in kb.borsa_rows({"borsa": _borsa()}, random.Random(s)) if r["kind"] == "borsa-denetim"]
+    assert rows
+    for r in rows:
+        assert r["a"].startswith("Hayır, doğrusu: ")
+        right = r["a"][len("Hayır, doğrusu: "):].split(". ")[0]
+        assert f"{right}. {right.capitalize()}" not in r["a"]  # etiket iki kez yazılmaz
+
+
+def test_build_family_share_caps(tmp_path):
+    src = tmp_path / "k.jsonl.gz"
+    town = {**_town(), "borsa": _borsa() * 30, "projects": _projects()}
+    with gzip.open(src, "wt", encoding="utf-8") as f:
+        f.write(json.dumps(town, ensure_ascii=False) + "\n")
+    st = kurgu.build(src, tmp_path / "o.jsonl.gz", limit=300)
+    assert st["aileler"].get("borsa", 0) <= 60 and st["aileler"].get("yonetim", 0) <= 24
