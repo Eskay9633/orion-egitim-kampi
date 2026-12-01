@@ -84,7 +84,8 @@ def split_chapters(paras: list[str], chapters: int) -> list[dict]:
 # (sadeleştirilmiş baskıda sadeleştirenin hakkı olabilir) belli değil → doğrulanmadı (sahibin kuralı: emin değilsen alma).
 UNCLEAR_CATS = ("Telif_bilgisi_bulunmayan", "Telif bilgisi bulunmayan")
 # Sahibin kararıyla alınan sayfalar (yazar kamu malı; belirsiz olan yalnız sayfadaki baskının kaynağı). Kayda geçer.
-OWNER_APPROVED = {"Pembe İncili Kaftan": "2026-12-01 sahibin kararı: yazar 1920'de öldü; baskı kaynağı belirsiz ama alınsın"}
+# (2026-12-01: yanlış anlamayla eklenen kayıt geri alındı — sahip böyle bir karar vermedi; liste boş)
+OWNER_APPROVED: dict[str, str] = {}
 
 
 def pd_status(died: int | None, chars: int, this_year: int | None = None, categories: list[str] | None = None,
