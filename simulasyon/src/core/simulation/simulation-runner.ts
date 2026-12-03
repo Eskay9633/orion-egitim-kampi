@@ -46,6 +46,8 @@ import { CourtEngine, SerializedCourtState } from '../engines/court/court-engine
 import { ProjectEngine, SerializedProjectState } from '../engines/project/project-engine.js';
 import { BorsaEngine, SerializedBorsaState } from '../engines/borsa/borsa-engine.js';
 import { OyunEngine, SerializedOyunState } from '../engines/oyun/oyun-engine.js';
+import { KrizEngine, SerializedKrizState } from '../engines/kriz/kriz-engine.js';
+import { LabEngine, SerializedLabState } from '../engines/lab/lab-engine.js';
 import {
   districtLocations, locationNameTr, SCENE_LABEL_TR, PHASE_LABEL_TR, sceneLabelTr, townNameTr,
 } from '../world/location-names.js';
@@ -345,6 +347,8 @@ export interface SerializedRunnerState {
   readonly projects?: SerializedProjectState | null;
   readonly borsa?: (SerializedBorsaState & { lastDay?: number }) | null;
   readonly oyun?: SerializedOyunState | null;
+  readonly kriz?: SerializedKrizState | null;
+  readonly lab?: SerializedLabState | null;
 }
 
 export interface SimulationStepResult {
@@ -420,6 +424,8 @@ export class SimulationRunner {
   private readonly projects: ProjectEngine | undefined;
   private readonly borsa: BorsaEngine | undefined;
   private readonly oyun: OyunEngine | undefined;
+  private readonly kriz: KrizEngine | undefined;
+  private readonly lab: LabEngine | undefined;
 
   // Dünya tohumu (tüm rastgele seçimlere eklenir)
   private readonly seedOffset: number;
@@ -480,6 +486,9 @@ export class SimulationRunner {
     this.borsa = params.education ? new BorsaEngine() : undefined;
     // P29: oyun kulübü (Orion alt ajanları Türk daması turnuvasında)
     this.oyun = params.education && params.games ? new OyunEngine() : undefined;
+    // P30: kriz masası (sınırlı kaynakla öncelik), P31: laboratuvar (bilimsel yöntem)
+    this.kriz = params.education ? new KrizEngine() : undefined;
+    this.lab = params.education ? new LabEngine() : undefined;
     this.seedOffset = Math.trunc(params.seed ?? 0) * 1_000_003;
     this.config = Object.freeze({ ...DEFAULT_WORLD_CONFIG, ...(params.config ?? {}) });
     this.districts = params.districts ? [...params.districts] : [];
@@ -620,6 +629,8 @@ export class SimulationRunner {
         ...(this.projects?.step({ clock, agents: eduAgents, rng: createSeededRng(clock.phaseIndex * 180181 + 53 + this.seedOffset) }) ?? []),
         ...(this.borsa?.step({ clock, agents: eduAgents, rng: createSeededRng(clock.phaseIndex * 190207 + 61 + this.seedOffset) }) ?? []),
         ...(this.oyun?.step({ clock, rng: createSeededRng(clock.phaseIndex * 200183 + 67 + this.seedOffset) }) ?? []),
+        ...(this.kriz?.step({ clock, agents: eduAgents, rng: createSeededRng(clock.phaseIndex * 210209 + 71 + this.seedOffset) }) ?? []),
+        ...(this.lab?.step({ clock, agents: eduAgents, rng: createSeededRng(clock.phaseIndex * 220217 + 73 + this.seedOffset) }) ?? []),
       ];
       for (const ev of evs) {
         this.emitEvent(ev.kind, phaseIndex, ev.summary, { agentIds: [...ev.agentIds], locationId: ev.locationId });
@@ -802,6 +813,8 @@ export class SimulationRunner {
       projects: this.projects?.serialize() ?? null,
       borsa: this.borsa?.serialize() ?? null,
       oyun: this.oyun?.serialize() ?? null,
+      kriz: this.kriz?.serialize() ?? null,
+      lab: this.lab?.serialize() ?? null,
     };
   }
 
@@ -848,6 +861,8 @@ export class SimulationRunner {
     if (this.projects && state.projects) this.projects.rehydrate(state.projects);
     if (this.borsa && state.borsa) this.borsa.rehydrate(state.borsa);
     if (this.oyun && state.oyun) this.oyun.rehydrate(state.oyun);
+    if (this.kriz && state.kriz) this.kriz.rehydrate(state.kriz);
+    if (this.lab && state.lab) this.lab.rehydrate(state.lab);
   }
 
   getMarket(): MarketEngine | undefined { return this.market; }
@@ -855,6 +870,8 @@ export class SimulationRunner {
   getProjects(): ProjectEngine | undefined { return this.projects; }
   getBorsa(): BorsaEngine | undefined { return this.borsa; }
   getOyun(): OyunEngine | undefined { return this.oyun; }
+  getKriz(): KrizEngine | undefined { return this.kriz; }
+  getLab(): LabEngine | undefined { return this.lab; }
 
   /** Okul ve kütüphane motoru (kurulmadıysa undefined) */
   getEducation(): EducationEngine | undefined {

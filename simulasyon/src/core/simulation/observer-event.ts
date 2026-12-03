@@ -36,7 +36,12 @@ export type ObserverEventKind =
   | 'borsa-order'
   | 'oyun-tur'
   | 'oyun-hakem'
-  | 'oyun-sampiyon';
+  | 'oyun-sampiyon'
+  | 'kriz-basladi'
+  | 'kriz-karar'
+  | 'kriz-degerlendirme'
+  | 'lab-deney'
+  | 'lab-rapor';
 
 export interface ObserverEvent {
   readonly eventId: string;

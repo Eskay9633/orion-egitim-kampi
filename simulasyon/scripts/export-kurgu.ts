@@ -140,6 +140,13 @@ for (let seed = start; seed < start + count; seed++) {
         : { ...x, teacher: name(x.teacher), questions: x.questions.map((q) => ({ ...q, answers: q.answers.map((a) => ({ ...a, student: name(a.student) })) })) }),
     // P29: Oyun Kulübü (Orion alt ajanları; adlar zaten kart adı). Hamleler, hakem kararları, itirazlar, tablolar.
     oyun: runner.getOyun()?.getLog() ?? [],
+    // P30: kriz masası (dağıtım/sıra kararları, hakemin en iyi planı, değerlendirme). P31: laboratuvar (deney, hakem, rapor).
+    kriz: (runner.getKriz()?.getLog() ?? []).map((x) => x.type === 'karar'
+      ? { ...x, coordinator: name(x.coordinator),
+          dagitim: { ...x.dagitim, proposals: x.dagitim.proposals.map((p) => ({ ...p, expert: name(p.expert) })) },
+          sira: x.sira ? { ...x.sira, proposals: x.sira.proposals.map((p) => ({ ...p, expert: name(p.expert) })) } : null }
+      : { ...x, coordinator: name(x.coordinator) }),
+    lab: (runner.getLab()?.getLog() ?? []).map((x) => (x.type === 'deney' ? { ...x, researcher: name(x.researcher) } : x)),
   }));
 }
 writeFileSync(out, lines.join('\n') + '\n');
