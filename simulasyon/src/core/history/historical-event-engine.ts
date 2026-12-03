@@ -48,6 +48,14 @@ const EVENT_SIGNIFICANCE: Partial<Record<ObserverEventKind, number>> = {
   'kriz-degerlendirme':    0.2,
   'lab-deney':             0.05,
   'lab-rapor':             0.4,
+  'okul-hazirlik':         0.05,
+  'bilgi-yarismasi':       0.3,
+  'tv-yayin':              0.02,
+  'tv-duzeltme':           0.2,
+  'turist-grubu':          0.1,
+  'av-izni':               0.05,
+  'siparis-verildi':       0.01,
+  'siparis-gecikme':       0.03,
 };
 
 const FAME_MULTIPLIERS: Partial<Record<ObserverEventKind, number>> = {
@@ -460,6 +468,14 @@ export class HistoricalEventEngine {
       case 'kriz-degerlendirme':    return 'Kriz değerlendirmesi';
       case 'lab-deney':             return 'Deney';
       case 'lab-rapor':             return 'Enstitü raporu';
+      case 'okul-hazirlik':         return 'Yarışma hazırlık dersi';
+      case 'bilgi-yarismasi':       return 'Bilgi yarışması';
+      case 'tv-yayin':              return 'Kasaba TV';
+      case 'tv-duzeltme':           return 'TV düzeltmesi';
+      case 'turist-grubu':          return 'Turist grubu';
+      case 'av-izni':               return 'Av izni';
+      case 'siparis-verildi':       return 'Sipariş';
+      case 'siparis-gecikme':       return 'Sipariş gecikmesi';
       case 'scene-resolved': {
         const st = sceneTypeOf(event);
         const legacyLoc = event.summary.match(/^\w+ at (.+?) \(/)?.[1];

@@ -38,6 +38,14 @@ export const LOCATION_NAMES_TR: Readonly<Record<string, string>> = Object.freeze
   eczane: 'Eczane',
   finans_burosu: 'Finans Bürosu',
   borsa_sf: 'Kasaba Borsası',
+  // Kasaba 2.0 (2026-12-03): yeni bölgeler, TV, postane
+  turizm: 'Turizm Ofisi',
+  savana_kapi: 'Savana Koruma Alanı',
+  orman_evi: 'Yaşlı Orman',
+  doga_kamp: 'Doğa Yolu Kampı',
+  kale_muze: 'Kale ve Müze',
+  tv: 'Kasaba TV',
+  posta: 'Postane',
   oyun_sf: 'Oyun Kulübü',
   hukuk_burosu: 'Hukuk Bürosu',
   // ASER

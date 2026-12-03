@@ -41,7 +41,16 @@ export type ObserverEventKind =
   | 'kriz-karar'
   | 'kriz-degerlendirme'
   | 'lab-deney'
-  | 'lab-rapor';
+  | 'lab-rapor'
+  // Kasaba 2.0
+  | 'okul-hazirlik'
+  | 'bilgi-yarismasi'
+  | 'tv-yayin'
+  | 'tv-duzeltme'
+  | 'turist-grubu'
+  | 'av-izni'
+  | 'siparis-verildi'
+  | 'siparis-gecikme';
 
 export interface ObserverEvent {
   readonly eventId: string;

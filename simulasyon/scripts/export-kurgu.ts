@@ -9,7 +9,7 @@
  * Kullanım: npx esbuild scripts/export-kurgu.ts --bundle --platform=node --format=esm --outfile=/tmp/k.mjs
  *           node /tmp/k.mjs <çıktı.jsonl> <tohum-başı> <tohum-sayısı> <faz>
  */
-import { writeFileSync } from 'fs';
+import { writeFileSync, readFileSync, existsSync } from 'fs';
 import { createPhaseClock } from '../src/core/domain/phase-clock.js';
 import { makeAgentId } from '../src/core/domain/types.js';
 import { SimulationRunner, PHASE_LABEL_TR, SCENE_LABEL_TR } from '../src/core/simulation/simulation-runner.js';
@@ -20,6 +20,19 @@ import { ACTION_LABEL_TR } from '../src/core/engines/agent-decision/deterministi
 import { LIBRARY_CATALOG, LESSON_TOPICS } from '../src/core/domain/library.js';
 import { TOWN_LAWS } from '../src/core/engines/court/court-engine.js';
 import { PROJECTS } from '../src/core/engines/project/project-engine.js';
+import { REGIONS } from '../src/core/engines/turizm/turizm-engine.js';
+import { statusOn, STATUS_TR, SHIPPING } from '../src/core/engines/siparis/siparis-engine.js';
+import { SCORE, PAS_LESSON } from '../src/core/engines/yarisma/yarisma-engine.js';
+
+// Kasaba 2.0: Lexi'nin sözlüğü ve kalıp defteri (shared/language; açık depoda ../shared, Jarvis'te ../../../shared)
+function loadLanguage(): { words: { w: string; tur?: string; an: [string, string][] }[]; phrases: { tr: string; en: string; note?: string }[] } {
+  const dir = ['../shared/language', '../../../shared/language'].find((d) => existsSync(`${d}/sozluk.json`));
+  if (!dir) return { words: [], phrases: [] };
+  const sz = JSON.parse(readFileSync(`${dir}/sozluk.json`, 'utf8'));
+  const kp = JSON.parse(readFileSync(`${dir}/kaliplar.json`, 'utf8'));
+  return { words: sz.en ?? [], phrases: (kp.phrases ?? []).map((p: { tr: string; en: string; note?: string }) => ({ tr: p.tr, en: p.en, note: p.note })) };
+}
+const LANGUAGE = loadLanguage();
 
 // Orion adı kasabada hiç geçmesin (kişi, hitap "Orion,", mekân "Orion Laboratuvarı", geçmiş metinleri): hepsi "Arin"
 const fix = (s: string): string => s.replace(/\bOrion\b/g, 'Arin');
@@ -42,7 +55,9 @@ for (let seed = start; seed < start + count; seed++) {
     education: true,
     games: seed % 4 === 0, // P29: Oyun Kulübü (ağır; her dört kasabadan birinde)
     seed,
-    config: { populationFloor: 100, populationCeiling: 260 },
+    // Kasaba 2.0 (2026-12-03, sahibin isteği "kasaba nüfusu artmalı"): 100–260 → 200–320
+    config: { populationFloor: 200, populationCeiling: 320 },
+    language: LANGUAGE,
   });
   const steps = runner.stepPhases(phases);
   const name = (id: string): string => fix(runner.getAgentProfile(makeAgentId(id))?.name ?? id);
@@ -147,6 +162,18 @@ for (let seed = start; seed < start + count; seed++) {
           sira: x.sira ? { ...x.sira, proposals: x.sira.proposals.map((p) => ({ ...p, expert: name(p.expert) })) } : null }
       : { ...x, coordinator: name(x.coordinator) }),
     lab: (runner.getLab()?.getLog() ?? []).map((x) => (x.type === 'deney' ? { ...x, researcher: name(x.researcher) } : x)),
+    // Kasaba 2.0 (2026-12-03): okul + bilgi yarışması, Kasaba TV + arşiv, yeni bölgeler + turist rehberi, sipariş
+    yarisma: { score: SCORE, pas_lesson: PAS_LESSON, log: (runner.getYarisma()?.getLog() ?? []).map((x) => x.type === 'ders'
+      ? { ...x, teacher: name(x.teacher), students: x.students.map(name) }
+      : { ...x, host: name(x.host), contestants: x.contestants.map(name), winner: name(x.winner),
+          questions: x.questions.map((q) => ({ ...q, answers: q.answers.map((a) => ({ ...a, who: name(a.who) })) })),
+          scores: x.scores.map((r) => ({ ...r, who: name(r.who) })) }) },
+    tv: (runner.getTv()?.getLog() ?? []).map((x) => ({ ...x, anchor: name(x.anchor), ...(x.type === 'yayin' ? { headlines: x.headlines.map(fix) } : {}) })),
+    regions: REGIONS,
+    turizm: (runner.getTurizm()?.getLog() ?? []).map((x) => (x.type === 'tur' ? { ...x, guide: name(x.guide) } : { ...x, hunter: name(x.hunter) })),
+    siparis: { shipping: SHIPPING, log: (runner.getSiparis()?.getLog() ?? []).map((x) => ({ ...x, buyer: name(x.buyer),
+      confirmed: fix(x.confirmed),
+      status_tr: x.timeline.map((t) => ({ ...t, tr: STATUS_TR[t.status] })), final: statusOn(x, 1e9)?.status })) },
   }));
 }
 writeFileSync(out, lines.join('\n') + '\n');

@@ -22,9 +22,11 @@ from pathlib import Path
 
 from .knowledge_line import MAX_LINE, PREFIX
 from .kurgu_borsa import borsa_rows
+from .kurgu_k2 import k2_rows
 
 SOURCE = "kurgu-kasaba"
-FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08}
+# 2026-12-03 Kasaba 2.0: yarışma, TV, arşiv, turizm, sipariş aileleri (her biri sınırlı pay; eski aileleri ezmesin)
+FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "arsiv": 0.02, "turizm": 0.07, "siparis": 0.06}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -505,7 +507,9 @@ def town_rows(town: dict, rng: random.Random, texts: dict | None = None) -> list
             # 2026-12-01: proje ekipleri (yönetim)
             + project_rows(town, rng, 6)
             # 2026-12-01: kasaba borsası (EK BOT okuma dili; kurgu coin, yatırım tavsiyesi değil)
-            + borsa_rows(town, rng))
+            + borsa_rows(town, rng)
+            # 2026-12-03: Kasaba 2.0 (okul + bilgi yarışması, Kasaba TV + arşiv, yeni bölgeler + rehber, sipariş)
+            + k2_rows(town, rng))
     rows = rows + wrong_context_rows(rows, rng, 0.12)
     return rows + context_turn_rows(town, rng, 25) + lesson_rows(town, texts or {}, rng, 60)
 
@@ -524,7 +528,7 @@ def load_texts(path: Path | None) -> dict:
     return out
 
 
-def build(src: Path, out: Path, limit: int = 20000, seed: int = 11, texts_path: Path | None = None) -> dict:
+def build(src: Path, out: Path, limit: int = 26000, seed: int = 11, texts_path: Path | None = None) -> dict:
     rng = random.Random(seed)
     texts = load_texts(texts_path)
     rows: list[dict] = []
@@ -557,7 +561,7 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Kurgu kasaba diyalogları")
     ap.add_argument("src")
     ap.add_argument("out")
-    ap.add_argument("--limit", type=int, default=20000)
+    ap.add_argument("--limit", type=int, default=26000)  # 2026-12-03: Kasaba 2.0 için 20000 → 26000
     ap.add_argument("--kutuphane", help="kutuphane.py çıktısı (kutuphane.jsonl.gz); yoksa ders soruları üretilmez")
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--stats")

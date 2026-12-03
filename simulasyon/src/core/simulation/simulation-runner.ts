@@ -1,4 +1,4 @@
-import { ActionType, AgentId, DistrictId, LocationId, makeLocationId, makeTownId } from '../domain/types.js';
+import { ActionType, AgentId, DistrictId, LocationId, makeLocationId, makeTownId, PHASES } from '../domain/types.js';
 import { AgentProfile, AgentState } from '../domain/agent.js';
 import { PhaseClock } from '../domain/phase-clock.js';
 import { Relationship } from '../domain/relationship.js';
@@ -48,6 +48,11 @@ import { BorsaEngine, SerializedBorsaState } from '../engines/borsa/borsa-engine
 import { OyunEngine, SerializedOyunState } from '../engines/oyun/oyun-engine.js';
 import { KrizEngine, SerializedKrizState } from '../engines/kriz/kriz-engine.js';
 import { LabEngine, SerializedLabState } from '../engines/lab/lab-engine.js';
+// Kasaba 2.0 (2026-12-03): okul + bilgi yarışması, Kasaba TV, yeni bölgeler + turist rehberi, sipariş
+import { YarismaEngine, SerializedYarismaState, Word } from '../engines/yarisma/yarisma-engine.js';
+import { TvEngine, SerializedTvState } from '../engines/tv/tv-engine.js';
+import { TurizmEngine, SerializedTurizmState, Phrase } from '../engines/turizm/turizm-engine.js';
+import { SiparisEngine, SerializedSiparisState } from '../engines/siparis/siparis-engine.js';
 import {
   districtLocations, locationNameTr, SCENE_LABEL_TR, PHASE_LABEL_TR, sceneLabelTr, townNameTr,
 } from '../world/location-names.js';
@@ -349,6 +354,10 @@ export interface SerializedRunnerState {
   readonly oyun?: SerializedOyunState | null;
   readonly kriz?: SerializedKrizState | null;
   readonly lab?: SerializedLabState | null;
+  readonly yarisma?: SerializedYarismaState | null;
+  readonly tv?: SerializedTvState | null;
+  readonly turizm?: SerializedTurizmState | null;
+  readonly siparis?: SerializedSiparisState | null;
 }
 
 export interface SimulationStepResult {
@@ -426,6 +435,10 @@ export class SimulationRunner {
   private readonly oyun: OyunEngine | undefined;
   private readonly kriz: KrizEngine | undefined;
   private readonly lab: LabEngine | undefined;
+  private readonly yarisma: YarismaEngine | undefined;
+  private readonly tv: TvEngine | undefined;
+  private readonly turizm: TurizmEngine | undefined;
+  private readonly siparis: SiparisEngine | undefined;
 
   // Dünya tohumu (tüm rastgele seçimlere eklenir)
   private readonly seedOffset: number;
@@ -475,6 +488,8 @@ export class SimulationRunner {
     education?: boolean;
     /** P29: Oyun Kulübü (Türk daması turnuvası; ağır, yalnız istenince — kurgu dışa aktarımı açar) */
     games?: boolean;
+    /** Kasaba 2.0: Lexi'nin sözlüğü (günün kelimesi, kelime kartları) ve kalıp defteri (turist rehberi); yoksa boş */
+    language?: { readonly words: readonly Word[]; readonly phrases: readonly Phrase[] };
   }) {
     this.education = params.education ? new EducationEngine() : undefined;
     // P24: kasaba kurumları okul bayrağıyla birlikte açılır (pazar + matematik, adliye)
@@ -489,6 +504,11 @@ export class SimulationRunner {
     // P30: kriz masası (sınırlı kaynakla öncelik), P31: laboratuvar (bilimsel yöntem)
     this.kriz = params.education ? new KrizEngine() : undefined;
     this.lab = params.education ? new LabEngine() : undefined;
+    // Kasaba 2.0 (2026-12-03)
+    this.yarisma = params.education ? new YarismaEngine(params.language?.words ?? []) : undefined;
+    this.tv = params.education ? new TvEngine(params.language?.words ?? []) : undefined;
+    this.turizm = params.education ? new TurizmEngine(params.language?.phrases ?? []) : undefined;
+    this.siparis = params.education ? new SiparisEngine() : undefined;
     this.seedOffset = Math.trunc(params.seed ?? 0) * 1_000_003;
     this.config = Object.freeze({ ...DEFAULT_WORLD_CONFIG, ...(params.config ?? {}) });
     this.districts = params.districts ? [...params.districts] : [];
@@ -631,8 +651,17 @@ export class SimulationRunner {
         ...(this.oyun?.step({ clock, rng: createSeededRng(clock.phaseIndex * 200183 + 67 + this.seedOffset) }) ?? []),
         ...(this.kriz?.step({ clock, agents: eduAgents, rng: createSeededRng(clock.phaseIndex * 210209 + 71 + this.seedOffset) }) ?? []),
         ...(this.lab?.step({ clock, agents: eduAgents, rng: createSeededRng(clock.phaseIndex * 220217 + 73 + this.seedOffset) }) ?? []),
+        ...(this.yarisma?.step({ clock, agents: eduAgents, rng: createSeededRng(clock.phaseIndex * 230203 + 79 + this.seedOffset) }) ?? []),
+        ...(this.turizm?.step({ clock, agents: eduAgents, rng: createSeededRng(clock.phaseIndex * 240209 + 83 + this.seedOffset) }) ?? []),
+        ...(this.siparis?.step({ clock, agents: eduAgents, rng: createSeededRng(clock.phaseIndex * 250223 + 89 + this.seedOffset) }) ?? []),
       ];
       for (const ev of evs) {
+        this.emitEvent(ev.kind, phaseIndex, ev.summary, { agentIds: [...ev.agentIds], locationId: ev.locationId });
+      }
+      // Kasaba TV en son: akşam bülteni günün (bu fazınki dahil) olaylarını okur
+      const dayNo = Math.floor(phaseIndex / PHASES.length);
+      for (const ev of this.tv?.step({ clock, agents: eduAgents, rng: createSeededRng(clock.phaseIndex * 260231 + 97 + this.seedOffset),
+        today: () => this.events.getAll().filter(e => Math.floor(e.phaseIndex / PHASES.length) === dayNo).map(e => ({ kind: e.kind, summary: e.summary })) }) ?? []) {
         this.emitEvent(ev.kind, phaseIndex, ev.summary, { agentIds: [...ev.agentIds], locationId: ev.locationId });
       }
     }
@@ -815,6 +844,10 @@ export class SimulationRunner {
       oyun: this.oyun?.serialize() ?? null,
       kriz: this.kriz?.serialize() ?? null,
       lab: this.lab?.serialize() ?? null,
+      yarisma: this.yarisma?.serialize() ?? null,
+      tv: this.tv?.serialize() ?? null,
+      turizm: this.turizm?.serialize() ?? null,
+      siparis: this.siparis?.serialize() ?? null,
     };
   }
 
@@ -863,6 +896,10 @@ export class SimulationRunner {
     if (this.oyun && state.oyun) this.oyun.rehydrate(state.oyun);
     if (this.kriz && state.kriz) this.kriz.rehydrate(state.kriz);
     if (this.lab && state.lab) this.lab.rehydrate(state.lab);
+    if (this.yarisma && state.yarisma) this.yarisma.rehydrate(state.yarisma);
+    if (this.tv && state.tv) this.tv.rehydrate(state.tv);
+    if (this.turizm && state.turizm) this.turizm.rehydrate(state.turizm);
+    if (this.siparis && state.siparis) this.siparis.rehydrate(state.siparis);
   }
 
   getMarket(): MarketEngine | undefined { return this.market; }
@@ -872,6 +909,10 @@ export class SimulationRunner {
   getOyun(): OyunEngine | undefined { return this.oyun; }
   getKriz(): KrizEngine | undefined { return this.kriz; }
   getLab(): LabEngine | undefined { return this.lab; }
+  getYarisma(): YarismaEngine | undefined { return this.yarisma; }
+  getTv(): TvEngine | undefined { return this.tv; }
+  getTurizm(): TurizmEngine | undefined { return this.turizm; }
+  getSiparis(): SiparisEngine | undefined { return this.siparis; }
 
   /** Okul ve kütüphane motoru (kurulmadıysa undefined) */
   getEducation(): EducationEngine | undefined {
