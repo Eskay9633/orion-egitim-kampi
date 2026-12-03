@@ -45,6 +45,7 @@ import { MarketEngine, SerializedMarketState } from '../engines/market/market-en
 import { CourtEngine, SerializedCourtState } from '../engines/court/court-engine.js';
 import { ProjectEngine, SerializedProjectState } from '../engines/project/project-engine.js';
 import { BorsaEngine, SerializedBorsaState } from '../engines/borsa/borsa-engine.js';
+import { OyunEngine, SerializedOyunState } from '../engines/oyun/oyun-engine.js';
 import {
   districtLocations, locationNameTr, SCENE_LABEL_TR, PHASE_LABEL_TR, sceneLabelTr, townNameTr,
 } from '../world/location-names.js';
@@ -343,6 +344,7 @@ export interface SerializedRunnerState {
   readonly court?: SerializedCourtState | null;
   readonly projects?: SerializedProjectState | null;
   readonly borsa?: (SerializedBorsaState & { lastDay?: number }) | null;
+  readonly oyun?: SerializedOyunState | null;
 }
 
 export interface SimulationStepResult {
@@ -417,6 +419,7 @@ export class SimulationRunner {
   private readonly court: CourtEngine | undefined;
   private readonly projects: ProjectEngine | undefined;
   private readonly borsa: BorsaEngine | undefined;
+  private readonly oyun: OyunEngine | undefined;
 
   // Dünya tohumu (tüm rastgele seçimlere eklenir)
   private readonly seedOffset: number;
@@ -464,6 +467,8 @@ export class SimulationRunner {
     districts?: readonly District[];
     /** P23: okul ve kütüphane motoru (öğretmen/öğrenci/kütüphaneci olan dünyalarda) */
     education?: boolean;
+    /** P29: Oyun Kulübü (Türk daması turnuvası; ağır, yalnız istenince — kurgu dışa aktarımı açar) */
+    games?: boolean;
   }) {
     this.education = params.education ? new EducationEngine() : undefined;
     // P24: kasaba kurumları okul bayrağıyla birlikte açılır (pazar + matematik, adliye)
@@ -473,6 +478,8 @@ export class SimulationRunner {
     this.projects = params.education ? new ProjectEngine() : undefined;
     // P28: kasaba borsası (EK BOT için)
     this.borsa = params.education ? new BorsaEngine() : undefined;
+    // P29: oyun kulübü (Orion alt ajanları Türk daması turnuvasında)
+    this.oyun = params.education && params.games ? new OyunEngine() : undefined;
     this.seedOffset = Math.trunc(params.seed ?? 0) * 1_000_003;
     this.config = Object.freeze({ ...DEFAULT_WORLD_CONFIG, ...(params.config ?? {}) });
     this.districts = params.districts ? [...params.districts] : [];
@@ -612,6 +619,7 @@ export class SimulationRunner {
         ...(this.court?.step({ clock, agents: byId }) ?? []),
         ...(this.projects?.step({ clock, agents: eduAgents, rng: createSeededRng(clock.phaseIndex * 180181 + 53 + this.seedOffset) }) ?? []),
         ...(this.borsa?.step({ clock, agents: eduAgents, rng: createSeededRng(clock.phaseIndex * 190207 + 61 + this.seedOffset) }) ?? []),
+        ...(this.oyun?.step({ clock, rng: createSeededRng(clock.phaseIndex * 200183 + 67 + this.seedOffset) }) ?? []),
       ];
       for (const ev of evs) {
         this.emitEvent(ev.kind, phaseIndex, ev.summary, { agentIds: [...ev.agentIds], locationId: ev.locationId });
@@ -793,6 +801,7 @@ export class SimulationRunner {
       court: this.court?.serialize() ?? null,
       projects: this.projects?.serialize() ?? null,
       borsa: this.borsa?.serialize() ?? null,
+      oyun: this.oyun?.serialize() ?? null,
     };
   }
 
@@ -838,12 +847,14 @@ export class SimulationRunner {
     if (this.court && state.court) this.court.rehydrate(state.court);
     if (this.projects && state.projects) this.projects.rehydrate(state.projects);
     if (this.borsa && state.borsa) this.borsa.rehydrate(state.borsa);
+    if (this.oyun && state.oyun) this.oyun.rehydrate(state.oyun);
   }
 
   getMarket(): MarketEngine | undefined { return this.market; }
   getCourt(): CourtEngine | undefined { return this.court; }
   getProjects(): ProjectEngine | undefined { return this.projects; }
   getBorsa(): BorsaEngine | undefined { return this.borsa; }
+  getOyun(): OyunEngine | undefined { return this.oyun; }
 
   /** Okul ve kütüphane motoru (kurulmadıysa undefined) */
   getEducation(): EducationEngine | undefined {

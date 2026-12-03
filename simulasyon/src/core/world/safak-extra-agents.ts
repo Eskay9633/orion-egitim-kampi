@@ -28,7 +28,7 @@ export function extraDistricts(townId: TownId): District[] {
     }),
     createDistrict({
       districtId: makeDistrictId('safak-hizmet'), townId, name: 'Hizmet Mah.', characterType: 'civic',
-      locationIds: ['saglik_ocagi', 'eczane', 'finans_burosu', 'hukuk_burosu'].map(makeLocationId),
+      locationIds: ['saglik_ocagi', 'eczane', 'finans_burosu', 'hukuk_burosu', 'oyun_sf'].map(makeLocationId), // oyun_sf: P29 Oyun Kulübü
       prosperityIndex: 0.6, unrestIndex: 0.18, dominantOrgId: null,
     }),
     // P28 (2026-12-01): kasaba borsası (EK BOT için mum, emir defteri, emir türleri dersi)

@@ -40,6 +40,7 @@ for (let seed = start; seed < start + count; seed++) {
     districts: SAFAK_DISTRICTS,
     historicalEngine: hist,
     education: true,
+    games: seed % 4 === 0, // P29: Oyun Kulübü (ağır; her dört kasabadan birinde)
     seed,
     config: { populationFloor: 100, populationCeiling: 260 },
   });
@@ -137,6 +138,8 @@ for (let seed = start; seed < start + count; seed++) {
     borsa: (runner.getBorsa()?.getLog() ?? []).map((x) =>
       x.type === 'order' ? { ...x, agent: name(x.agent) }
         : { ...x, teacher: name(x.teacher), questions: x.questions.map((q) => ({ ...q, answers: q.answers.map((a) => ({ ...a, student: name(a.student) })) })) }),
+    // P29: Oyun Kulübü (Orion alt ajanları; adlar zaten kart adı). Hamleler, hakem kararları, itirazlar, tablolar.
+    oyun: runner.getOyun()?.getLog() ?? [],
   }));
 }
 writeFileSync(out, lines.join('\n') + '\n');

@@ -38,6 +38,7 @@ export const LOCATION_NAMES_TR: Readonly<Record<string, string>> = Object.freeze
   eczane: 'Eczane',
   finans_burosu: 'Finans Bürosu',
   borsa_sf: 'Kasaba Borsası',
+  oyun_sf: 'Oyun Kulübü',
   hukuk_burosu: 'Hukuk Bürosu',
   // ASER
   belediye: 'Belediye',

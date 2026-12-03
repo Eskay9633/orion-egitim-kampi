@@ -33,7 +33,10 @@ export type ObserverEventKind =
   | 'project-delivered'
   // P28: kasaba borsası
   | 'borsa-lesson'
-  | 'borsa-order';
+  | 'borsa-order'
+  | 'oyun-tur'
+  | 'oyun-hakem'
+  | 'oyun-sampiyon';
 
 export interface ObserverEvent {
   readonly eventId: string;

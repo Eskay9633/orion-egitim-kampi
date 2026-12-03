@@ -40,6 +40,9 @@ const EVENT_SIGNIFICANCE: Partial<Record<ObserverEventKind, number>> = {
   'project-delivered':     0.35,
   'borsa-lesson':          0.1,
   'borsa-order':           0.05,
+  'oyun-tur':              0.05,
+  'oyun-hakem':            0.05,
+  'oyun-sampiyon':         0.5,
 };
 
 const FAME_MULTIPLIERS: Partial<Record<ObserverEventKind, number>> = {
@@ -444,6 +447,9 @@ export class HistoricalEventEngine {
       case 'project-delivered':     return 'Proje teslimi';
       case 'borsa-lesson':          return 'Borsa dersi';
       case 'borsa-order':           return 'Borsa emri';
+      case 'oyun-tur':              return 'Oyun Kulübü turu';
+      case 'oyun-hakem':            return 'Hakem kararı';
+      case 'oyun-sampiyon':         return 'Dama şampiyonu';
       case 'scene-resolved': {
         const st = sceneTypeOf(event);
         const legacyLoc = event.summary.match(/^\w+ at (.+?) \(/)?.[1];
