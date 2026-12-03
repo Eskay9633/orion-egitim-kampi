@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from . import komut_v2 as _V2
 import json
+import os
 import random
 import re
 from dataclasses import dataclass
@@ -779,7 +780,10 @@ def _t2c_example_once(rng: random.Random, split: str, noise: bool) -> dict:
     cmd = rng.choices(cmds, weights=[WEIGHTS[c] for c in cmds])[0]
     # Tek çekiliş yalnızca eğitimde (eskisi gibi): test/kalibrasyon kümelerinin rastgele akışı değişmez.
     r_train = rng.random() if split == "train" else 1.0
-    if r_train < CONTRAST_FRAC:
+    kas = kasaba_pick(rng) if split == "train" and KASABA_FRAC > 0 and rng.random() < KASABA_FRAC else None
+    if kas:
+        cmd, tr, args = kas  # kasaba komutu (yalnız eğitim; pay 0 iken rng çağrılmaz)
+    elif r_train < CONTRAST_FRAC:
         cmd, tr, args = contrast_example(rng)
     elif r_train < CONTRAST_FRAC + IDENTITY_FRAC:
         cmd, tr, args = identity_example(rng)
@@ -2995,6 +2999,27 @@ def _gap_ext_fenced(src: str) -> bool:
         return True
     t = _fence_toks(src)
     return any(len(t & u) / len(t | u) >= 0.8 for u in _GAP_EXT["toks"])
+
+
+# 2026-12-01: kasaba komutları (AgentTownLab işlerinden doğal istekler; kasaba_komut.py). VARSAYILAN 0: süren eğitimlerin
+# veri akışı ve rng sırası değişmesin (0 iken rng hiç çağrılmaz). Açmak sahibin kararı.
+# 2026-12-03 (sahip: "ilk deneyi başlat"): pay ORION_KASABA_FRAC ortam değişkeninden okunur; yalnız komut-deney A/B'si
+# açar. Pay bütün eğitim (t2c) örneklerinden alınır, tek bir aileden değil (realgap'in "yapamam" örnekleri korunur).
+KASABA_FRAC = float(os.environ.get("ORION_KASABA_FRAC", "0") or 0)
+
+
+def kasaba_pick(rng: random.Random) -> tuple[str, str, dict] | None:
+    """Doğrulanmış, sınav çitinden geçen bir kasaba örneği; 30 denemede bulunamazsa None."""
+    from .kasaba_komut import kasaba_example
+    for _ in range(30):
+        cmd, tr, args = kasaba_example(rng, _dat)
+        try:
+            validate_request({"v": 1, "id": "k", "cmd": cmd, "args": args})
+        except ProtocolError:
+            continue
+        if not _fenced(tr) and not _gap_ext_fenced(tr):
+            return cmd, tr, args
+    return None
 
 
 def realgap_example(rng: random.Random) -> tuple[str, str, dict]:

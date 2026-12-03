@@ -1,7 +1,9 @@
 name: komut-deney
 
 # Komut beyni deneyleri (aday sayılmaz; etiket "deney-komut-*", ön sürüm; karar sahibin). Ayar kaggle/komut-deney.txt:
-#   "D_MODEL N_LAYER N_HEAD D_FF ADIM MASSIVE"  ör. "256 6 4 1024 10000 acik"  (MASSIVE: acik | kapali)
+#   "D_MODEL N_LAYER N_HEAD D_FF ADIM MASSIVE [KASABA]"  ör. "256 6 4 1024 10000 acik 0.04"  (MASSIVE: acik | kapali)
+# 2026-12-03 (sahip: "ilk deneyi başlat"): KASABA > 0 verilirse aynı ayarla İKİ model yan yana eğitilir (A/B):
+#   kasaba=0 (kontrol) ve kasaba=KASABA (eğitim örneklerinin bu payı kasaba komutu). Fark yalnız kasaba payıdır.
 # 2026-11-17: MASSIVE'siz deney; 2026-11-19: model kapasitesi (boyut sorun değil, sahibin kararı).
 on:
   workflow_dispatch:
@@ -22,9 +24,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  ayar:
+    runs-on: ubuntu-latest
+    outputs:
+      kasabalar: ${{ steps.k.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: k
+        run: |
+          read D L H F N M K < kaggle/komut-deney.txt || true
+          K=${K:-0}
+          case "$K" in ''|*[!0-9.]*) echo "HATA: KASABA bir oran olmalı (ör. 0.04)"; exit 1;; esac
+          if [ "$K" = "0" ]; then echo 'list=["0"]' >> "$GITHUB_OUTPUT"; else echo "list=[\"0\",\"$K\"]" >> "$GITHUB_OUTPUT"; fi
   train:
+    needs: ayar
     runs-on: ubuntu-latest
     timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        kasaba: ${{ fromJSON(needs.ayar.outputs.kasabalar) }}
+    env:
+      ORION_KASABA_FRAC: ${{ matrix.kasaba }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -76,13 +97,24 @@ jobs:
       - name: Güvenlik tabanı (yanlış iş yapan model yayınlanmaz)
         working-directory: core-model
         run: python -m orion_core.evaluate --model work/export --gate --ext-data work/ext
+      # A/B karşılaştırması için ölçüler taban geçilmese de saklanır (model değil, yalnız ölçüler; 30 gün)
+      - name: Ölçüler iş çıktısı olarak saklanır
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: komut-deney-olcu-k${{ matrix.kasaba }}
+          path: |
+            core-model/work/export/manifest.json
+            core-model/work/export/eval.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Release olarak yayınla
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="deney-komut-d${{ steps.cfg.outputs.d }}l${{ steps.cfg.outputs.l }}-${{ steps.cfg.outputs.m }}-$(date -u +%Y%m%d-%H%M)"
+          TAG="deney-komut-d${{ steps.cfg.outputs.d }}l${{ steps.cfg.outputs.l }}-${{ steps.cfg.outputs.m }}-k${{ matrix.kasaba }}-$(date -u +%Y%m%d-%H%M)"
           NOTES=$(python -c "import json;m=json.load(open('core-model/work/export/manifest.json'));print(json.dumps(m['eval'],ensure_ascii=False))")
           cd core-model/work/export
           cp ../../../shared/core-model/DIS-VERI.md .
           gh release create "$TAG" model.bin tokenizer.json parity.json manifest.json eval.json DIS-VERI.md \
-            --target "$GITHUB_SHA" --title "Komut beyni deneyi $TAG" --notes "Deney (aday değil): d=${{ steps.cfg.outputs.d }} katman=${{ steps.cfg.outputs.l }} ff=${{ steps.cfg.outputs.f }} massive=${{ steps.cfg.outputs.m }} · $NOTES" --prerelease
+            --target "$GITHUB_SHA" --title "Komut beyni deneyi $TAG" --notes "Deney (aday değil): d=${{ steps.cfg.outputs.d }} katman=${{ steps.cfg.outputs.l }} ff=${{ steps.cfg.outputs.f }} massive=${{ steps.cfg.outputs.m }} kasaba=${{ matrix.kasaba }} · $NOTES" --prerelease
