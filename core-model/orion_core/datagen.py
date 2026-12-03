@@ -562,6 +562,8 @@ def calc_templates() -> list[Gen]:
 
 
 def translate_templates() -> list[Gen]:
+    # e: "Emma ... çevirsin" değerlendirme setinin sabit parçası (SHA bağlı); 2026-12-03'ten beri çeviri Lexi'nin, Emma'ya
+    # verilen iş yürütücüde sahibine (Lexi) düşer. Lexi'ye seslenen örnekler Tur 26 Lexi ailesinde (yalnız eğitim).
     def t(rng, sp): return pick(rng, NOTE_TEXTS, sp, lambda r: random_phrase(r, 2, 8))
     def a(rng, sp): x = t(rng, sp); ln, lc = rng.choice(LANGS); return f"{ln}ye çevir: {x}", {"text": x, "to": lc}
     def b(rng, sp): x = t(rng, sp); ln, lc = rng.choice(LANGS); return f"şunu {ln} yap: {x}", {"text": x, "to": lc}
@@ -1471,7 +1473,11 @@ ROLES = ["kaynakları doğrulayan titiz araştırmacı", "kod örneklerini incel
          "fiyat ve piyasa verisini yorumlayan analist", "Türkçe metinleri düzelten yazım uzmanı", "görsel fikir üreten tasarımcı"]
 AGENT_TR = [("Sophia", "sophia", "'ya"), ("Jack", "jack", "'e"), ("Emma", "emma", "'ya"), ("Chloe", "chloe", "'ye"),
             ("Luna", "luna", "'ya"), ("Mike", "mike", "'a"), ("David", "david", "'e"), ("Maya", "maya", "'ya"), ("Grace", "grace", "'e"),
-            ("EkBot", "ekbot", "'a"), ("Leo", "leo", "'ya"), ("Nora", "nora", "'ya"), ("Iris", "iris", "'e"), ("Zoe", "zoe", "'ye")]
+            ("EkBot", "ekbot", "'a"), ("Leo", "leo", "'ya"), ("Nora", "nora", "'ya"), ("Iris", "iris", "'e"), ("Zoe", "zoe", "'ye"),
+            ("Lexi", "lexi", "'ya")]
+# Değerlendirme setleri SHA ile bağlı (test_datagen_tur18): örnek üreticiler 2026-12-03 öncesi listeyi çeker, yoksa Lexi'nin
+# eklenmesi rastgele çekilişleri kaydırıp sınav setini değiştirir. Lexi eğitimde Tur 26 ailesinden öğrenilir.
+_AGENT_TR_GEN = AGENT_TR[:14]
 
 
 def g_skill_run(rng, sp, hf, hv):
@@ -1524,7 +1530,7 @@ def g_agent_hire(rng, sp, hf, hv):
     role = pick(rng, ROLES, sp, lambda r: random_phrase(r, 2, 6))
     v = G.choose(rng, ["yardımcı ajan ekle", "yardımcı al", "dış ajan ekle", "yardımcı ajan al"], sp, hf or hv)
     if rng.random() < 0.7:
-        name, aid, suf = rng.choice(AGENT_TR)
+        name, aid, suf = rng.choice(_AGENT_TR_GEN)
         return f"{name}{suf} {v}: {role}", {"role": role, "helps": aid}
     return f"{v}: {role}", {"role": role}
 
@@ -1978,7 +1984,8 @@ GRAMMAR = {
 GRAMMAR_FRAC = 0.75
 
 
-AGENT_NAMES = ["Mike", "Sophia", "Emma", "Zoe", "Luna", "David", "Jack", "Chloe", "Grace", "Maya", "EkBot", "Leo", "Nora", "Iris", "Orion"]
+AGENT_NAMES = ["Mike", "Sophia", "Emma", "Zoe", "Luna", "David", "Jack", "Chloe", "Grace", "Maya", "EkBot", "Leo", "Nora", "Iris", "Orion", "Lexi"]
+_AGENT_NAMES_GEN = AGENT_NAMES[:15]  # bkz. _AGENT_TR_GEN
 
 
 # --------------------------------------------------------------------------- karşıt çiftler (Tur 14)
@@ -2630,18 +2637,21 @@ def _gap_tur25(rng):
 T26_AGENT_CMDS = {
     "zoe": ["msg.inbox", "msg.reply", "msg.contacts", "reminder.set"],
     "emma": ["reminder.set", "reminder.list", "calendar.add", "calendar.list", "timer.start", "note.write", "note.search",
-             "text.translate", "mail.check", "health.check", "app.open", "memory.save", "memory.recall"],
+             "mail.check", "health.check", "app.open", "memory.save", "memory.recall"],
     "mike": ["skill.run", "skill.list", "skill.record", "agent.hire", "memory.save", "memory.recall", "work.digest"],
     "sophia": ["research.start", "provider.discover", "research.watch", "web.search", "web.read"],
     "luna": ["image.generate", "card.propose", "design.colors"],
     "david": ["self.status", "skill.learn", "self.advise"],
     "jack": ["repo.audit", "image.analyze", "code.run", "repo.watch"],
-    "chloe": ["calc.eval", "file.summarize", "note.search"],
+    "chloe": ["calc.eval", "note.search"],
     "grace": ["seo.audit"], "maya": ["ad.check", "ad.budget"], "ekbot": ["market.crypto", "market.alert"],
     "leo": ["code.run", "code.repo"], "nora": ["work.check"], "iris": ["work.check"],
+    # Lexi (2026-12-03): dil ve belge uzmanı; çeviri Emma'dan Lexi'ye geçti
+    "lexi": ["text.translate", "file.summarize"],  # not/hafıza Emma'nın, web okuma Sophia'nın (çakışma yok)
 }
 T26_NAMES = {"zoe": "Zoe", "emma": "Emma", "mike": "Mike", "sophia": "Sophia", "luna": "Luna", "david": "David", "jack": "Jack",
-             "chloe": "Chloe", "grace": "Grace", "maya": "Maya", "ekbot": "EK BOT", "leo": "Leo", "nora": "Nora", "iris": "Iris"}
+             "chloe": "Chloe", "grace": "Grace", "maya": "Maya", "ekbot": "EK BOT", "leo": "Leo", "nora": "Nora", "iris": "Iris",
+             "lexi": "Lexi"}
 # Zoe: kişiye göre gelen kutusu, kişi yönetimi, cevap; mesaj görgüsü soruları iş değildir (ask)
 T26_ZOE_INBOX_C = ["{C} ne yazmış", "{C} bana ne demiş", "{C} en son ne yazdı bakar mısın", "{C} mesaj attı mı", "{C} yazdı mı bana",
                    "{C} ne demiş bir bak"]
@@ -2692,6 +2702,11 @@ T26_NEG = {
     "leo": ["programlamaya nereden başlamalı", "yapay zeka kod yazmayı öğrenebilir mi", "hangi dil daha hızlı çalışır"],
     "nora": ["bir bilginin doğru olduğundan nasıl emin olurum", "test yazmak zaman kaybı mı"],
     "iris": ["iyi bir inceleme nasıl yazılır", "eleştiriyi kişisel almamak için ne yapmalı"],
+    # Lexi: dil bilgisi ve dil öğrenme soruları iş değildir (ask); çeviri isteği değil
+    "lexi": ["present perfect ne zaman kullanılır", "İngilizcede a ile an farkı ne", "Türkçede ünlü uyumu nedir",
+            "İngilizce öğrenmeye nereden başlamalı", "phrasal verb ne demek", "günde kaç kelime ezberlemek mantıklı",
+            "Türkçede -de ekinin ayrı yazıldığı durumlar hangileri", "do ile make farkı ne", "aksan nasıl düzelir",
+            "uzun bir makaleyi hızlı okumanın yolu ne", "bir belgeyi özetlerken nelere dikkat etmeli"],
 }
 # 2026-11-22 sabah: uzun eğitimde kripto bilgi soruları fiyat komutuna, düşünme soruları öneri komutuna kayıyordu (ikinci
 # kör sınav: 218k'da 1, 427k'da 9 yanlış iş). Terim × soru kalıbı karşı örnekleri: hepsi bilgi sorusu → ask. Sınav
@@ -2747,6 +2762,40 @@ def _t26_mike(rng):
     return "agent.hire", rng.choice(T26_MIKE_HIRE).replace("{R}", role), {"role": role}
 
 
+# Lexi'nin kalıp defteri (2026-12-03, sahibin isteği: "Lexi'yi iki katmanla kur"): hafıza katmanı telefonda internetsiz
+# (PhraseBook), öğrenme katmanı burada — kalıplar çeviri isteğinin METNİ olarak komut beynine girer. Yalnız eğitim.
+_PHRASES_CACHE: list | None = None
+
+
+def _lexi_phrases() -> list:
+    global _PHRASES_CACHE
+    if _PHRASES_CACHE is None:
+        import json
+        from pathlib import Path
+        f = Path(__file__).resolve().parents[2] / "shared" / "language" / "kaliplar.json"
+        _PHRASES_CACHE = json.loads(f.read_text(encoding="utf-8"))["phrases"] if f.exists() else []
+    return _PHRASES_CACHE
+
+
+T26_LEXI_TR = ["Lexi, İngilizceye çevir: {X}", "Lexi, {X} İngilizcede nasıl denir", "Lexi, şunu İngilizce yap: {X}",
+              "Lexi, İngilizce karşılığı ne: {X}", "Lexi: İngilizceye çevirir misin: {X}"]
+T26_LEXI_EN = ["Lexi, Türkçeye çevir: {X}", "Lexi, şunu Türkçe yap: {X}", "Lexi, Türkçe karşılığı ne: {X}",
+              "Lexi: Türkçeye çevirir misin: {X}"]
+
+
+def _t26_lexi(rng):
+    ph = _lexi_phrases()
+    if not ph:
+        x = rng.choice(NOTE_TEXTS)
+        return "text.translate", f"Lexi, İngilizceye çevir: {x}", {"text": x, "to": "en"}
+    p = rng.choice(ph)
+    if rng.random() < 0.6:
+        x = p["tr"].rstrip("!.?")
+        return "text.translate", rng.choice(T26_LEXI_TR).replace("{X}", x), {"text": x, "to": "en"}
+    x = p["en"].rstrip("!.?")
+    return "text.translate", rng.choice(T26_LEXI_EN).replace("{X}", x), {"text": x, "to": "tr"}
+
+
 def _gap_tur26(rng):
     # Şablonlardan biri şemanın izin vermediği bir değer üretebilir (ör. agent.hire helps=zoe): şemaya uyan çıkana dek
     for _ in range(20):
@@ -2769,6 +2818,9 @@ def _gap_tur26_once(rng):
         if rng.random() < 0.3:
             q = T26_NAMES[agent] + rng.choice([", ", " "]) + q
         return "ask", q, {"question": q}
+    # Lexi: yarısı kalıp defterinden çeviri (shared/language/kaliplar.json; sahibin kendi verisi)
+    if agent == "lexi" and rng.random() < 0.5:
+        return _t26_lexi(rng)
     # Öncelikli üçlüde yarısı yeni söyleyiş aileleri, yarısı ajanın kendi komut şablonları
     if agent in ("zoe", "emma", "mike") and rng.random() < 0.5:
         cmd, tr, args = {"zoe": _t26_zoe, "emma": _t26_emma, "mike": _t26_mike}[agent](rng)
@@ -3049,5 +3101,5 @@ def grammar_example(rng: random.Random, cmd: str, split: str) -> tuple[str, dict
     tr, args = GRAMMAR[cmd](rng, split, hf, hv)
     # Ajana seslenme ("Luna, ..." / "Luna ...") hiçbir argümanın parçası değildir (Tur 6 kök sebep).
     if rng.random() < 0.12:
-        tr = rng.choice(AGENT_NAMES) + rng.choice([" ", ", "]) + tr
+        tr = rng.choice(_AGENT_NAMES_GEN) + rng.choice([" ", ", "]) + tr
     return tr, args

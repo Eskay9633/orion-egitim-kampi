@@ -172,7 +172,7 @@
       }
     },
     "file.summarize": {
-      "agent": "chloe",
+      "agent": "lexi",
       "doc": "Dosya özeti çıkarır. Çevrimdışıyken yerel özetleyici kullanılır.",
       "needs_net": false,
       "effect": "read",
@@ -392,7 +392,7 @@
       }
     },
     "text.translate": {
-      "agent": "emma",
+      "agent": "lexi",
       "doc": "Metni başka dile çevirir (önce kendi beyni).",
       "needs_net": false,
       "effect": "read",
@@ -1040,7 +1040,8 @@
     "ekbot",
     "leo",
     "nora",
-    "iris"
+    "iris",
+    "lexi"
   ],
   "statuses": [
     "ok",

@@ -1,0 +1,634 @@
+{
+ "v": 1,
+ "doc": "Ada › Kalıplar ve Doğal çeviri: internetsiz katman. Kaynak: sahibin Doğal Çeviri uygulaması (Eskay9633/-ngilizce-reniyorum-, 2026-12-03); sahibin kendi verisi (lisans: orion-kendi). Kalıp birebir eşleşirse motor yerine bu karşılık kullanılır.",
+ "categories": [
+  {
+   "id": "nezaket",
+   "name": "Nezaket"
+  },
+  {
+   "id": "gunluk",
+   "name": "Günlük"
+  },
+  {
+   "id": "deyim",
+   "name": "Deyimler"
+  },
+  {
+   "id": "is",
+   "name": "İş"
+  },
+  {
+   "id": "seyahat",
+   "name": "Seyahat"
+  }
+ ],
+ "phrases": [
+  {
+   "cat": "nezaket",
+   "tr": "kolay gelsin",
+   "en": "keep up the good work",
+   "note": "Birebir karşılığı yok. İşe yeni başlayana 'good luck with it', çalışana 'keep up the good work'."
+  },
+  {
+   "cat": "nezaket",
+   "tr": "eline sağlık",
+   "en": "that was delicious, thank you",
+   "note": "Yemek için. Bir iş için: 'nice work'."
+  },
+  {
+   "cat": "nezaket",
+   "tr": "ellerine sağlık",
+   "en": "nice work"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "geçmiş olsun",
+   "en": "get well soon",
+   "note": "Hastalık dışında (kaza, zor gün) 'sorry you had to go through that'."
+  },
+  {
+   "cat": "nezaket",
+   "tr": "afiyet olsun",
+   "en": "enjoy your meal",
+   "note": "Yemekten sonra söylenirse 'hope you enjoyed it'."
+  },
+  {
+   "cat": "nezaket",
+   "tr": "sıhhatler olsun",
+   "en": "hope you feel refreshed",
+   "note": "Banyodan çıkana söylenir, İngilizcede karşılığı yoktur."
+  },
+  {
+   "cat": "nezaket",
+   "tr": "hayırlı olsun",
+   "en": "congratulations, I hope it goes well"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "başın sağ olsun",
+   "en": "I'm so sorry for your loss"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "güle güle kullan",
+   "en": "enjoy it",
+   "note": "Yeni bir eşya alana söylenir."
+  },
+  {
+   "cat": "nezaket",
+   "tr": "hoş geldin",
+   "en": "welcome"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "hoş bulduk",
+   "en": "thank you, it's good to be here",
+   "note": "'Hoş geldin'e verilen cevap."
+  },
+  {
+   "cat": "nezaket",
+   "tr": "kendine iyi bak",
+   "en": "take care"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "görüşmek üzere",
+   "en": "see you soon"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "iyi günler",
+   "en": "have a good day"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "iyi çalışmalar",
+   "en": "have a productive day"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "nasılsın",
+   "en": "how are you"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "ne haber",
+   "en": "what's up"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "nasıl gidiyor",
+   "en": "how's it going"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "uzun zaman oldu",
+   "en": "long time no see"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "tanıştığımıza memnun oldum",
+   "en": "nice to meet you"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "teşekkür ederim",
+   "en": "thank you"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "çok teşekkürler",
+   "en": "thanks a lot"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "sağ ol",
+   "en": "thanks"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "rica ederim",
+   "en": "you're welcome"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "ne demek",
+   "en": "don't mention it",
+   "note": "Teşekküre cevap olarak. Soru olarak sorulursa 'what do you mean?'."
+  },
+  {
+   "cat": "nezaket",
+   "tr": "zahmet olmasın",
+   "en": "please don't go to any trouble"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "özür dilerim",
+   "en": "I'm sorry"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "kusura bakma",
+   "en": "sorry about that",
+   "note": "'Don't look at my fault' gibi birebir çeviri yanlıştır."
+  },
+  {
+   "cat": "nezaket",
+   "tr": "sorun değil",
+   "en": "no worries"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "önemli değil",
+   "en": "it's no big deal"
+  },
+  {
+   "cat": "nezaket",
+   "tr": "rahatsız ettiğim için özür dilerim",
+   "en": "sorry to bother you"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "anladım",
+   "en": "I see"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "anlamadım",
+   "en": "I didn't catch that",
+   "note": "Tekrar isterken 'sorry, could you say that again?'."
+  },
+  {
+   "cat": "gunluk",
+   "tr": "bir saniye",
+   "en": "just a second"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "boş ver",
+   "en": "never mind"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "hadi bakalım",
+   "en": "here we go"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "tabii ki",
+   "en": "of course"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "bence",
+   "en": "in my opinion"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "bana kalırsa",
+   "en": "if you ask me"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "emin değilim",
+   "en": "I'm not sure"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "haklısın",
+   "en": "you're right"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "katılıyorum",
+   "en": "I agree"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "aynen öyle",
+   "en": "exactly"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "öyle bir şey değil",
+   "en": "it's not like that"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "ne olursa olsun",
+   "en": "no matter what"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "her ihtimale karşı",
+   "en": "just in case"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "eninde sonunda",
+   "en": "sooner or later"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "bu arada",
+   "en": "by the way"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "kısacası",
+   "en": "in short"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "aslında",
+   "en": "actually"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "yine de",
+   "en": "still"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "gerçekten mi",
+   "en": "really?"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "şaka yapıyorsun",
+   "en": "you're kidding"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "merak etme",
+   "en": "don't worry"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "acelem var",
+   "en": "I'm in a hurry"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "unuttum",
+   "en": "I forgot"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "aklımda tutarım",
+   "en": "I'll keep that in mind"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "bir şey soracaktım",
+   "en": "I wanted to ask you something"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "yardımcı olabilir misiniz",
+   "en": "could you help me"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "sabırsızlıkla bekliyorum",
+   "en": "I'm looking forward to it"
+  },
+  {
+   "cat": "deyim",
+   "tr": "gözden kaçmış",
+   "en": "it slipped through the cracks"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "canım sıkılıyor",
+   "en": "I'm bored"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "canım istemiyor",
+   "en": "I don't feel like it"
+  },
+  {
+   "cat": "gunluk",
+   "tr": "içim rahat",
+   "en": "I feel at ease"
+  },
+  {
+   "cat": "deyim",
+   "tr": "aklıma gelmişken",
+   "en": "now that I think of it"
+  },
+  {
+   "cat": "deyim",
+   "tr": "lafın gelişi",
+   "en": "figure of speech"
+  },
+  {
+   "cat": "deyim",
+   "tr": "eline su dökemez",
+   "en": "can't hold a candle to them"
+  },
+  {
+   "cat": "deyim",
+   "tr": "göz var nizam var",
+   "en": "it's plain to see"
+  },
+  {
+   "cat": "deyim",
+   "tr": "ağzından baklayı çıkardı",
+   "en": "they spilled the beans"
+  },
+  {
+   "cat": "deyim",
+   "tr": "pabuç bırakmaz",
+   "en": "they won't back down"
+  },
+  {
+   "cat": "deyim",
+   "tr": "turnayı gözünden vurdu",
+   "en": "they hit the jackpot"
+  },
+  {
+   "cat": "deyim",
+   "tr": "armut piş ağzıma düş",
+   "en": "waiting for it to fall into their lap"
+  },
+  {
+   "cat": "deyim",
+   "tr": "damlaya damlaya göl olur",
+   "en": "every little bit adds up"
+  },
+  {
+   "cat": "deyim",
+   "tr": "ayağını yorganına göre uzat",
+   "en": "live within your means"
+  },
+  {
+   "cat": "deyim",
+   "tr": "bir taşla iki kuş vurmak",
+   "en": "to kill two birds with one stone"
+  },
+  {
+   "cat": "deyim",
+   "tr": "tereyağından kıl çeker gibi",
+   "en": "like a piece of cake"
+  },
+  {
+   "cat": "is",
+   "tr": "ilginiz için teşekkür ederim",
+   "en": "thank you for your interest"
+  },
+  {
+   "cat": "is",
+   "tr": "en kısa sürede dönüş yapacağım",
+   "en": "I'll get back to you as soon as possible"
+  },
+  {
+   "cat": "is",
+   "tr": "bilginize sunarım",
+   "en": "for your information"
+  },
+  {
+   "cat": "is",
+   "tr": "ekte bulabilirsiniz",
+   "en": "please find attached"
+  },
+  {
+   "cat": "is",
+   "tr": "toplantıyı erteleyebilir miyiz",
+   "en": "could we reschedule the meeting"
+  },
+  {
+   "cat": "is",
+   "tr": "müsait olduğunuzda",
+   "en": "whenever you're available"
+  },
+  {
+   "cat": "is",
+   "tr": "saygılarımla",
+   "en": "kind regards"
+  },
+  {
+   "cat": "is",
+   "tr": "iyi çalışmalar dilerim",
+   "en": "best regards"
+  },
+  {
+   "cat": "is",
+   "tr": "konuyla ilgili geri dönüş bekliyorum",
+   "en": "I'm waiting to hear back on this"
+  },
+  {
+   "cat": "is",
+   "tr": "elimden geleni yapacağım",
+   "en": "I'll do my best"
+  },
+  {
+   "cat": "is",
+   "tr": "sizi bilgilendireceğim",
+   "en": "I'll keep you posted"
+  },
+  {
+   "cat": "is",
+   "tr": "bir sorun var",
+   "en": "there's a problem"
+  },
+  {
+   "cat": "is",
+   "tr": "halledeceğim",
+   "en": "I'll take care of it"
+  },
+  {
+   "cat": "seyahat",
+   "tr": "hesap lütfen",
+   "en": "the check, please"
+  },
+  {
+   "cat": "seyahat",
+   "tr": "ne kadar",
+   "en": "how much is it"
+  },
+  {
+   "cat": "seyahat",
+   "tr": "tuvalet nerede",
+   "en": "where is the restroom"
+  },
+  {
+   "cat": "seyahat",
+   "tr": "yardım edin",
+   "en": "help"
+  },
+  {
+   "cat": "seyahat",
+   "tr": "kayboldum",
+   "en": "I'm lost"
+  },
+  {
+   "cat": "seyahat",
+   "tr": "İngilizce biliyor musunuz",
+   "en": "do you speak English"
+  },
+  {
+   "cat": "seyahat",
+   "tr": "Türkçe bilmiyorum",
+   "en": "I don't speak Turkish"
+  },
+  {
+   "cat": "seyahat",
+   "tr": "daha yavaş konuşabilir misiniz",
+   "en": "could you speak more slowly"
+  },
+  {
+   "cat": "seyahat",
+   "tr": "bunu tekrar eder misiniz",
+   "en": "could you repeat that"
+  },
+  {
+   "cat": "seyahat",
+   "tr": "rezervasyonum var",
+   "en": "I have a reservation"
+  },
+  {
+   "cat": "seyahat",
+   "tr": "kartla ödeyebilir miyim",
+   "en": "can I pay by card"
+  }
+ ],
+ "natural": {
+  "tr": [
+   {
+    "re": "\\bBen düşünüyorum ki\\b",
+    "flags": "gi",
+    "to": "Bence"
+   },
+   {
+    "re": "\\bDüşünüyorum ki\\b",
+    "flags": "g",
+    "to": "Bence"
+   },
+   {
+    "re": "\\bBen inanıyorum ki\\b",
+    "flags": "gi",
+    "to": "Bana kalırsa"
+   },
+   {
+    "re": "\\bUmuyorum ki\\b",
+    "flags": "gi",
+    "to": "Umarım"
+   },
+   {
+    "re": "\\bEminim ki\\b",
+    "flags": "g",
+    "to": "Eminim"
+   },
+   {
+    "re": "\\bbir çok\\b",
+    "flags": "gi",
+    "to": "birçok"
+   },
+   {
+    "re": "\\bher hangi\\b",
+    "flags": "gi",
+    "to": "herhangi"
+   },
+   {
+    "re": "\\bhiç bir\\b",
+    "flags": "gi",
+    "to": "hiçbir"
+   },
+   {
+    "re": "\\bve ayrıca\\b",
+    "flags": "gi",
+    "to": "ayrıca"
+   },
+   {
+    "re": "\\bçok fazla iyi\\b",
+    "flags": "gi",
+    "to": "çok iyi"
+   },
+   {
+    "re": "\\byapmak için ihtiyacım var\\b",
+    "flags": "gi",
+    "to": "yapmam lazım"
+   }
+  ],
+  "en": [
+   {
+    "re": "\\bI am agree\\b",
+    "flags": "g",
+    "to": "I agree"
+   },
+   {
+    "re": "\\bmore better\\b",
+    "flags": "gi",
+    "to": "better"
+   },
+   {
+    "re": "\\bin the same time\\b",
+    "flags": "gi",
+    "to": "at the same time"
+   },
+   {
+    "re": "\\bmake a research\\b",
+    "flags": "gi",
+    "to": "do research"
+   },
+   {
+    "re": "\\bvery much good\\b",
+    "flags": "gi",
+    "to": "very good"
+   },
+   {
+    "re": "\\bin here\\b",
+    "flags": "gi",
+    "to": "here"
+   },
+   {
+    "re": "\\bexplain me\\b",
+    "flags": "gi",
+    "to": "explain to me"
+   }
+  ]
+ }
+}

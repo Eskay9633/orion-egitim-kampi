@@ -41,6 +41,7 @@ TERMS = {
     "iris": ["Kod incelemesi", "Yazılım kalitesi", "Teknik borç"],
     "emma": ["Zaman yönetimi", "Pomodoro tekniği", "Uyku", "Beslenme", "Stres", "Takvim", "Verimlilik"],
     "zoe": ["Anlık mesajlaşma", "WhatsApp", "Uçtan uca şifreleme", "İletişim"],
+    "lexi": ["Dil bilgisi", "Çeviri", "Deyim", "İngilizce", "Türkçe", "Sözlük", "Özet"],
     "david": ["Yazılım mimarisi", "Sürüm kontrol sistemi", "Yapay sinir ağı", "Dil modeli", "Derin öğrenme"],
     "mike": ["Takım çalışması", "Proje yönetimi", "Liderlik", "Görev dağılımı"],
 }
@@ -108,8 +109,10 @@ TOPICS = {  # konu → o işi çalıştıran örnek cümle (kural çeviricinin t
                ("Uzay", "James Webb teleskobu hakkında araştırma yap"), ("İnternette arama", "internette yapay zeka haberlerini ara"),
                ("Bir sayfayı okuma", "şu sayfayı oku: https://ornek.com/haber")],
     "emma": [("Takvim", "yarın takvimde ne var"), ("Hatırlatıcı", "yarın 10'da toplantı hatırlat"),
-             ("Çeviri", "İngilizceye çevir: günaydın"), ("E-posta", "yeni maillerime bak"), ("Notlar", "not al: süt ve ekmek"),
+             ("E-posta", "yeni maillerime bak"), ("Notlar", "not al: süt ve ekmek"),
              ("Telefon sağlığı", "telefonun sağlığını kontrol et")],
+    "lexi": [("Çeviri", "İngilizceye çevir: günaydın"), ("Kalıplar", "Lexi, İngilizceye çevir: kolay gelsin"),
+            ("Belge okuma", "bu dosyayı özetle")],
     "zoe": [("WhatsApp mesajları", "whatsapp'ta kim yazdı"), ("Mesaj cevabı", "Ahmet'e cevap yaz: yarın uğrarım"),
             ("Otomatik cevap", "Ayşe'ye otomatik cevap ver")],
     "luna": [("Renk seçimi", "#1E88E5 için palet çıkar"), ("Görsel üretme", "resim oluştur: gün batımında İstanbul"),
@@ -198,6 +201,13 @@ METHOD = {
     "emma": [(["Emma günümü nasıl planlar?", "Günümü planlamama nasıl yardım edersin?"],
               "Emma önce takvimdeki sabit işleri yerleştirir, sonra önemli ve acil olanları öne alır, araya mola koyar ve gereken "
               "yerlere hatırlatıcı kurar. Plan senindir; istediğin zaman değiştirirsin.")],
+    "lexi": [(["Lexi nasıl çeviri yapar?", "Çeviride neye dikkat edersin?"],
+             "Lexi önce kalıp defterine bakar: \"kolay gelsin\" gibi birebir çevrilince tuhaf duran ifadelerin elle yazılmış "
+             "karşılığı varsa onu verir. Yoksa cümleyi anlamıyla çevirir, sonra yapay kalıpları doğallaştırır. Emin olmadığı "
+             "terimi uydurmaz, işaretler."),
+            (["Lexi bir belgeyi nasıl okur?"],
+             "Lexi önce belgenin ne için yazıldığını bulur, sonra ana fikirleri ve dayanaklarını ayırır, özeti kısa tutar. "
+             "Belgede olmayan bir şeyi özete katmaz.")],
     "zoe": [(["Zoe mesajlara nasıl cevap hazırlar?"],
              "Zoe mesajın ne istediğini okur, randevu ya da soru varsa yakalar ve senin üslubunla kısa bir taslak hazırlar. "
              "Otomatik cevap yalnız senin seçtiğin kişilerde ve hassas olmayan konularda gider; gerisi sana sorulur.")],

@@ -1,0 +1,3245 @@
+{
+ "v": 1,
+ "doc": "Ada › Doğal çeviri: gömülü mini sözlük (internetsiz kelime anlamı). w: kelime, ipa: telaffuz (İngilizce), tur: sözcük türü, an: [karşılık, bağlam]. Kaynak ve lisans kaliplar.json ile aynı.",
+ "en": [
+  {
+   "w": "meeting",
+   "ipa": "ˈmiː.tɪŋ",
+   "tur": "isim",
+   "an": [
+    [
+     "toplantı",
+     "iş, resmî"
+    ],
+    [
+     "buluşma",
+     "gündelik"
+    ],
+    [
+     "karşılaşma",
+     "rastlantı"
+    ]
+   ]
+  },
+  {
+   "w": "meet",
+   "ipa": "miːt",
+   "tur": "fiil",
+   "an": [
+    [
+     "buluşmak",
+     "sözleşerek"
+    ],
+    [
+     "tanışmak",
+     "ilk kez"
+    ],
+    [
+     "karşılamak",
+     "ihtiyacı, şartı"
+    ]
+   ]
+  },
+  {
+   "w": "make",
+   "ipa": "meɪk",
+   "tur": "fiil",
+   "an": [
+    [
+     "yapmak",
+     "üretmek"
+    ],
+    [
+     "etmek",
+     "make a mistake gibi"
+    ],
+    [
+     "yetişmek",
+     "make it: bir yere/zamana"
+    ]
+   ]
+  },
+  {
+   "w": "get",
+   "ipa": "ɡet",
+   "tur": "fiil",
+   "an": [
+    [
+     "almak",
+     "edinmek"
+    ],
+    [
+     "varmak",
+     "get there"
+    ],
+    [
+     "anlamak",
+     "I get it"
+    ]
+   ]
+  },
+  {
+   "w": "take",
+   "ipa": "teɪk",
+   "tur": "fiil",
+   "an": [
+    [
+     "almak",
+     "eline"
+    ],
+    [
+     "sürmek",
+     "zaman: it takes an hour"
+    ],
+    [
+     "götürmek",
+     "birini bir yere"
+    ]
+   ]
+  },
+  {
+   "w": "sorry",
+   "ipa": "ˈsɒr.i",
+   "tur": "sıfat",
+   "an": [
+    [
+     "üzgün",
+     "özür"
+    ],
+    [
+     "pardon",
+     "dikkat çekerken"
+    ],
+    [
+     "acınacak",
+     "sorry state"
+    ]
+   ]
+  },
+  {
+   "w": "please",
+   "ipa": "pliːz",
+   "tur": "zarf",
+   "an": [
+    [
+     "lütfen",
+     "rica"
+    ],
+    [
+     "memnun etmek",
+     "fiil olarak"
+    ]
+   ]
+  },
+  {
+   "w": "thank",
+   "ipa": "θæŋk",
+   "tur": "fiil",
+   "an": [
+    [
+     "teşekkür etmek",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "tomorrow",
+   "ipa": "təˈmɒr.əʊ",
+   "tur": "zarf",
+   "an": [
+    [
+     "yarın",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "yesterday",
+   "ipa": "ˈjes.tə.deɪ",
+   "tur": "zarf",
+   "an": [
+    [
+     "dün",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "today",
+   "ipa": "təˈdeɪ",
+   "tur": "zarf",
+   "an": [
+    [
+     "bugün",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "tonight",
+   "ipa": "təˈnaɪt",
+   "tur": "zarf",
+   "an": [
+    [
+     "bu gece",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "week",
+   "ipa": "wiːk",
+   "tur": "isim",
+   "an": [
+    [
+     "hafta",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "month",
+   "ipa": "mʌnθ",
+   "tur": "isim",
+   "an": [
+    [
+     "ay",
+     "takvim"
+    ]
+   ]
+  },
+  {
+   "w": "year",
+   "ipa": "jɪər",
+   "tur": "isim",
+   "an": [
+    [
+     "yıl",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "time",
+   "ipa": "taɪm",
+   "tur": "isim",
+   "an": [
+    [
+     "zaman",
+     "genel"
+    ],
+    [
+     "saat",
+     "what time"
+    ],
+    [
+     "kez",
+     "three times"
+    ]
+   ]
+  },
+  {
+   "w": "work",
+   "ipa": "wɜːk",
+   "tur": "isim/fiil",
+   "an": [
+    [
+     "iş",
+     "meslek"
+    ],
+    [
+     "çalışmak",
+     "fiil"
+    ],
+    [
+     "işe yaramak",
+     "it works"
+    ]
+   ]
+  },
+  {
+   "w": "job",
+   "ipa": "dʒɒb",
+   "tur": "isim",
+   "an": [
+    [
+     "iş",
+     "çalışılan yer"
+    ],
+    [
+     "görev",
+     "belirli iş"
+    ]
+   ]
+  },
+  {
+   "w": "home",
+   "ipa": "həʊm",
+   "tur": "isim",
+   "an": [
+    [
+     "ev",
+     "yaşanan yer"
+    ],
+    [
+     "yuva",
+     "duygusal"
+    ]
+   ]
+  },
+  {
+   "w": "house",
+   "ipa": "haʊs",
+   "tur": "isim",
+   "an": [
+    [
+     "ev",
+     "bina"
+    ]
+   ]
+  },
+  {
+   "w": "school",
+   "ipa": "skuːl",
+   "tur": "isim",
+   "an": [
+    [
+     "okul",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "friend",
+   "ipa": "frend",
+   "tur": "isim",
+   "an": [
+    [
+     "arkadaş",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "family",
+   "ipa": "ˈfæm.əl.i",
+   "tur": "isim",
+   "an": [
+    [
+     "aile",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "people",
+   "ipa": "ˈpiː.pəl",
+   "tur": "isim",
+   "an": [
+    [
+     "insanlar",
+     "çoğul"
+    ],
+    [
+     "halk",
+     "topluluk"
+    ]
+   ]
+  },
+  {
+   "w": "person",
+   "ipa": "ˈpɜː.sən",
+   "tur": "isim",
+   "an": [
+    [
+     "kişi",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "thing",
+   "ipa": "θɪŋ",
+   "tur": "isim",
+   "an": [
+    [
+     "şey",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "way",
+   "ipa": "weɪ",
+   "tur": "isim",
+   "an": [
+    [
+     "yol",
+     "güzergâh"
+    ],
+    [
+     "yöntem",
+     "biçim"
+    ]
+   ]
+  },
+  {
+   "w": "day",
+   "ipa": "deɪ",
+   "tur": "isim",
+   "an": [
+    [
+     "gün",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "night",
+   "ipa": "naɪt",
+   "tur": "isim",
+   "an": [
+    [
+     "gece",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "morning",
+   "ipa": "ˈmɔː.nɪŋ",
+   "tur": "isim",
+   "an": [
+    [
+     "sabah",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "water",
+   "ipa": "ˈwɔː.tər",
+   "tur": "isim",
+   "an": [
+    [
+     "su",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "food",
+   "ipa": "fuːd",
+   "tur": "isim",
+   "an": [
+    [
+     "yemek",
+     "yiyecek"
+    ]
+   ]
+  },
+  {
+   "w": "money",
+   "ipa": "ˈmʌn.i",
+   "tur": "isim",
+   "an": [
+    [
+     "para",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "car",
+   "ipa": "kɑːr",
+   "tur": "isim",
+   "an": [
+    [
+     "araba",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "road",
+   "ipa": "rəʊd",
+   "tur": "isim",
+   "an": [
+    [
+     "yol",
+     "araç yolu"
+    ]
+   ]
+  },
+  {
+   "w": "city",
+   "ipa": "ˈsɪt.i",
+   "tur": "isim",
+   "an": [
+    [
+     "şehir",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "country",
+   "ipa": "ˈkʌn.tri",
+   "tur": "isim",
+   "an": [
+    [
+     "ülke",
+     "devlet"
+    ],
+    [
+     "kırsal",
+     "the country"
+    ]
+   ]
+  },
+  {
+   "w": "book",
+   "ipa": "bʊk",
+   "tur": "isim/fiil",
+   "an": [
+    [
+     "kitap",
+     "isim"
+    ],
+    [
+     "rezervasyon yapmak",
+     "fiil"
+    ]
+   ]
+  },
+  {
+   "w": "word",
+   "ipa": "wɜːd",
+   "tur": "isim",
+   "an": [
+    [
+     "kelime",
+     "sözcük"
+    ],
+    [
+     "söz",
+     "verilen söz"
+    ]
+   ]
+  },
+  {
+   "w": "language",
+   "ipa": "ˈlæŋ.ɡwɪdʒ",
+   "tur": "isim",
+   "an": [
+    [
+     "dil",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "question",
+   "ipa": "ˈkwes.tʃən",
+   "tur": "isim",
+   "an": [
+    [
+     "soru",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "answer",
+   "ipa": "ˈɑːn.sər",
+   "tur": "isim/fiil",
+   "an": [
+    [
+     "cevap",
+     "isim"
+    ],
+    [
+     "cevaplamak",
+     "fiil"
+    ]
+   ]
+  },
+  {
+   "w": "problem",
+   "ipa": "ˈprɒb.ləm",
+   "tur": "isim",
+   "an": [
+    [
+     "sorun",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "help",
+   "ipa": "help",
+   "tur": "fiil/isim",
+   "an": [
+    [
+     "yardım etmek",
+     "fiil"
+    ],
+    [
+     "yardım",
+     "isim"
+    ]
+   ]
+  },
+  {
+   "w": "need",
+   "ipa": "niːd",
+   "tur": "fiil",
+   "an": [
+    [
+     "ihtiyaç duymak",
+     ""
+    ],
+    [
+     "gerekmek",
+     "need to"
+    ]
+   ]
+  },
+  {
+   "w": "want",
+   "ipa": "wɒnt",
+   "tur": "fiil",
+   "an": [
+    [
+     "istemek",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "like",
+   "ipa": "laɪk",
+   "tur": "fiil/edat",
+   "an": [
+    [
+     "sevmek",
+     "fiil"
+    ],
+    [
+     "gibi",
+     "edat"
+    ]
+   ]
+  },
+  {
+   "w": "love",
+   "ipa": "lʌv",
+   "tur": "fiil/isim",
+   "an": [
+    [
+     "sevmek",
+     "fiil"
+    ],
+    [
+     "aşk",
+     "isim"
+    ]
+   ]
+  },
+  {
+   "w": "know",
+   "ipa": "nəʊ",
+   "tur": "fiil",
+   "an": [
+    [
+     "bilmek",
+     "bilgi"
+    ],
+    [
+     "tanımak",
+     "kişiyi"
+    ]
+   ]
+  },
+  {
+   "w": "think",
+   "ipa": "θɪŋk",
+   "tur": "fiil",
+   "an": [
+    [
+     "düşünmek",
+     ""
+    ],
+    [
+     "sanmak",
+     "I think so"
+    ]
+   ]
+  },
+  {
+   "w": "say",
+   "ipa": "seɪ",
+   "tur": "fiil",
+   "an": [
+    [
+     "söylemek",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "tell",
+   "ipa": "tel",
+   "tur": "fiil",
+   "an": [
+    [
+     "anlatmak",
+     ""
+    ],
+    [
+     "söylemek",
+     "birine"
+    ]
+   ]
+  },
+  {
+   "w": "ask",
+   "ipa": "ɑːsk",
+   "tur": "fiil",
+   "an": [
+    [
+     "sormak",
+     "soru"
+    ],
+    [
+     "istemek",
+     "rica: ask for"
+    ]
+   ]
+  },
+  {
+   "w": "give",
+   "ipa": "ɡɪv",
+   "tur": "fiil",
+   "an": [
+    [
+     "vermek",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "find",
+   "ipa": "faɪnd",
+   "tur": "fiil",
+   "an": [
+    [
+     "bulmak",
+     ""
+    ],
+    [
+     "bulmak, saymak",
+     "I find it hard"
+    ]
+   ]
+  },
+  {
+   "w": "look",
+   "ipa": "lʊk",
+   "tur": "fiil",
+   "an": [
+    [
+     "bakmak",
+     ""
+    ],
+    [
+     "görünmek",
+     "you look tired"
+    ]
+   ]
+  },
+  {
+   "w": "see",
+   "ipa": "siː",
+   "tur": "fiil",
+   "an": [
+    [
+     "görmek",
+     ""
+    ],
+    [
+     "anlamak",
+     "I see"
+    ]
+   ]
+  },
+  {
+   "w": "come",
+   "ipa": "kʌm",
+   "tur": "fiil",
+   "an": [
+    [
+     "gelmek",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "go",
+   "ipa": "ɡəʊ",
+   "tur": "fiil",
+   "an": [
+    [
+     "gitmek",
+     ""
+    ],
+    [
+     "olmak, gitmek",
+     "how did it go"
+    ]
+   ]
+  },
+  {
+   "w": "leave",
+   "ipa": "liːv",
+   "tur": "fiil",
+   "an": [
+    [
+     "ayrılmak",
+     "bir yerden"
+    ],
+    [
+     "bırakmak",
+     "bir şeyi"
+    ]
+   ]
+  },
+  {
+   "w": "stay",
+   "ipa": "steɪ",
+   "tur": "fiil",
+   "an": [
+    [
+     "kalmak",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "live",
+   "ipa": "lɪv",
+   "tur": "fiil",
+   "an": [
+    [
+     "yaşamak",
+     ""
+    ],
+    [
+     "oturmak",
+     "bir yerde"
+    ]
+   ]
+  },
+  {
+   "w": "call",
+   "ipa": "kɔːl",
+   "tur": "fiil",
+   "an": [
+    [
+     "aramak",
+     "telefonla"
+    ],
+    [
+     "adlandırmak",
+     "call it"
+    ]
+   ]
+  },
+  {
+   "w": "try",
+   "ipa": "traɪ",
+   "tur": "fiil",
+   "an": [
+    [
+     "denemek",
+     ""
+    ],
+    [
+     "çalışmak",
+     "gayret"
+    ]
+   ]
+  },
+  {
+   "w": "use",
+   "ipa": "juːz",
+   "tur": "fiil",
+   "an": [
+    [
+     "kullanmak",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "start",
+   "ipa": "stɑːt",
+   "tur": "fiil",
+   "an": [
+    [
+     "başlamak",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "stop",
+   "ipa": "stɒp",
+   "tur": "fiil",
+   "an": [
+    [
+     "durmak",
+     ""
+    ],
+    [
+     "durdurmak",
+     "birini"
+    ]
+   ]
+  },
+  {
+   "w": "keep",
+   "ipa": "kiːp",
+   "tur": "fiil",
+   "an": [
+    [
+     "tutmak",
+     "saklamak"
+    ],
+    [
+     "devam etmek",
+     "keep going"
+    ]
+   ]
+  },
+  {
+   "w": "put",
+   "ipa": "pʊt",
+   "tur": "fiil",
+   "an": [
+    [
+     "koymak",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "send",
+   "ipa": "send",
+   "tur": "fiil",
+   "an": [
+    [
+     "göndermek",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "wait",
+   "ipa": "weɪt",
+   "tur": "fiil",
+   "an": [
+    [
+     "beklemek",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "change",
+   "ipa": "tʃeɪndʒ",
+   "tur": "fiil/isim",
+   "an": [
+    [
+     "değiştirmek",
+     "fiil"
+    ],
+    [
+     "değişiklik",
+     "isim"
+    ],
+    [
+     "bozuk para",
+     "para üstü"
+    ]
+   ]
+  },
+  {
+   "w": "learn",
+   "ipa": "lɜːn",
+   "tur": "fiil",
+   "an": [
+    [
+     "öğrenmek",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "teach",
+   "ipa": "tiːtʃ",
+   "tur": "fiil",
+   "an": [
+    [
+     "öğretmek",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "read",
+   "ipa": "riːd",
+   "tur": "fiil",
+   "an": [
+    [
+     "okumak",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "write",
+   "ipa": "raɪt",
+   "tur": "fiil",
+   "an": [
+    [
+     "yazmak",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "speak",
+   "ipa": "spiːk",
+   "tur": "fiil",
+   "an": [
+    [
+     "konuşmak",
+     "dil bilmek"
+    ]
+   ]
+  },
+  {
+   "w": "talk",
+   "ipa": "tɔːk",
+   "tur": "fiil",
+   "an": [
+    [
+     "konuşmak",
+     "sohbet"
+    ]
+   ]
+  },
+  {
+   "w": "listen",
+   "ipa": "ˈlɪs.ən",
+   "tur": "fiil",
+   "an": [
+    [
+     "dinlemek",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "hear",
+   "ipa": "hɪər",
+   "tur": "fiil",
+   "an": [
+    [
+     "duymak",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "understand",
+   "ipa": "ˌʌn.dəˈstænd",
+   "tur": "fiil",
+   "an": [
+    [
+     "anlamak",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "remember",
+   "ipa": "rɪˈmem.bər",
+   "tur": "fiil",
+   "an": [
+    [
+     "hatırlamak",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "forget",
+   "ipa": "fəˈɡet",
+   "tur": "fiil",
+   "an": [
+    [
+     "unutmak",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "buy",
+   "ipa": "baɪ",
+   "tur": "fiil",
+   "an": [
+    [
+     "satın almak",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "pay",
+   "ipa": "peɪ",
+   "tur": "fiil",
+   "an": [
+    [
+     "ödemek",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "sell",
+   "ipa": "sel",
+   "tur": "fiil",
+   "an": [
+    [
+     "satmak",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "open",
+   "ipa": "ˈəʊ.pən",
+   "tur": "fiil/sıfat",
+   "an": [
+    [
+     "açmak",
+     "fiil"
+    ],
+    [
+     "açık",
+     "sıfat"
+    ]
+   ]
+  },
+  {
+   "w": "close",
+   "ipa": "kləʊz",
+   "tur": "fiil/sıfat",
+   "an": [
+    [
+     "kapatmak",
+     "fiil"
+    ],
+    [
+     "yakın",
+     "sıfat: close to"
+    ]
+   ]
+  },
+  {
+   "w": "good",
+   "ipa": "ɡʊd",
+   "tur": "sıfat",
+   "an": [
+    [
+     "iyi",
+     ""
+    ],
+    [
+     "güzel",
+     "hoş"
+    ]
+   ]
+  },
+  {
+   "w": "bad",
+   "ipa": "bæd",
+   "tur": "sıfat",
+   "an": [
+    [
+     "kötü",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "big",
+   "ipa": "bɪɡ",
+   "tur": "sıfat",
+   "an": [
+    [
+     "büyük",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "small",
+   "ipa": "smɔːl",
+   "tur": "sıfat",
+   "an": [
+    [
+     "küçük",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "new",
+   "ipa": "njuː",
+   "tur": "sıfat",
+   "an": [
+    [
+     "yeni",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "old",
+   "ipa": "əʊld",
+   "tur": "sıfat",
+   "an": [
+    [
+     "eski",
+     "nesne"
+    ],
+    [
+     "yaşlı",
+     "kişi"
+    ]
+   ]
+  },
+  {
+   "w": "young",
+   "ipa": "jʌŋ",
+   "tur": "sıfat",
+   "an": [
+    [
+     "genç",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "long",
+   "ipa": "lɒŋ",
+   "tur": "sıfat",
+   "an": [
+    [
+     "uzun",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "short",
+   "ipa": "ʃɔːt",
+   "tur": "sıfat",
+   "an": [
+    [
+     "kısa",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "early",
+   "ipa": "ˈɜː.li",
+   "tur": "zarf",
+   "an": [
+    [
+     "erken",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "late",
+   "ipa": "leɪt",
+   "tur": "sıfat/zarf",
+   "an": [
+    [
+     "geç",
+     ""
+    ],
+    [
+     "gecikmiş",
+     "I am late"
+    ]
+   ]
+  },
+  {
+   "w": "easy",
+   "ipa": "ˈiː.zi",
+   "tur": "sıfat",
+   "an": [
+    [
+     "kolay",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "hard",
+   "ipa": "hɑːd",
+   "tur": "sıfat",
+   "an": [
+    [
+     "zor",
+     "güç"
+    ],
+    [
+     "sert",
+     "katı"
+    ]
+   ]
+  },
+  {
+   "w": "right",
+   "ipa": "raɪt",
+   "tur": "sıfat",
+   "an": [
+    [
+     "doğru",
+     "yanlışın zıddı"
+    ],
+    [
+     "sağ",
+     "yön"
+    ],
+    [
+     "hak",
+     "isim"
+    ]
+   ]
+  },
+  {
+   "w": "wrong",
+   "ipa": "rɒŋ",
+   "tur": "sıfat",
+   "an": [
+    [
+     "yanlış",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "true",
+   "ipa": "truː",
+   "tur": "sıfat",
+   "an": [
+    [
+     "doğru",
+     "gerçek"
+    ]
+   ]
+  },
+  {
+   "w": "sure",
+   "ipa": "ʃɔːr",
+   "tur": "sıfat",
+   "an": [
+    [
+     "emin",
+     ""
+    ],
+    [
+     "tabii",
+     "onay olarak"
+    ]
+   ]
+  },
+  {
+   "w": "busy",
+   "ipa": "ˈbɪz.i",
+   "tur": "sıfat",
+   "an": [
+    [
+     "meşgul",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "free",
+   "ipa": "friː",
+   "tur": "sıfat",
+   "an": [
+    [
+     "ücretsiz",
+     "bedava"
+    ],
+    [
+     "boş",
+     "müsait"
+    ],
+    [
+     "özgür",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "happy",
+   "ipa": "ˈhæp.i",
+   "tur": "sıfat",
+   "an": [
+    [
+     "mutlu",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "sad",
+   "ipa": "sæd",
+   "tur": "sıfat",
+   "an": [
+    [
+     "üzgün",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "tired",
+   "ipa": "taɪəd",
+   "tur": "sıfat",
+   "an": [
+    [
+     "yorgun",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "sick",
+   "ipa": "sɪk",
+   "tur": "sıfat",
+   "an": [
+    [
+     "hasta",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "ready",
+   "ipa": "ˈred.i",
+   "tur": "sıfat",
+   "an": [
+    [
+     "hazır",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "important",
+   "ipa": "ɪmˈpɔː.tənt",
+   "tur": "sıfat",
+   "an": [
+    [
+     "önemli",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "possible",
+   "ipa": "ˈpɒs.ə.bəl",
+   "tur": "sıfat",
+   "an": [
+    [
+     "mümkün",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "maybe",
+   "ipa": "ˈmeɪ.bi",
+   "tur": "zarf",
+   "an": [
+    [
+     "belki",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "always",
+   "ipa": "ˈɔːl.weɪz",
+   "tur": "zarf",
+   "an": [
+    [
+     "her zaman",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "never",
+   "ipa": "ˈnev.ər",
+   "tur": "zarf",
+   "an": [
+    [
+     "asla",
+     "hiçbir zaman"
+    ]
+   ]
+  },
+  {
+   "w": "often",
+   "ipa": "ˈɒf.ən",
+   "tur": "zarf",
+   "an": [
+    [
+     "sık sık",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "sometimes",
+   "ipa": "ˈsʌm.taɪmz",
+   "tur": "zarf",
+   "an": [
+    [
+     "bazen",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "already",
+   "ipa": "ɔːlˈred.i",
+   "tur": "zarf",
+   "an": [
+    [
+     "zaten",
+     "çoktan"
+    ]
+   ]
+  },
+  {
+   "w": "still",
+   "ipa": "stɪl",
+   "tur": "zarf",
+   "an": [
+    [
+     "hâlâ",
+     "süregelen"
+    ],
+    [
+     "yine de",
+     "buna rağmen"
+    ]
+   ]
+  },
+  {
+   "w": "again",
+   "ipa": "əˈɡen",
+   "tur": "zarf",
+   "an": [
+    [
+     "tekrar",
+     "yine"
+    ]
+   ]
+  },
+  {
+   "w": "enough",
+   "ipa": "ɪˈnʌf",
+   "tur": "zarf",
+   "an": [
+    [
+     "yeterli",
+     "yeterince"
+    ]
+   ]
+  },
+  {
+   "w": "together",
+   "ipa": "təˈɡeð.ər",
+   "tur": "zarf",
+   "an": [
+    [
+     "birlikte",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "about",
+   "ipa": "əˈbaʊt",
+   "tur": "edat",
+   "an": [
+    [
+     "hakkında",
+     "konu"
+    ],
+    [
+     "yaklaşık",
+     "sayı"
+    ]
+   ]
+  },
+  {
+   "w": "because",
+   "ipa": "bɪˈkɒz",
+   "tur": "bağlaç",
+   "an": [
+    [
+     "çünkü",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "before",
+   "ipa": "bɪˈfɔːr",
+   "tur": "edat",
+   "an": [
+    [
+     "önce",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "after",
+   "ipa": "ˈɑːf.tər",
+   "tur": "edat",
+   "an": [
+    [
+     "sonra",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "while",
+   "ipa": "waɪl",
+   "tur": "bağlaç",
+   "an": [
+    [
+     "iken",
+     "sırasında"
+    ],
+    [
+     "oysa",
+     "karşıtlık"
+    ]
+   ]
+  },
+  {
+   "w": "until",
+   "ipa": "ənˈtɪl",
+   "tur": "edat",
+   "an": [
+    [
+     "-e kadar",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "without",
+   "ipa": "wɪˈðaʊt",
+   "tur": "edat",
+   "an": [
+    [
+     "-sız",
+     "olmadan"
+    ]
+   ]
+  },
+  {
+   "w": "through",
+   "ipa": "θruː",
+   "tur": "edat",
+   "an": [
+    [
+     "boyunca",
+     "içinden"
+    ]
+   ]
+  },
+  {
+   "w": "between",
+   "ipa": "bɪˈtwiːn",
+   "tur": "edat",
+   "an": [
+    [
+     "arasında",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "meanwhile",
+   "ipa": "ˈmiːn.waɪl",
+   "tur": "zarf",
+   "an": [
+    [
+     "bu arada",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "however",
+   "ipa": "haʊˈev.ər",
+   "tur": "zarf",
+   "an": [
+    [
+     "ancak",
+     "yine de"
+    ]
+   ]
+  },
+  {
+   "w": "actually",
+   "ipa": "ˈæk.tʃu.ə.li",
+   "tur": "zarf",
+   "an": [
+    [
+     "aslında",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "probably",
+   "ipa": "ˈprɒb.ə.bli",
+   "tur": "zarf",
+   "an": [
+    [
+     "muhtemelen",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "available",
+   "ipa": "əˈveɪ.lə.bəl",
+   "tur": "sıfat",
+   "an": [
+    [
+     "müsait",
+     "kişi"
+    ],
+    [
+     "mevcut",
+     "şey"
+    ]
+   ]
+  },
+  {
+   "w": "schedule",
+   "ipa": "ˈʃed.juːl",
+   "tur": "isim/fiil",
+   "an": [
+    [
+     "program",
+     "takvim"
+    ],
+    [
+     "planlamak",
+     "fiil"
+    ]
+   ]
+  },
+  {
+   "w": "deadline",
+   "ipa": "ˈded.laɪn",
+   "tur": "isim",
+   "an": [
+    [
+     "son teslim tarihi",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "report",
+   "ipa": "rɪˈpɔːt",
+   "tur": "isim/fiil",
+   "an": [
+    [
+     "rapor",
+     "isim"
+    ],
+    [
+     "bildirmek",
+     "fiil"
+    ]
+   ]
+  },
+  {
+   "w": "customer",
+   "ipa": "ˈkʌs.tə.mər",
+   "tur": "isim",
+   "an": [
+    [
+     "müşteri",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "price",
+   "ipa": "praɪs",
+   "tur": "isim",
+   "an": [
+    [
+     "fiyat",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "ticket",
+   "ipa": "ˈtɪk.ɪt",
+   "tur": "isim",
+   "an": [
+    [
+     "bilet",
+     ""
+    ],
+    [
+     "ceza",
+     "trafik"
+    ]
+   ]
+  },
+  {
+   "w": "flight",
+   "ipa": "flaɪt",
+   "tur": "isim",
+   "an": [
+    [
+     "uçuş",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "airport",
+   "ipa": "ˈeə.pɔːt",
+   "tur": "isim",
+   "an": [
+    [
+     "havalimanı",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "hotel",
+   "ipa": "həʊˈtel",
+   "tur": "isim",
+   "an": [
+    [
+     "otel",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "luggage",
+   "ipa": "ˈlʌɡ.ɪdʒ",
+   "tur": "isim",
+   "an": [
+    [
+     "bagaj",
+     "valiz"
+    ]
+   ]
+  },
+  {
+   "w": "station",
+   "ipa": "ˈsteɪ.ʃən",
+   "tur": "isim",
+   "an": [
+    [
+     "istasyon",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "street",
+   "ipa": "striːt",
+   "tur": "isim",
+   "an": [
+    [
+     "sokak",
+     "cadde"
+    ]
+   ]
+  },
+  {
+   "w": "left",
+   "ipa": "left",
+   "tur": "sıfat",
+   "an": [
+    [
+     "sol",
+     "yön"
+    ],
+    [
+     "kalan",
+     "there is one left"
+    ]
+   ]
+  },
+  {
+   "w": "restroom",
+   "ipa": "ˈrest.ruːm",
+   "tur": "isim",
+   "an": [
+    [
+     "tuvalet",
+     "ABD kullanımı"
+    ]
+   ]
+  },
+  {
+   "w": "check",
+   "ipa": "tʃek",
+   "tur": "isim/fiil",
+   "an": [
+    [
+     "hesap",
+     "restoranda"
+    ],
+    [
+     "kontrol etmek",
+     "fiil"
+    ]
+   ]
+  },
+  {
+   "w": "order",
+   "ipa": "ˈɔː.dər",
+   "tur": "isim/fiil",
+   "an": [
+    [
+     "sipariş",
+     "isim"
+    ],
+    [
+     "sıra",
+     "düzen"
+    ],
+    [
+     "sipariş vermek",
+     "fiil"
+    ]
+   ]
+  },
+  {
+   "w": "bill",
+   "ipa": "bɪl",
+   "tur": "isim",
+   "an": [
+    [
+     "fatura",
+     ""
+    ],
+    [
+     "hesap",
+     "İngiliz kullanımı"
+    ]
+   ]
+  }
+ ],
+ "tr": [
+  {
+   "w": "toplantı",
+   "tur": "isim",
+   "an": [
+    [
+     "meeting",
+     "iş"
+    ],
+    [
+     "gathering",
+     "topluluk"
+    ]
+   ]
+  },
+  {
+   "w": "yarın",
+   "tur": "zarf",
+   "an": [
+    [
+     "tomorrow",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "bugün",
+   "tur": "zarf",
+   "an": [
+    [
+     "today",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "dün",
+   "tur": "zarf",
+   "an": [
+    [
+     "yesterday",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "şimdi",
+   "tur": "zarf",
+   "an": [
+    [
+     "now",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "sonra",
+   "tur": "zarf",
+   "an": [
+    [
+     "later",
+     "daha geç"
+    ],
+    [
+     "after",
+     "ardından"
+    ]
+   ]
+  },
+  {
+   "w": "önce",
+   "tur": "zarf",
+   "an": [
+    [
+     "before",
+     "ardından değil"
+    ],
+    [
+     "ago",
+     "iki gün önce: two days ago"
+    ]
+   ]
+  },
+  {
+   "w": "zaman",
+   "tur": "isim",
+   "an": [
+    [
+     "time",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "saat",
+   "tur": "isim",
+   "an": [
+    [
+     "hour",
+     "süre"
+    ],
+    [
+     "clock",
+     "duvar saati"
+    ],
+    [
+     "watch",
+     "kol saati"
+    ]
+   ]
+  },
+  {
+   "w": "gün",
+   "tur": "isim",
+   "an": [
+    [
+     "day",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "hafta",
+   "tur": "isim",
+   "an": [
+    [
+     "week",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "ay",
+   "tur": "isim",
+   "an": [
+    [
+     "month",
+     "takvim"
+    ],
+    [
+     "moon",
+     "gökyüzü"
+    ]
+   ]
+  },
+  {
+   "w": "yıl",
+   "tur": "isim",
+   "an": [
+    [
+     "year",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "iş",
+   "tur": "isim",
+   "an": [
+    [
+     "work",
+     "çalışma"
+    ],
+    [
+     "job",
+     "pozisyon"
+    ],
+    [
+     "business",
+     "ticaret"
+    ]
+   ]
+  },
+  {
+   "w": "ev",
+   "tur": "isim",
+   "an": [
+    [
+     "home",
+     "yaşanan yer"
+    ],
+    [
+     "house",
+     "bina"
+    ]
+   ]
+  },
+  {
+   "w": "okul",
+   "tur": "isim",
+   "an": [
+    [
+     "school",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "arkadaş",
+   "tur": "isim",
+   "an": [
+    [
+     "friend",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "aile",
+   "tur": "isim",
+   "an": [
+    [
+     "family",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "insan",
+   "tur": "isim",
+   "an": [
+    [
+     "person",
+     "tek kişi"
+    ],
+    [
+     "people",
+     "insanlar"
+    ]
+   ]
+  },
+  {
+   "w": "çocuk",
+   "tur": "isim",
+   "an": [
+    [
+     "child",
+     "küçük"
+    ],
+    [
+     "kid",
+     "gündelik"
+    ]
+   ]
+  },
+  {
+   "w": "kadın",
+   "tur": "isim",
+   "an": [
+    [
+     "woman",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "adam",
+   "tur": "isim",
+   "an": [
+    [
+     "man",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "şey",
+   "tur": "isim",
+   "an": [
+    [
+     "thing",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "yol",
+   "tur": "isim",
+   "an": [
+    [
+     "road",
+     "güzergâh"
+    ],
+    [
+     "way",
+     "yöntem"
+    ]
+   ]
+  },
+  {
+   "w": "su",
+   "tur": "isim",
+   "an": [
+    [
+     "water",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "yemek",
+   "tur": "isim",
+   "an": [
+    [
+     "food",
+     "yiyecek"
+    ],
+    [
+     "meal",
+     "öğün"
+    ],
+    [
+     "to eat",
+     "fiil: yemek yemek"
+    ]
+   ]
+  },
+  {
+   "w": "para",
+   "tur": "isim",
+   "an": [
+    [
+     "money",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "araba",
+   "tur": "isim",
+   "an": [
+    [
+     "car",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "şehir",
+   "tur": "isim",
+   "an": [
+    [
+     "city",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "ülke",
+   "tur": "isim",
+   "an": [
+    [
+     "country",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "kitap",
+   "tur": "isim",
+   "an": [
+    [
+     "book",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "kelime",
+   "tur": "isim",
+   "an": [
+    [
+     "word",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "dil",
+   "tur": "isim",
+   "an": [
+    [
+     "language",
+     "konuşulan"
+    ],
+    [
+     "tongue",
+     "organ"
+    ]
+   ]
+  },
+  {
+   "w": "soru",
+   "tur": "isim",
+   "an": [
+    [
+     "question",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "cevap",
+   "tur": "isim",
+   "an": [
+    [
+     "answer",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "sorun",
+   "tur": "isim",
+   "an": [
+    [
+     "problem",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "yardım",
+   "tur": "isim",
+   "an": [
+    [
+     "help",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "istemek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to want",
+     ""
+    ],
+    [
+     "to ask for",
+     "rica"
+    ]
+   ]
+  },
+  {
+   "w": "sevmek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to like",
+     "hoşlanmak"
+    ],
+    [
+     "to love",
+     "aşk"
+    ]
+   ]
+  },
+  {
+   "w": "bilmek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to know",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "düşünmek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to think",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "söylemek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to say",
+     ""
+    ],
+    [
+     "to tell",
+     "birine"
+    ]
+   ]
+  },
+  {
+   "w": "sormak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to ask",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "vermek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to give",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "almak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to take",
+     "eline"
+    ],
+    [
+     "to buy",
+     "satın almak"
+    ],
+    [
+     "to get",
+     "edinmek"
+    ]
+   ]
+  },
+  {
+   "w": "bulmak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to find",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "bakmak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to look",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "görmek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to see",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "gelmek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to come",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "gitmek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to go",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "kalmak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to stay",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "yaşamak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to live",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "aramak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to call",
+     "telefonla"
+    ],
+    [
+     "to search",
+     "bir şeyi"
+    ]
+   ]
+  },
+  {
+   "w": "denemek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to try",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "kullanmak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to use",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "başlamak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to start",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "durmak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to stop",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "beklemek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to wait",
+     ""
+    ],
+    [
+     "to expect",
+     "ummak"
+    ]
+   ]
+  },
+  {
+   "w": "göndermek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to send",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "öğrenmek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to learn",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "okumak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to read",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "yazmak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to write",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "konuşmak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to speak",
+     "dil bilmek"
+    ],
+    [
+     "to talk",
+     "sohbet"
+    ]
+   ]
+  },
+  {
+   "w": "dinlemek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to listen",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "anlamak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to understand",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "hatırlamak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to remember",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "unutmak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to forget",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "ödemek",
+   "tur": "fiil",
+   "an": [
+    [
+     "to pay",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "açmak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to open",
+     ""
+    ],
+    [
+     "to turn on",
+     "cihazı"
+    ]
+   ]
+  },
+  {
+   "w": "kapatmak",
+   "tur": "fiil",
+   "an": [
+    [
+     "to close",
+     ""
+    ],
+    [
+     "to turn off",
+     "cihazı"
+    ]
+   ]
+  },
+  {
+   "w": "iyi",
+   "tur": "sıfat",
+   "an": [
+    [
+     "good",
+     ""
+    ],
+    [
+     "well",
+     "sağlık: iyiyim"
+    ]
+   ]
+  },
+  {
+   "w": "kötü",
+   "tur": "sıfat",
+   "an": [
+    [
+     "bad",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "büyük",
+   "tur": "sıfat",
+   "an": [
+    [
+     "big",
+     ""
+    ],
+    [
+     "large",
+     "ölçü"
+    ]
+   ]
+  },
+  {
+   "w": "küçük",
+   "tur": "sıfat",
+   "an": [
+    [
+     "small",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "yeni",
+   "tur": "sıfat",
+   "an": [
+    [
+     "new",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "eski",
+   "tur": "sıfat",
+   "an": [
+    [
+     "old",
+     "nesne"
+    ],
+    [
+     "former",
+     "önceki"
+    ]
+   ]
+  },
+  {
+   "w": "uzun",
+   "tur": "sıfat",
+   "an": [
+    [
+     "long",
+     "süre, mesafe"
+    ],
+    [
+     "tall",
+     "boy"
+    ]
+   ]
+  },
+  {
+   "w": "kısa",
+   "tur": "sıfat",
+   "an": [
+    [
+     "short",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "kolay",
+   "tur": "sıfat",
+   "an": [
+    [
+     "easy",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "zor",
+   "tur": "sıfat",
+   "an": [
+    [
+     "hard",
+     "güç"
+    ],
+    [
+     "difficult",
+     "çetin"
+    ]
+   ]
+  },
+  {
+   "w": "doğru",
+   "tur": "sıfat",
+   "an": [
+    [
+     "right",
+     "yanlışın zıddı"
+    ],
+    [
+     "true",
+     "gerçek"
+    ],
+    [
+     "correct",
+     "hatasız"
+    ]
+   ]
+  },
+  {
+   "w": "yanlış",
+   "tur": "sıfat",
+   "an": [
+    [
+     "wrong",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "meşgul",
+   "tur": "sıfat",
+   "an": [
+    [
+     "busy",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "müsait",
+   "tur": "sıfat",
+   "an": [
+    [
+     "available",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "hazır",
+   "tur": "sıfat",
+   "an": [
+    [
+     "ready",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "yorgun",
+   "tur": "sıfat",
+   "an": [
+    [
+     "tired",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "hasta",
+   "tur": "sıfat",
+   "an": [
+    [
+     "sick",
+     "ABD"
+    ],
+    [
+     "ill",
+     "İngiliz"
+    ]
+   ]
+  },
+  {
+   "w": "mutlu",
+   "tur": "sıfat",
+   "an": [
+    [
+     "happy",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "üzgün",
+   "tur": "sıfat",
+   "an": [
+    [
+     "sad",
+     "duygu"
+    ],
+    [
+     "sorry",
+     "özür"
+    ]
+   ]
+  },
+  {
+   "w": "önemli",
+   "tur": "sıfat",
+   "an": [
+    [
+     "important",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "belki",
+   "tur": "zarf",
+   "an": [
+    [
+     "maybe",
+     ""
+    ],
+    [
+     "perhaps",
+     "daha resmî"
+    ]
+   ]
+  },
+  {
+   "w": "her zaman",
+   "tur": "zarf",
+   "an": [
+    [
+     "always",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "asla",
+   "tur": "zarf",
+   "an": [
+    [
+     "never",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "bazen",
+   "tur": "zarf",
+   "an": [
+    [
+     "sometimes",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "hâlâ",
+   "tur": "zarf",
+   "an": [
+    [
+     "still",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "tekrar",
+   "tur": "zarf",
+   "an": [
+    [
+     "again",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "birlikte",
+   "tur": "zarf",
+   "an": [
+    [
+     "together",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "çünkü",
+   "tur": "bağlaç",
+   "an": [
+    [
+     "because",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "ancak",
+   "tur": "bağlaç",
+   "an": [
+    [
+     "however",
+     "yine de"
+    ],
+    [
+     "only",
+     "sadece"
+    ]
+   ]
+  },
+  {
+   "w": "aslında",
+   "tur": "zarf",
+   "an": [
+    [
+     "actually",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "fiyat",
+   "tur": "isim",
+   "an": [
+    [
+     "price",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "bilet",
+   "tur": "isim",
+   "an": [
+    [
+     "ticket",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "uçuş",
+   "tur": "isim",
+   "an": [
+    [
+     "flight",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "otel",
+   "tur": "isim",
+   "an": [
+    [
+     "hotel",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "bagaj",
+   "tur": "isim",
+   "an": [
+    [
+     "luggage",
+     ""
+    ],
+    [
+     "baggage",
+     "ABD"
+    ]
+   ]
+  },
+  {
+   "w": "hesap",
+   "tur": "isim",
+   "an": [
+    [
+     "check",
+     "restoran, ABD"
+    ],
+    [
+     "bill",
+     "restoran, İngiliz"
+    ],
+    [
+     "account",
+     "banka"
+    ]
+   ]
+  },
+  {
+   "w": "tuvalet",
+   "tur": "isim",
+   "an": [
+    [
+     "restroom",
+     "ABD"
+    ],
+    [
+     "toilet",
+     "İngiliz"
+    ]
+   ]
+  },
+  {
+   "w": "sipariş",
+   "tur": "isim",
+   "an": [
+    [
+     "order",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "müşteri",
+   "tur": "isim",
+   "an": [
+    [
+     "customer",
+     ""
+    ]
+   ]
+  },
+  {
+   "w": "rapor",
+   "tur": "isim",
+   "an": [
+    [
+     "report",
+     ""
+    ]
+   ]
+  }
+ ]
+}

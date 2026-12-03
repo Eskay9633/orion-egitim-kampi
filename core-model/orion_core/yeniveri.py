@@ -7,7 +7,7 @@ Sohbet beyni için iki yeni ek diyalog dosyası üretir (chat.extra_dialogues bi
    sahip gelişim için açtı (eski "model üretimi veri girmez" kuralı bu setler için kalktı). Kaynak adı "sentetik:" ile
    başlar; eğitim raporunda ayrı sayılır, gerekirse tek satırla çıkarılır. Her tur dialogs.clean_pair'den geçer (sınav
    soruları, başka model kimliği, Türkçe olmayan cevap atılır).
-2) diyalog-orion: Orion'un kendi verisi (lisans "orion-kendi"): 14 ajanın kimlik/rol/düşünme/ilke metinleri soru-cevap
+2) diyalog-orion: Orion'un kendi verisi (lisans "orion-kendi"): 15 ajanın kimlik/rol/düşünme/ilke metinleri soru-cevap
    olarak ve komut beyninin Türkçe cümleleri "iş mi, sohbet mi" cevabıyla (sohbet beyni de ayırmayı öğrenir). Ölçüm
    kümeleriyle aynı (normalize) cümle girmez.
 """
