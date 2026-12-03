@@ -44,8 +44,7 @@ jobs:
       fail-fast: false
       matrix:
         kasaba: ${{ fromJSON(needs.ayar.outputs.kasabalar) }}
-    env:
-      ORION_KASABA_FRAC: ${{ matrix.kasaba }}
+    # Kasaba payı YALNIZ "Eğit" adımına verilir: testler varsayılanı (kapalı) doğrular, iş düzeyinde verilirse düşer.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -85,6 +84,8 @@ jobs:
         run: ": > work/ext/massive-train.jsonl && echo 'MASSIVE eğitim satırı: 0'"
       - name: Eğit
         working-directory: core-model
+        env:
+          ORION_KASABA_FRAC: ${{ matrix.kasaba }}
         run: >-
           python -m orion_core.train --out work/run --steps ${{ steps.cfg.outputs.n }} --time-budget-min 270
           --ext-data work/ext --ext-frac 0.0625 --d-model ${{ steps.cfg.outputs.d }} --n-layer ${{ steps.cfg.outputs.l }}
