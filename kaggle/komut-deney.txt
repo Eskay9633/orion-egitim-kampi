@@ -1,3 +1,4 @@
 256 6 4 1024 24000 acik 0.04
 # 2026-11-20: ajan sınavı çitiyle yeniden başlatıldı
 # 2026-12-03: ilk kasaba deneyi (sahip): aynı ayarla kasaba=0 ve kasaba=0.04 yan yana
+# 2026-12-03: kasaba ikizi test adımında düştü (ayar iş düzeyindeydi); düzeltildi, iki ikiz yeniden başlatıldı
