@@ -232,11 +232,11 @@ const JOBS: readonly Job[] = [
     story: ['Yarışmayı her cuma kaçırmadan izleyen öğrenci.', 'Günün kelimesini defterine yazan öğrenci.'] },
 ];
 
-const FIRST = ['Ahmet', 'Ayla', 'Berk', 'Beril', 'Cem', 'Cansu', 'Doruk', 'Dilan', 'Eren', 'Esra', 'Furkan', 'Feyza', 'Gökhan', 'Gülsüm',
+export const FIRST = ['Ahmet', 'Ayla', 'Berk', 'Beril', 'Cem', 'Cansu', 'Doruk', 'Dilan', 'Eren', 'Esra', 'Furkan', 'Feyza', 'Gökhan', 'Gülsüm',
   'Hakan', 'Hande', 'İlker', 'İpek', 'Kerem', 'Kübra', 'Levent', 'Lale', 'Mustafa', 'Merve', 'Necati', 'Nihan', 'Onur', 'Özge',
   'Polat', 'Pınar', 'Rıza', 'Rana', 'Serkan', 'Sibel', 'Taner', 'Tülay', 'Uğur', 'Ülkü', 'Volkan', 'Vildan', 'Yiğit', 'Yasemin',
   'Zafer', 'Zübeyde', 'Alper', 'Aslı', 'Batuhan', 'Bengü', 'Cihan', 'Ceyda', 'Deniz', 'Duygu', 'Emir', 'Eda', 'Fatih', 'Filiz'];
-const LAST = ['Akın', 'Balcı', 'Coşkun', 'Doğru', 'Ekinci', 'Fidan', 'Gündüz', 'Hekimoğlu', 'Işıklı', 'Karaca', 'Lale', 'Metin',
+export const LAST = ['Akın', 'Balcı', 'Coşkun', 'Doğru', 'Ekinci', 'Fidan', 'Gündüz', 'Hekimoğlu', 'Işıklı', 'Karaca', 'Lale', 'Metin',
   'Nalbant', 'Oral', 'Parlak', 'Sarıkaya', 'Tunç', 'Uçar', 'Varol', 'Yalın', 'Zengin', 'Altun', 'Bilgin', 'Cömert', 'Duman',
   'Erol', 'Gezer', 'Karakaş', 'Okur', 'Saygın'];
 

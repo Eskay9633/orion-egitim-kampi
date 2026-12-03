@@ -9,8 +9,16 @@ kelimesi, akşam bülteni, hava durumu, reklam; hata günü ve ertesi gün düze
 orman ve av sezonu, doğa yolu, kıyı ve kale) ve turist rehberi, postane ve sipariş. Nüfus ~200'den ~270'e çıktı.
 Bölge ve av kuralları kasabanın kendi KURGU yönetmeliğidir, gerçek mevzuat değildir.
 
-`kurgu-verisi` iş akışı 6 saatte bir YENİ tohumlarla kasabalar kurar (tohum 10000 + çalıştırma × 20; sınav kasabaları
-900–904 hiç kullanılmaz), `core-model/orion_core/kurgu.py` ile soru-cevaba çevirir ve `diyalog-kurgu` Release'ine koyar.
+**İlçe (2026-12-04).** `scripts/export-ilce.ts` bir ilçe kurar: merkez Şafak + Karabulak, Kocabaş, Akyamaç, Ilıcak,
+Yassıtaş; altı kasaba aynı fazda ilerler, her kasabanın halkı ilçe tohumundan yeniden adlandırılır. Kasabalar arasını
+`src/core/ilce/ilce-engine.ts` yürütür: otobüs çizelgesi ve aktarma, ücret, ilçe içi göç ve ilçe dışından yeni gelenler
+(nüfus artar, kasaba başına en çok 480), 30 günde bir sayım, ilçe meclisi bütçesi ve oylama, ilçe pazarı, ilçe gazetesi;
+nöbetçi eczane sırası ve hastane sabit kuraldır.
+
+`kurgu-verisi` iş akışı günde iki kez uzun koşar: 2 paralel iş, her biri ~5 saat boyunca 3'er ilçeyi aynı anda kurar
+(4 yıllık tarih), her ilçeyi hemen soru-cevaba çevirip havuza ekler (`kurgu.py --rows-out`), sonunda havuzdan pay
+kurallarıyla seçip `diyalog-kurgu` (eğitim seti) ve `kurgu-havuz` (bütün havuz) Release'lerine koyar. İlçe tohumu
+≥ 1 000 000; sınav kasabaları (900–904) hiç kullanılmaz.
 
 Kişisel veri yok: kasabalılar kurgudur, "Orion" adı kasabada "Arin" olur. Borsa Mah.'deki coinler kurgudur; borsa
 dersleri yatırım tavsiyesi değildir.
@@ -19,4 +27,6 @@ dersleri yatırım tavsiyesi değildir.
 cd simulasyon && npm install
 npx esbuild scripts/export-kurgu.ts --bundle --platform=node --format=esm --outfile=/tmp/k.mjs
 node /tmp/k.mjs kasaba.jsonl 10000 2 1200   # çıktı, ilk tohum, kasaba sayısı, faz
+npx esbuild scripts/export-ilce.ts --bundle --platform=node --format=esm --outfile=/tmp/i.mjs
+node /tmp/i.mjs kasabalar.jsonl ilce.jsonl 1001 1 2880   # kasaba satırları, ilçe kaydı, ilk ilçe tohumu, ilçe sayısı, faz
 ```

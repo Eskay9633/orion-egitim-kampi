@@ -23,10 +23,12 @@ from pathlib import Path
 from .knowledge_line import MAX_LINE, PREFIX
 from .kurgu_borsa import borsa_rows
 from .kurgu_k2 import k2_rows
+from .kurgu_ilce import ilce_rows
 
 SOURCE = "kurgu-kasaba"
 # 2026-12-03 Kasaba 2.0: yarışma, TV, arşiv, turizm, sipariş aileleri (her biri sınırlı pay; eski aileleri ezmesin)
-FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "arsiv": 0.02, "turizm": 0.07, "siparis": 0.06}
+# 2026-12-04: ilçe (otobüs, göç, nüfus, bütçe, pazar, gazete, eczane) en çok %10
+FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "arsiv": 0.02, "turizm": 0.07, "siparis": 0.06, "ilce": 0.10}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -528,46 +530,114 @@ def load_texts(path: Path | None) -> dict:
     return out
 
 
-def build(src: Path, out: Path, limit: int = 26000, seed: int = 11, texts_path: Path | None = None) -> dict:
-    rng = random.Random(seed)
-    texts = load_texts(texts_path)
-    rows: list[dict] = []
-    with gzip.open(src, "rt", encoding="utf-8") as f:
+def _open(path: Path, mode: str = "rt"):
+    return gzip.open(path, mode, encoding="utf-8") if str(path).endswith(".gz") else open(path, mode, encoding="utf-8")
+
+
+def _lines(path: Path):
+    with _open(path) as f:
         for line in f:
             if line.strip():
-                rows += town_rows(json.loads(line), rng, texts)
-    rng.shuffle(rows)
+                yield json.loads(line)
+
+
+def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = None) -> list[dict]:
+    """Kasaba dosyasındaki her kasaba + (varsa) ilçe kayıtları → sınırsız satır listesi"""
+    rows: list[dict] = []
+    for town in _lines(src):
+        rows += town_rows(town, rng, texts)
+    if ilce and Path(ilce).exists():
+        for d in _lines(ilce):
+            rows += ilce_rows(d, rng)
+    return rows
+
+
+def select(rows: list[dict], limit: int, rng: random.Random) -> tuple[list[dict], Counter, Counter]:
+    """Aynı satır bir kez; karıştır; tür ve aile paylarıyla sınırla"""
+    seen, uniq = set(), []
+    for r in rows:
+        k = json.dumps(r, ensure_ascii=False, sort_keys=True)
+        if k not in seen:
+            seen.add(k)
+            uniq.append(r)
+    rng.shuffle(uniq)
     # Pay dengesi: hiçbir tür toplamın %12'sini aşmasın (sahne soruları çok sayıda çıkıyor; 2026-11-30: tür 20+).
     # 2026-12-01: aile payı da sınırlı — borsa (EK BOT dili) en çok %20, yönetim en çok %8; yeni aileler eskileri ezmesin.
+    # 2026-12-04: türler SIRAYLA doldurulur (her turda her türden bir satır). Bolluk sırasıyla seçmek, büyük havuzda
+    # az satırlı türleri (ilçe, olay, kişi) bolluk oranına mahkûm ediyordu; şimdi her tür adil payını alır.
     cap = int(limit * 0.12)
     fam_cap = {fam: int(limit * share) for fam, share in FAMILY_SHARE.items()}
+    by_kind: dict[str, list[dict]] = {}
+    for r in uniq:
+        by_kind.setdefault(r["kind"], []).append(r)
+    kinds = sorted(by_kind)
+    rng.shuffle(kinds)
     kept, per, fam = [], Counter(), Counter()
-    for r in rows:
-        f = r["kind"].split("-")[0]
-        if per[r["kind"]] < cap and len(kept) < limit and fam[f] < fam_cap.get(f, limit):
-            kept.append(r)
-            per[r["kind"]] += 1
+    idx = dict.fromkeys(kinds, 0)
+    while len(kept) < limit and kinds:
+        alive = []
+        for k in kinds:
+            if len(kept) >= limit:
+                break
+            f = k.split("-")[0]
+            if idx[k] >= len(by_kind[k]) or per[k] >= cap or fam[f] >= fam_cap.get(f, limit):
+                continue
+            kept.append(by_kind[k][idx[k]])
+            idx[k] += 1
+            per[k] += 1
             fam[f] += 1
+            alive.append(k)
+        kinds = alive
+    rng.shuffle(kept)
+    return kept, per, fam
+
+
+def build(src: Path, out: Path | None, limit: int = 26000, seed: int = 11, texts_path: Path | None = None,
+          ilce: Path | None = None, rows_in: list[Path] | None = None, rows_out: Path | None = None, rows_max: int = 0) -> dict:
+    """out=None: seçim yapılmaz (uzun koşuda ilçe ilçe havuza yazmak için rows_out ile kullanılır)."""
+    rng = random.Random(seed)
+    texts = load_texts(texts_path)
+    rows = generate(src, rng, texts, ilce)
+    if rows_out:
+        # Havuz parçası da pay kurallarıyla seçilir (rastgele kesit ilçe gibi küçük aileleri boğardı)
+        pool = rows if not rows_max or len(rows) <= rows_max else select(rows, rows_max, rng)[0]
+        Path(rows_out).parent.mkdir(parents=True, exist_ok=True)
+        with _open(Path(rows_out), "wt") as f:
+            for r in pool:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    havuz = 0
+    for p in rows_in or []:
+        for r in _lines(Path(p)):
+            rows.append(r)
+            havuz += 1
+    stats = {"uretilen": len(rows) - havuz, "havuzdan": havuz, "kasaba_kaynak": str(src), "kutuphane_eser": sorted(texts)}
+    if out is None:
+        return stats
+    kept, per, fam = select(rows, limit, rng)
     out.parent.mkdir(parents=True, exist_ok=True)
-    op = gzip.open if str(out).endswith(".gz") else open
-    with op(out, "wt", encoding="utf-8") as f:
+    with _open(out, "wt") as f:
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    stats = {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "kasaba_kaynak": str(src), "kutuphane_eser": sorted(texts)}
-    return stats
+    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), **stats}
 
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Kurgu kasaba diyalogları")
     ap.add_argument("src")
-    ap.add_argument("out")
+    ap.add_argument("out", help="seçilmiş eğitim dosyası; '-' ise seçim yapılmaz (yalnız --rows-out)")
     ap.add_argument("--limit", type=int, default=26000)  # 2026-12-03: Kasaba 2.0 için 20000 → 26000
     ap.add_argument("--kutuphane", help="kutuphane.py çıktısı (kutuphane.jsonl.gz); yoksa ders soruları üretilmez")
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--stats")
+    # 2026-12-04: ilçe ve uzun koşu havuzu
+    ap.add_argument("--ilce", help="export-ilce ilçe kayıtları (jsonl/.gz)")
+    ap.add_argument("--rows-out", help="üretilen satırları seçimsiz yaz (havuz parçası)")
+    ap.add_argument("--rows-max", type=int, default=0, help="havuz parçasına en çok bu kadar satır (rastgele)")
+    ap.add_argument("--rows-in", nargs="*", default=[], help="önceden üretilmiş havuz parçaları; seçime katılır")
     a = ap.parse_args(argv)
-    st = build(Path(a.src), Path(a.out), a.limit, a.seed, Path(a.kutuphane) if a.kutuphane else None)
-    print(json.dumps(st, ensure_ascii=False, indent=1))
+    st = build(Path(a.src), None if a.out == "-" else Path(a.out), a.limit, a.seed, Path(a.kutuphane) if a.kutuphane else None,
+               Path(a.ilce) if a.ilce else None, [Path(x) for x in a.rows_in], Path(a.rows_out) if a.rows_out else None, a.rows_max)
+    print(json.dumps({k: v for k, v in st.items() if k != "turler"}, ensure_ascii=False))
     if a.stats:
         Path(a.stats).write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
 

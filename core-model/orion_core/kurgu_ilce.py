@@ -1,0 +1,316 @@
+"""İlçe soru-cevapları (2026-12-04, sahibin isteği: "kasabalar kurulmalı, ilçe olmalı, nüfus artmalı").
+
+Kaynak: simulasyon/scripts/export-ilce.ts → ilçe kaydı (`towns`, `bus`, `hospital`, `budget`, `log`). Dünyayı kod
+kurduğu için her cevap kesindir ve "Bilgi:" satırındaki metinden çıkar; hesap adım adım gösterilir.
+  otobüs     çizelgeden sonraki sefer, aktarma, varış; sefer kalmadıysa "bugün yok" (Grace: takvim, Emma: yol)
+  ücret      km'ye göre bilet, öğrenci indirimi (Chloe: hesap)
+  göç/nüfus  kim nereden geldi, sayım, fark, artış (Sophia: okuyup sayma)
+  bütçe/oy   nüfus payı + eşit pay + proje payı; eşit oyda kural (Mike: karar)
+  pazar/yol  en ucuz nerede; yol parasıyla değer mi (Chloe)
+  gazete     kasaba manşetleri; olmayan kasaba haberi "yok" (Lexi: özet)
+  eczane     nöbet sırası (mod hesabı), hastane ambulans süresi
+  yok        metinde olmayanı sormak → bilmiyorum (uydurmama)
+Hepsi KURGU; lisans orion-kendi.
+"""
+from __future__ import annotations
+
+import random
+
+from .kurgu_k2 import ROOM, _fit, _keep, _row
+
+
+def _n(x: int | float) -> str:
+    """Türkçe sayı: 450000 → 450.000; buçuklu ücret 7.5 → 7,5"""
+    if isinstance(x, float) and not x.is_integer():
+        return f"{x:.1f}".replace(".", ",")
+    return f"{int(x):,}".replace(",", ".")
+
+
+def _tl(x: int | float) -> str:
+    return f"{_n(x)} TL"
+
+
+_ONES = {1: "e", 2: "e", 3: "e", 4: "e", 5: "e", 6: "a", 7: "e", 8: "e", 9: "a"}
+_TENS = {0: "a", 1: "a", 2: "e", 3: "a", 4: "a", 5: "e"}
+_HARD = {3, 4, 5, 40}  # üç, dört, beş, kırk: sert ünsüz → -te/-ten
+OUTSIDE_ABL = {"Ankara": "Ankara'dan", "İzmir": "İzmir'den", "Bursa": "Bursa'dan", "Konya": "Konya'dan",
+               "Eskişehir": "Eskişehir'den", "Trabzon": "Trabzon'dan", "Samsun": "Samsun'dan", "Antalya": "Antalya'dan"}
+EACH = {1: "birer", 2: "ikişer", 3: "üçer"}
+
+
+def _sfx(hhmm: str, kind: str) -> str:
+    """Saate bulunma (-de) ya da ayrılma (-den) eki, okunuşa göre: 10:45'te, 10:30'da, 11:00'de, 10:40'tan"""
+    h, m = (int(x) for x in hhmm.split(":"))
+    n = m or h
+    vowel = _ONES[n % 10] if n % 10 else _TENS[(n // 10) % 6] if n < 60 else "a"
+    hard = (n % 10 in _HARD) if n % 10 else (n == 40)
+    d = "t" if hard else "d"
+    return f"{hhmm}'{d}{vowel}" + ("n" if kind == "abl" else "")
+
+
+def _m(hhmm: str) -> int:
+    h, m = hhmm.split(":")
+    return int(h) * 60 + int(m)
+
+
+def _town(d: dict, name: str) -> dict:
+    return next(t for t in d["towns"] if t["name"] == name)
+
+
+def _line(d: dict, t: dict, around: int | None = None, k: int = 4) -> str:
+    """Bir hattın (kasaba–merkez) özet cümlesi; istenen saatin çevresindeki kalkışlar"""
+    deps = t["departures"]
+    if around is not None:
+        later = [x for x in deps if _m(x) >= around - 30]
+        shown = later[:k] if later else deps[-k:]
+    else:
+        shown = deps[:k]
+    center = next(x for x in d["towns"] if x["center"])["name"]
+    tail = " (son sefer)" if shown and shown[-1] == deps[-1] else ""
+    return (f"{t['name']}–{center} hattı ({t['km']} km, {t['minutes']} dk; her iki yönde aynı saatler): "
+            f"{', '.join(shown)}{tail}.")
+
+
+def _fare(d: dict, km: int, student: bool) -> float:
+    f = d["bus"]["base"] + d["bus"]["perKm"] * km
+    return f / 2 if student else f
+
+
+# ------------------------------------------------------------------ otobüs
+
+def otobus_rows(d: dict, rng: random.Random, n: int = 30) -> list[dict]:
+    out = []
+    trips = [x for x in d["log"] if x["type"] == "otobus"]
+    for x in rng.sample(trips, min(n, len(trips))):
+        a, b = _town(d, x["from"]), _town(d, x["to"])
+        lines = [t for t in (a, b) if not t["center"]]
+        want = _m(x["want"])
+        ctx = _fit([_line(d, lines[0], want)] + ([_line(d, lines[1], want + lines[0]["minutes"])] if len(lines) > 1 else [])
+                   + [f"Aktarmada en az {d['bus']['transferMin']} dk gerekir."])
+        q = f"{x['from']}'tan {x['to']}'a saat {_sfx(x['want'], 'loc')} yola çıkmak isteyen kaçta varır?"
+        if x["legs"] is None:
+            ctx = _fit([_line(d, lines[0], 24 * 60)] + ([_line(d, lines[1], 24 * 60)] if len(lines) > 1 else []))
+            a_ = f"Bugün {_sfx(x['want'], 'abl')} sonra sefer kalmadı; son sefer kaçtı. İlk sefer yarın {x['next']}."
+            out.append(_row(ctx, q, a_, "ilce-sefer-yok"))
+            continue
+        L = x["legs"]
+        if any(l["dep"] not in ctx for l in L):
+            continue
+        if len(L) == 1:
+            a_ = f"{L[0]['dep']} otobüsüne biner, yol {lines[0]['minutes']} dk sürer: {_sfx(L[0]['arr'], 'loc')} {x['to']}'ta olur."
+        else:
+            a_ = (f"{x['from']}'tan {L[0]['dep']} otobüsüne biner, {_sfx(L[0]['arr'], 'loc')} {L[0]['to']}'ta iner; aktarma için en az "
+                  f"{d['bus']['transferMin']} dk sonra kalkan ilk sefer {L[1]['dep']}, {_sfx(L[1]['arr'], 'loc')} {x['to']}'ta olur.")
+        out.append(_row(ctx, q, a_, "ilce-otobus"))
+    return _keep(out)
+
+
+def ucret_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
+    out = []
+    bus = d["bus"]
+    rule = f"Otobüs bileti: {bus['base']} TL + km başına {bus['perKm']} TL; öğrenciye yarı fiyat. Kasabalar arası yolculuk merkezde aktarmalıdır, iki bilet alınır."
+    others = [t for t in d["towns"] if not t["center"]]
+    center = next(t for t in d["towns"] if t["center"])["name"]
+    for _ in range(n):
+        a, b = rng.sample(others, 2)
+        student = rng.random() < 0.4
+        ctx = _fit([rule, f"{a['name']}–{center} {a['km']} km, {b['name']}–{center} {b['km']} km."])
+        fa, fb = _fare(d, a["km"], student), _fare(d, b["km"], student)
+        who = "Bir öğrenci" if student else "Bir yetişkin"
+        if student:
+            calc = (f"({bus['base']} + {a['km']}) ÷ 2 = {_n(fa)} TL ve ({bus['base']} + {b['km']}) ÷ 2 = {_n(fb)} TL; toplam {_n(fa + fb)} TL.")
+        else:
+            calc = f"{bus['base']} + {a['km']} = {_n(fa)} TL ve {bus['base']} + {b['km']} = {_n(fb)} TL; toplam {_n(fa + fb)} TL."
+        out.append(_row(ctx, f"{who} {a['name']}'tan {b['name']}'a giderse kaç TL öder?", f"İki bilet: {calc}", "ilce-ucret"))
+    return _keep(out)
+
+
+# ------------------------------------------------------------------ göç ve nüfus
+
+def goc_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
+    out = []
+    moves = [x for x in d["log"] if x["type"] == "goc"]
+    for _ in range(n):
+        if len(moves) < 4:
+            break
+        i = rng.randrange(0, len(moves) - 3)
+        chunk = moves[i:i + rng.choice([3, 4, 5])]
+        sent = [f"{x['day']}. gün: {x['who']} ({x['job']}) {OUTSIDE_ABL.get(x['from'], x['from'] + chr(39) + 'dan') if x['outside'] else x['from'] + chr(39) + 'tan'} {x['to']}'a {'yerleşti' if x['outside'] else 'taşındı'} ({x['reason']})."
+                for x in chunk]
+        ctx = _fit(["Göç kaydı."] + sent)
+        chunk = [x for x, s in zip(chunk, sent) if s in ctx]
+        if len(chunk) < 2:
+            continue
+        r = rng.random()
+        if r < 0.4:
+            x = rng.choice(chunk)
+            out.append(_row(ctx, f"{x['who']} nereden geldi ve neden?", f"{x['from']}; {x['reason']} için. Kayıtta {x['day']}. gün yazıyor.", "ilce-goc"))
+        elif r < 0.8:
+            to = rng.choice(chunk)["to"]
+            names = [x["who"] for x in chunk if x["to"] == to]
+            out.append(_row(ctx, f"Bu kayıtta {to}'a kaç kişi geldi?",
+                            f"{len(names)} kişi: {', '.join(names)}.", "ilce-goc"))
+        else:
+            ghost = rng.choice(["Ali Veli", "Nur Ay", "Cem Kara"])
+            out.append(_row(ctx, f"{ghost} hangi kasabaya taşındı?",
+                            f"Bu göç kaydında {ghost} adı geçmiyor; bilmiyorum, uydurmam.", "ilce-yok"))
+    return _keep(out)
+
+
+def nufus_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
+    out = []
+    cs = [x for x in d["log"] if x["type"] == "nufus"]
+    for _ in range(n):
+        if len(cs) < 2:
+            break
+        i = rng.randrange(1, len(cs))
+        c0, c1 = cs[i - 1], cs[i]
+        line = lambda c: f"{c['day']}. gün sayımı: " + ", ".join(f"{t['town']} {t['pop']}" for t in c["towns"]) + f" (toplam {_n(c['total'])})."
+        r = rng.random()
+        if r < 0.35:
+            ctx = line(c1)
+            top = max(c1["towns"], key=lambda t: t["pop"])
+            ties = [t["town"] for t in c1["towns"] if t["pop"] == top["pop"]]
+            a_ = (f"{top['town']}, {top['pop']} kişi." if len(ties) == 1 else f"Eşitlik var: {', '.join(ties)} ({top['pop']} kişi).")
+            out.append(_row(ctx, "En kalabalık kasaba hangisi?", a_, "ilce-nufus"))
+        elif r < 0.7:
+            ctx = _fit([line(c0), line(c1)])
+            t = rng.choice(c1["towns"])
+            p0 = next(x["pop"] for x in c0["towns"] if x["town"] == t["town"])
+            diff = t["pop"] - p0
+            word = f"{diff} kişi arttı" if diff > 0 else f"{-diff} kişi azaldı" if diff < 0 else "değişmedi"
+            out.append(_row(ctx, f"{c0['day']}. günden {c1['day']}. güne {t['town']}'ın nüfusu ne kadar değişti?",
+                            f"{t['pop']} − {p0} = {diff}: {word}.", "ilce-nufus"))
+        else:
+            ctx = line(c1)
+            a, b = rng.sample(c1["towns"], 2)
+            hi, lo = (a, b) if a["pop"] >= b["pop"] else (b, a)
+            out.append(_row(ctx, f"{a['town']} ile {b['town']} arasında kaç kişi fark var?",
+                            f"{hi['pop']} − {lo['pop']} = {hi['pop'] - lo['pop']}; {hi['town']} daha kalabalık." if hi["pop"] != lo["pop"]
+                            else f"Fark yok, ikisi de {a['pop']} kişi.", "ilce-nufus"))
+    return _keep(out)
+
+
+# ------------------------------------------------------------------ bütçe ve oylama
+
+def butce_rows(d: dict, rng: random.Random, n: int = 12) -> list[dict]:
+    out = []
+    B = d["budget"]
+    ms = [x for x in d["log"] if x["type"] == "meclis"]
+    for m in rng.sample(ms, min(n, len(ms))):
+        pop_pool, eq_pool, pr_pool = (m["budget"] * B["popShare"] // 100, m["budget"] * B["equalShare"] // 100, m["budget"] * B["projectShare"] // 100)
+        proj = next(p["project"] for p in m["proposals"] if p["town"] == m["winner"])
+        if rng.random() < 0.6:
+            ctx = _fit([f"Aylık ilçe bütçesi {_tl(m['budget'])}: %{B['popShare']} nüfusa göre (küsurat atılır), %{B['equalShare']} kasabalara eşit, "
+                        f"%{B['projectShare']} seçilen projeye.",
+                        "Nüfus: " + ", ".join(f"{s['town']} {s['pop']}" for s in m["shares"]) + f" (toplam {_n(m['totalPop'])}).",
+                        f"Seçilen proje: {m['winner']} ({proj})."])
+            s = rng.choice(m["shares"])
+            proj_txt = f"proje payı {_tl(pr_pool)} (seçilen proje onun)" if s["projectPart"] else "proje payı yok"
+            a_ = (f"Nüfus payı {_tl(pop_pool)} × {s['pop']} ÷ {_n(m['totalPop'])} = {_tl(s['popPart'])}; eşit pay {_tl(eq_pool)} ÷ "
+                  f"{len(m['shares'])} = {_tl(s['equalPart'])}; {proj_txt}. Toplam {_tl(s['total'])}.")
+            out.append(_row(ctx, f"{s['town']}'ın bu ayki payı ne kadar?", a_, "ilce-butce"))
+        else:
+            votes = ", ".join(f"{v['town']}→{v['vote']}" for v in m["votes"])
+            pops = ", ".join(f"{s['town']} {s['pop']}" for s in m["shares"])
+            ctx = _fit([f"İlçe meclisi oyları: {votes}.", "En çok oy alan kazanır; eşitlikte nüfusu kalabalık olan.",
+                        f"Nüfus: {pops}."])
+            if m["tie"] and "Nüfus:" not in ctx:
+                continue
+            tally: dict[str, int] = {}
+            for v in m["votes"]:
+                tally[v["vote"]] = tally.get(v["vote"], 0) + 1
+            top = max(tally.values())
+            tied = [t for t, c in tally.items() if c == top]
+            if m["tie"]:
+                a_ = (f"{', '.join(tied)} {EACH.get(top, str(top))} oyla eşit kaldı; kurala göre nüfusu kalabalık olan {m['winner']} kazandı.")
+            else:
+                a_ = f"{m['winner']}, {top} oyla en çok oyu aldı."
+            out.append(_row(ctx, "Oylamayı hangi kasaba kazandı?", a_, "ilce-oy"))
+    return _keep(out)
+
+
+# ------------------------------------------------------------------ pazar
+
+def pazar_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
+    out = []
+    ps = [x for x in d["log"] if x["type"] == "pazar"]
+    center = next(t for t in d["towns"] if t["center"])
+    per = {"kg": "kilosu", "adet": "tanesi", "litre": "litresi", "paket": "paketi"}
+    for p in rng.sample(ps, min(n, len(ps))):
+        price_line = f"{p['day']}. gün pazarında {p['item']} {per.get(p['unit'], 'birimi')}: " + ", ".join(f"{x['town']} {x['price']} TL" for x in p["prices"]) + "."
+        if rng.random() < 0.5:
+            lo = min(x["price"] for x in p["prices"])
+            cheap = [x["town"] for x in p["prices"] if x["price"] == lo]
+            out.append(_row(price_line, f"{p['item'].capitalize()} en ucuz nerede?", f"{' ve '.join(cheap)}: {lo} TL.", "ilce-pazar"))
+            continue
+        home, there = rng.sample(p["prices"], 2)
+        h, t = _town(d, home["town"]), _town(d, there["town"])
+        qty = rng.choice([2, 3, 5]) if p["unit"] != "adet" else rng.choice([10, 20, 30])
+        # gidiş-dönüş yol: merkez değilse iki hat (aktarma)
+        legs = [x for x in (h, t) if not x["center"]]
+        one_way = sum(_fare(d, x["km"], False) for x in legs)
+        trip = 2 * one_way
+        local, away = qty * home["price"], qty * there["price"] + trip
+        ctx = _fit([price_line, f"Otobüs bileti {d['bus']['base']} TL + km başına {d['bus']['perKm']} TL. "
+                    + " ".join(f"{x['name']}–{center['name']} {x['km']} km." for x in legs)])
+        if "Otobüs" not in ctx:
+            continue
+        legs_txt = " + ".join(f"({d['bus']['base']} + {x['km']})" for x in legs)
+        legs_txt = f"({legs_txt})" if len(legs) > 1 else legs_txt
+        verdict = (f"{t['name']}'tan almak {_tl(local - away)} daha ucuz." if away < local
+                   else f"Kendi pazarından almak {_tl(away - local)} daha ucuz." if away > local else "İkisi aynı tutuyor.")
+        a_ = (f"Kendi pazarında {qty} × {home['price']} = {_tl(local)}. {t['name']}'ta {qty} × {there['price']} = {_tl(qty * there['price'])}, "
+              f"yol gidiş-dönüş 2 × {legs_txt} = {_tl(trip)}, toplam {_tl(away)}. {verdict}")
+        unit = {"kg": "kg", "adet": "tane", "litre": "litre", "paket": "paket"}.get(p["unit"], p["unit"])
+        out.append(_row(ctx, f"{h['name']}'ta oturan biri {qty} {unit} {p['item']} için {t['name']}'a gitse değer mi?", a_, "ilce-yol"))
+    return _keep(out)
+
+
+# ------------------------------------------------------------------ gazete, eczane, hastane
+
+def gazete_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
+    out = []
+    gs = [x for x in d["log"] if x["type"] == "gazete" and len(x["items"]) >= 2]
+    names = [t["name"] for t in d["towns"]]
+    for g in rng.sample(gs, min(n, len(gs))):
+        ctx = _fit([f"İlçe gazetesi, {g['day']}. gün."] + [f"{x['town']}: {x['text']}" for x in g["items"]])
+        items = [x for x in g["items"] if f"{x['town']}: {x['text']}" in ctx]
+        if not items:
+            continue
+        missing = [t for t in names if not any(x["town"] == t for x in items)]
+        if missing and rng.random() < 0.3:
+            t = rng.choice(missing)
+            out.append(_row(ctx, f"O gün {t}'ta ne oldu?", f"Bu gazete sayısında {t}'tan haber yok; ne olduğunu bilmiyorum, uydurmam.", "ilce-yok"))
+        else:
+            x = rng.choice(items)
+            out.append(_row(ctx, f"{g['day']}. gün {x['town']}'ta ne oldu?", f"Gazeteye göre: {x['text']}", "ilce-gazete"))
+    return _keep(out)
+
+
+def eczane_rows(d: dict, rng: random.Random, n: int = 8) -> list[dict]:
+    out = []
+    names = [t["name"] for t in d["towns"]]
+    k = len(names)
+    rule = ("Nöbetçi eczane sırası: " + ", ".join(f"{i + 1}. gün {t}" for i, t in enumerate(names)) + f"; {k}. günden sonra sıra baştan başlar.")
+    for _ in range(n):
+        day = rng.randrange(k + 1, 400)
+        idx = (day - 1) % k
+        out.append(_row(rule, f"{day}. gün nöbetçi eczane hangi kasabada?",
+                        f"({day} − 1) mod {k} = {idx}; sıranın {idx + 1}. kasabası: {names[idx]}.", "ilce-eczane"))
+    H = d["hospital"]
+    center = next(t for t in d["towns"] if t["center"])["name"]
+    for t in rng.sample([x for x in d["towns"] if not x["center"]], 2):
+        ctx = (f"Devlet hastanesi yalnız {center}'ta. Ambulans saatte {H['speed']} km gider, çıkış hazırlığı {H['prep']} dk. "
+               f"{t['name']}–{center} {t['km']} km.")
+        mins = round(t["km"] / H["speed"] * 60)
+        out.append(_row(ctx, f"{t['name']}'a ambulans kaç dakikada ulaşır?",
+                        f"{t['km']} km ÷ {H['speed']} km/sa = {mins} dk, artı {H['prep']} dk hazırlık: {mins + H['prep']} dk.", "ilce-hastane"))
+    return _keep(out)
+
+
+def ilce_rows(d: dict, rng: random.Random) -> list[dict]:
+    # Uzun tarih daha çok soru taşır: her 180 günde bir kat (kayıt sayısı zaten sınırlar)
+    k = max(1, d.get("phases", 720) // 720)
+    return (otobus_rows(d, rng, 30 * k) + ucret_rows(d, rng, 15) + goc_rows(d, rng, 15 * k) + nufus_rows(d, rng, 15 * k)
+            + butce_rows(d, rng, 12 * k) + pazar_rows(d, rng, 15 * k) + gazete_rows(d, rng, 15 * k) + eczane_rows(d, rng, 8))

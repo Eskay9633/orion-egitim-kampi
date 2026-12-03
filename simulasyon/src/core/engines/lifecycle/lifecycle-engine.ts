@@ -279,6 +279,9 @@ export class LifecycleEngine {
     this.agentAges.set(agentId, current + 1);
   }
 
+  /** İlçe (2026-12-04): göçle gelen kişinin yaşı (doğumda olduğu gibi kayda girer) */
+  setAge(agentId: AgentId, age: number): void { this.agentAges.set(agentId, age); }
+
   getAge(agentId: AgentId): number | undefined {
     return this.agentAges.get(agentId);
   }

@@ -1,20 +1,34 @@
 name: kurgu-verisi
 
-# Kurgu kasaba diyalogları (2026-11-30, sahibin isteği): AgentTownLab'ın belirlenimci simülasyonundan dışa aktarılan
-# kasabalar (kurgu/kasaba-egitim.jsonl.gz; sahibin kendi projesi, kişisel veri yok) → "Bilgi:" satırlı soru-cevap
-# (core-model/orion_core/kurgu.py). Okuyarak cevaplama, sebep-sonuç, sayma/karşılaştırma, zaman sırası ve uydurmama.
-# Sonuç "diyalog-kurgu" Release'ine konur; Kaggle oturumu "diyalog-*" Release'lerini ek diyalog olarak indirir.
-# Sınav kasabaları (kurgu/kurgu-sinav.jsonl.gz, tohum 900+) eğitime girmez.
-# 2026-12-01 (sahibin kararı: "simülasyon açık depoda sürekli üretsin"): 6 saatte bir simulasyon/ motoru YENİ tohumlarla
-# 20 kasaba kurar (tohum 10000 + çalıştırma no × 20; 900–904 sınav tohumlarına hiç değmez); bu kasabalar sabit
-# kasaba-egitim ile birlikte soru-cevaba çevrilir. Kaggle oturumu her açılışta en yeni kasabaları görür.
+# Kurgu kasaba diyalogları (2026-11-30, sahibin isteği): belirlenimci kasaba simülasyonundan (simulasyon/, sahibin kendi
+# projesi, kişisel veri yok) "Bilgi:" satırlı soru-cevap (core-model/orion_core/kurgu.py). Sonuç "diyalog-kurgu"
+# Release'ine konur; Kaggle oturumu "diyalog-*" Release'lerini ek diyalog olarak indirir. Sınav kasabaları
+# (kurgu/kurgu-sinav.jsonl.gz, tohum 900–904) eğitime girmez ve hiç yeniden üretilmez.
+#
+# 2026-12-04 (sahibin isteği: "simülasyon uzun çalışsın, günde 2 kere; kasabalar kurulsun, ilçe olsun, nüfus artsın"):
+# Günde iki uzun koşu. Her koşuda 2 paralel iş, her iş ~5 saat boyunca İLÇE üretir (merkez + 5 kasaba aynı anda,
+# 4 yıllık tarih, otobüs/göç/meclis/pazar/gazete; ilçe dışından göçle nüfus artar). Her ilçe hemen soru-cevaba
+# çevrilir ve pay kurallarıyla en çok 6000 satırlık bir havuz parçası olur; ham kasaba dosyası (ilçe başına ~200 MB)
+# saklanmaz. Sonra yayın işi bütün parçaları + sabit kasaba-egitim setini birleştirir:
+#   - diyalog-kurgu: eğitime giden seçilmiş set (26 000 satır, tür/aile payları; Kaggle bunu indirir)
+#   - kurgu-havuz: koşunun bütün havuzu (eğitime kendiliğinden girmez; ileride daha büyük set için)
+# GitHub barındırılan işi en çok 6 saat sürer; bu yüzden "9 saat" tek iş değil, iki paralel iş × ~5 saattir.
+# Tohum: ilçe = 1 000 000 + çalıştırma no × 1000 + parça × 500 + sıra (kasaba tohumu = ilçe × 8 + sıra).
 on:
   workflow_dispatch:
+    inputs:
+      dakika:
+        description: 'Her işin üretim süresi (dakika, en çok 290)'
+        default: '280'
+      faz:
+        description: 'İlçe başına faz (4 faz = 1 gün; 5760 = 4 yıl)'
+        default: '5760'
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '23 1,13 * * *'
   push:
     branches: [main]
     paths: ['kurgu/kasaba-egitim.jsonl.gz', 'core-model/orion_core/kurgu.py', 'core-model/orion_core/kurgu_borsa.py',
+            'core-model/orion_core/kurgu_k2.py', 'core-model/orion_core/kurgu_ilce.py',
             'core-model/orion_core/dilbilgisi.py', 'simulasyon/**', '.github/workflows/kurgu.yml']
 
 permissions:
@@ -27,7 +41,11 @@ concurrency:
 jobs:
   uret:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        parca: [0, 1]
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -38,42 +56,110 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Yeni kasabalar (simülasyon)
+      - name: Simülasyonu derle
         working-directory: simulasyon
         run: |
           npm ci --silent
-          npx esbuild scripts/export-kurgu.ts --bundle --platform=node --format=esm --outfile=/tmp/kasaba.mjs --log-level=error
-          START=$((10000 + ${{ github.run_number }} * 20))
-          mkdir -p ../kurgu-out
-          node /tmp/kasaba.mjs ../kurgu-out/kasaba-yeni.jsonl $START 20 1200
-          gzip -dc ../kurgu/kasaba-egitim.jsonl.gz | cat - ../kurgu-out/kasaba-yeni.jsonl | gzip > ../kurgu-out/kasabalar.jsonl.gz
-          echo "TOHUM=$START" >> $GITHUB_ENV
+          npx esbuild scripts/export-ilce.ts --bundle --platform=node --format=esm --outfile=/tmp/ilce.mjs --log-level=error
+      - name: Kütüphane metinleri
+        run: gh release download kutuphane-metin --pattern kutuphane.jsonl.gz --dir /tmp --clobber || echo "kutuphane-metin yok, ders soruları üretilmez"
+      - name: İlçeler (zaman bütçeli)
+        working-directory: core-model
+        run: |
+          # Push yalnız sınamadır (kısa); zamanlanmış ve elle başlatılan koşu uzundur
+          if [ "${{ github.event_name }}" = "push" ]; then DK=12; FAZ=1440;
+          else DK="${{ github.event.inputs.dakika || '280' }}"; FAZ="${{ github.event.inputs.faz || '5760' }}"; fi
+          [ "$DK" -gt 290 ] && DK=290
+          K=""; [ -f /tmp/kutuphane.jsonl.gz ] && K="--kutuphane /tmp/kutuphane.jsonl.gz"
+          mkdir -p ../havuz ../ilce-kayit /tmp/w
+          END=$((SECONDS + DK * 60))
+          # Çekirdek başına bir döngü (4 çekirdek: 3 üretici + Python dönüştürme payı)
+          loop() {
+            j=$1; i=0
+            while [ $SECONDS -lt $END ]; do
+              D=$((1000000 + ${{ github.run_number }} * 1000 + ${{ matrix.parca }} * 500 + j * 160 + i))
+              node --max-old-space-size=4096 /tmp/ilce.mjs /tmp/w/k$j.jsonl /tmp/w/i$j.jsonl $D 1 $FAZ || { echo "::warning::ilçe $D kurulamadı"; i=$((i+1)); continue; }
+              python -m orion_core.kurgu /tmp/w/k$j.jsonl - --ilce /tmp/w/i$j.jsonl --rows-out ../havuz/ilce-$D.jsonl.gz --rows-max 6000 --seed $D $K \
+                || echo "::warning::ilçe $D soru-cevaba çevrilemedi"
+              gzip -c /tmp/w/i$j.jsonl > ../ilce-kayit/ilce-$D.jsonl.gz
+              rm -f /tmp/w/k$j.jsonl /tmp/w/i$j.jsonl
+              i=$((i+1))
+            done
+          }
+          loop 0 & loop 1 & loop 2 & wait
+          echo "ilçe sayısı: $(ls ../havuz | wc -l)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: havuz-${{ matrix.parca }}
+          path: |
+            havuz/
+            ilce-kayit/
+          retention-days: 3
+
+  yayinla:
+    needs: uret
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: havuz-*
+          path: parcalar
+          merge-multiple: true
       - name: Kurulum
         run: |
           pip install --index-url https://download.pytorch.org/whl/cpu torch
           pip install -r core-model/requirements.txt
       - name: Test
         working-directory: core-model
-        run: python -m pytest -q tests/test_kurgu.py
+        run: python -m pytest -q tests/test_kurgu.py tests/test_kurgu_k2.py tests/test_kurgu_ilce.py
       # 2026-11-30: okul dersleri kütüphane metniyle birleşir (yalnız lisansı doğrulanmış eserler; kutuphane-metin)
       - name: Kütüphane metinleri
         run: |
+          mkdir -p kurgu-out
           gh release download kutuphane-metin --pattern kutuphane.jsonl.gz --dir kurgu-out --clobber || echo "kutuphane-metin yok, ders soruları üretilmez"
-      - name: Üret
+      - name: Seç ve özetle
         working-directory: core-model
         run: |
+          N=$(ls ../parcalar/havuz/*.jsonl.gz 2>/dev/null | wc -l)
+          if [ "$N" -lt 1 ]; then echo "::error::hiç ilçe üretilmedi"; exit 1; fi
           K=""; [ -f ../kurgu-out/kutuphane.jsonl.gz ] && K="--kutuphane ../kurgu-out/kutuphane.jsonl.gz"
-          python -m orion_core.kurgu ../kurgu-out/kasabalar.jsonl.gz ../kurgu-out/kurgu.jsonl.gz --stats ../kurgu-out/kurgu.json $K
+          python -m orion_core.kurgu ../kurgu/kasaba-egitim.jsonl.gz ../kurgu-out/kurgu.jsonl.gz --rows-in ../parcalar/havuz/*.jsonl.gz --stats ../kurgu-out/kurgu.json $K
+          cat ../parcalar/havuz/*.jsonl.gz > ../kurgu-out/kurgu-havuz.jsonl.gz
+          cat ../parcalar/ilce-kayit/*.jsonl.gz > ../kurgu-out/ilceler.jsonl.gz
+          python3 - <<'EOF'
+          import gzip, json
+          pops, n = [], 0
+          for line in gzip.open("../kurgu-out/ilceler.jsonl.gz", "rt", encoding="utf-8"):
+              d = json.loads(line); n += 1
+              pops.append((sum(t["pop_start"] for t in d["towns"]), sum(t["pop_end"] for t in d["towns"])))
+          st = json.load(open("../kurgu-out/kurgu.json"))
+          st["ilce"] = {"sayi": n, "nufus_baslangic_ort": round(sum(a for a, _ in pops) / max(1, n)), "nufus_son_ort": round(sum(b for _, b in pops) / max(1, n))}
+          json.dump(st, open("../kurgu-out/kurgu.json", "w"), ensure_ascii=False, indent=1)
+          print(st["ilce"], st["toplam"], st["havuzdan"])
+          EOF
           python -m pytest -q tests/test_dilbilgisi.py
           python -m orion_core.dilbilgisi ../kurgu-out/dilbilgisi.jsonl.gz --stats ../kurgu-out/dilbilgisi.json
-      - name: Yayınla (diyalog-kurgu)
+      - name: Yayınla (diyalog-kurgu, kurgu-havuz)
         run: |
           N=$(python3 -c "import json;print(json.load(open('kurgu-out/kurgu.json'))['toplam'])")
           if [ "$N" -lt 500 ]; then echo "::error::çok az diyalog ($N); yayınlanmadı"; exit 1; fi
-          NOTES="Kurgu kasaba diyalogları (sahne, kişi, ilişki, mahalle, olay; 2026-11-30: pazar/matematik, adliye/kural-çelişki, çok turlu bağlam, okul+kütüphane dersleri — ders satırları kamu malı metin, lisans kamu-mali; 2026-12-01: proje ekipleri/yönetim, kasaba borsası — kurgu coin, yatırım tavsiyesi değildir; 2026-12-03 Kasaba 2.0: okul+bilgi yarışması (pas dersi), Kasaba TV (günün kelimesi, bülten, hava, reklam, düzeltme), gazete arşivi, yeni bölgeler ve turist rehberi, postane/sipariş). Yeni kasabalar tohum ${TOHUM}+20: $(tr -d '\n ' < kurgu-out/kurgu.json). Kaynak: Orion kasaba simülasyonu (AgentTownLab'dan doğdu) (sahibin kendi projesi, lisans orion-kendi; kişisel veri yok; Orion adı kasabada Arin olarak değiştirildi)."
+          OZET=$(python3 -c "import json;d=json.load(open('kurgu-out/kurgu.json'));print(json.dumps({k:d[k] for k in ('toplam','havuzdan','aileler','ilce')},ensure_ascii=False))")
+          NOTES="Kurgu kasaba diyalogları (sahne, kişi, ilişki, mahalle, olay; pazar/matematik, adliye/kural-çelişki, çok turlu bağlam, okul+kütüphane dersleri — ders satırları kamu malı metin, lisans kamu-mali; proje ekipleri/yönetim, kasaba borsası — kurgu coin, yatırım tavsiyesi değildir; Kasaba 2.0: okul+bilgi yarışması, Kasaba TV, gazete arşivi, bölgeler ve turist rehberi, postane/sipariş; 2026-12-04 İlçe: merkez + 5 kasaba, otobüs, göç, nüfus, meclis bütçesi, ilçe pazarı, gazete, nöbetçi eczane). Bu koşu (çalıştırma ${{ github.run_number }}): ${OZET}. Kaynak: Orion kasaba simülasyonu (sahibin kendi projesi, lisans orion-kendi; kişisel veri yok; Orion adı kasabada Arin olarak değiştirildi)."
           gh release view diyalog-kurgu >/dev/null 2>&1 || gh release create diyalog-kurgu --prerelease --title "Diyalog: kurgu kasaba" --notes "$NOTES"
           gh release edit diyalog-kurgu --notes "$NOTES"
           gh release upload diyalog-kurgu kurgu-out/kurgu.jsonl.gz kurgu-out/kurgu.json --clobber
+          NOTES3="Uzun koşu havuzu (eğitime kendiliğinden girmez): son koşunun bütün ilçelerinden pay kurallarıyla seçilmiş soru-cevap parçaları (ilçe başına en çok 6000) ve ham ilçe kayıtları. ${OZET}. Lisans orion-kendi, kişisel veri yok."
+          gh release view kurgu-havuz >/dev/null 2>&1 || gh release create kurgu-havuz --prerelease --title "Kurgu: uzun koşu havuzu" --notes "$NOTES3"
+          gh release edit kurgu-havuz --notes "$NOTES3"
+          gh release upload kurgu-havuz kurgu-out/kurgu-havuz.jsonl.gz kurgu-out/ilceler.jsonl.gz kurgu-out/kurgu.json --clobber
           NOTES2="Türkçe dilbilgisi dersleri (kurallı çekim motoru: hâl ekleri, kök-ek ayırma, yanlış eki düzeltme, boşluk doldurma; yumuşamalı ve istisna sözcükler dışarıda): $(tr -d '\n ' < kurgu-out/dilbilgisi.json). Lisans orion-kendi."
           gh release view diyalog-dilbilgisi >/dev/null 2>&1 || gh release create diyalog-dilbilgisi --prerelease --title "Diyalog: Türkçe dilbilgisi" --notes "$NOTES2"
           gh release edit diyalog-dilbilgisi --notes "$NOTES2"

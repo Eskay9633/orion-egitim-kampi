@@ -327,6 +327,8 @@ export interface SerializedRunnerState {
     readonly mayorPhasesServed: number;
     readonly crisisStartPhase: number | null;
     readonly electionCooldownUntilPhase: number;
+    readonly departed?: readonly (readonly [AgentId, string])[];
+    readonly arrivalsTotal?: number;
   };
   readonly agentProfiles: readonly AgentProfile[];
   readonly agentStates: readonly AgentState[];
@@ -446,6 +448,9 @@ export class SimulationRunner {
   // Counters
   private phaseCount = 0;
   private birthsTotal = 0;
+  /** İlçe (2026-12-04): başka kasabaya taşınan → gittiği yer (yaşıyor ama bu kasabada değil) */
+  private departed = new Map<AgentId, string>();
+  private arrivalsTotal = 0;
   private deathsTotal = 0;
   private electionsTotal = 0;
 
@@ -759,6 +764,29 @@ export class SimulationRunner {
     return { frame, outcome };
   }
 
+  /**
+   * İlçe (2026-12-04): göç. Gelen kişi doğumdaki gibi kayda girer (kimliği çağıran verir, eşsiz olmalı);
+   * giden kişi bu kasabada artık yaşamaz (isAlive=false) ama ölmemiştir: gittiği yer `departed` kaydındadır.
+   */
+  admitAgent(entry: { readonly profile: AgentProfile; readonly state: AgentState }, age: number): void {
+    const id = entry.profile.agentId;
+    if (this.agentProfiles.has(id)) throw new Error(`kimlik zaten var: ${String(id)}`);
+    this.agentProfiles.set(id, entry.profile);
+    this.agentStates.set(id, entry.state);
+    this.lifecycleEngine.setAge(id, age);
+    this.arrivalsTotal++;
+  }
+  departAgent(id: AgentId, to: string): boolean {
+    const st = this.agentStates.get(id);
+    if (!st || !st.isAlive) return false;
+    this.agentStates.set(id, Object.freeze({ ...st, isAlive: false }));
+    this.departed.set(id, to);
+    return true;
+  }
+  getDeparted(): ReadonlyMap<AgentId, string> { return this.departed; }
+  getArrivalsTotal(): number { return this.arrivalsTotal; }
+  getAgeOf(id: AgentId): number | undefined { return this.lifecycleEngine.getAge(id); }
+
   stepDay(): SimulationStepResult[] {
     const results: SimulationStepResult[] = [];
     for (let i = 0; i < 4; i++) {
@@ -814,7 +842,7 @@ export class SimulationRunner {
       seedOffset: this.seedOffset,
       locations: [...this.locations],
       counters: {
-        phaseCount: this.phaseCount, birthsTotal: this.birthsTotal, deathsTotal: this.deathsTotal, electionsTotal: this.electionsTotal,
+        phaseCount: this.phaseCount, birthsTotal: this.birthsTotal, departed: [...this.departed], arrivalsTotal: this.arrivalsTotal, deathsTotal: this.deathsTotal, electionsTotal: this.electionsTotal,
         currentMayorId: this.currentMayorId, mayorPhasesServed: this.mayorPhasesServed,
         crisisStartPhase: this.crisisStartPhase ?? null, electionCooldownUntilPhase: this.electionCooldownUntilPhase,
       },
@@ -863,6 +891,8 @@ export class SimulationRunner {
     if (state.locations.join('|') !== this.locations.join('|')) throw new Error('Kayıt başka bir kasabanın mekânlarına ait');
     this.phaseCount = state.counters.phaseCount;
     this.birthsTotal = state.counters.birthsTotal;
+    this.departed = new Map(state.counters.departed ?? []);
+    this.arrivalsTotal = state.counters.arrivalsTotal ?? 0;
     this.deathsTotal = state.counters.deathsTotal;
     this.electionsTotal = state.counters.electionsTotal ?? 0;
     this.currentMayorId = state.counters.currentMayorId;
@@ -1004,6 +1034,7 @@ export class SimulationRunner {
   getAllAgentStates(): ReadonlyMap<AgentId, AgentState> { return this.agentStates; }
   getAllRelationships(): readonly Relationship[] { return this.relationshipEngine.getAllRelationships(); }
   getObserverEvents(): readonly ObserverEvent[] { return this.events.getAll(); }
+  getEventsSince(phaseIndex: number): readonly ObserverEvent[] { return this.events.getSince(phaseIndex); }
   getSocietyMetrics() { return this.societyEngine.getMetrics(); }
   getSecretOrgs(): readonly SecretOrgState[] { return this.secretOrgs; }
   getGuildStates() { return this.guildEngine.getAllGuilds(); }
