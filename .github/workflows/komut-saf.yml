@@ -1,0 +1,76 @@
+name: komut-saf
+
+# Saf Orion komut beyni denemesi (sahibin isteği 2026-12-04: "kendi lisansımıza başka lisans girmesin").
+# komut-beyni ile AYNI ayarlar; tek fark eğitime dış veri (MASSIVE, CLINC150, dis-tr) GİRMEZ. Eğitim yalnız Orion'un kendi
+# verisi: datagen.py (programla üretilen cümleler), Lexi kalıp defteri, kurgu kasaba sözlüğü, Orion Derlemi.
+# MASSIVE/xSID yalnız ÖLÇÜM için indirilir (eğitime girmez): saf model dış veriyli modelle aynı sınavla karşılaştırılır.
+# Bu bir deneydir: uygulamaya girmez, komut-* Release'i açmaz; sonuç iş çıktısı ve "saf-deney-*" ön sürümüdür.
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: 'Eğitim adımı'
+        default: '10000'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/komut-saf.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: komut-saf
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Bağımlılıklar
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -r core-model/requirements.txt
+      - name: Ölçüm verisi (MASSIVE + xSID; yalnız sınav, eğitime girmez)
+        working-directory: core-model
+        run: python -m orion_core.massive prepare --out work/olcum --download
+      - name: Eğit (dış veri YOK)
+        working-directory: core-model
+        run: |
+          python -m orion_core.train --out work/run --steps ${{ inputs.steps || '10000' }} --time-budget-min 240 2>&1 | tee work/egitim.log
+          # Güvence: eğitim günlüğünde dış veri satırı olmamalı
+          if grep -qiE "massive.*satır|dış veri|clinc|dis-tr" work/egitim.log; then echo "HATA: eğitime dış veri girmiş"; exit 1; fi
+      - name: Dışa aktar + manifest
+        working-directory: core-model
+        run: |
+          python -m orion_core.export --run work/run --out work/export
+          python -m orion_core.manifest --dir work/export --run work/run --ext-data work/olcum
+          python3 -c "import json;m=json.load(open('work/export/manifest.json'));m['saf_orion']={'egitim_dis_veri':False,'olcum':'MASSIVE+xSID yalnız sınav'};json.dump(m,open('work/export/manifest.json','w'),ensure_ascii=False,indent=1)"
+      - name: Sınav (kapı ve güvenlik tabanı; sonuç kaydedilir, iş durmaz)
+        working-directory: core-model
+        run: |
+          set +e
+          python -m orion_core.evaluate --model work/export --gate --ext-data work/olcum 2>&1 | tee work/export/sinav.txt
+          echo "kapı çıkış kodu: ${PIPESTATUS[0]}" | tee -a work/export/sinav.txt
+          grep -E "massive_tr \(|xsid_tr \(|GÜVENLİK TABANI|test_iid|kör|ajan" work/export/sinav.txt | tail -12 >> "$GITHUB_STEP_SUMMARY"
+      - name: İş çıktısı
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: komut-saf-${{ github.run_id }}
+          path: core-model/work/export/
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: Ön sürüm (deney; uygulamaya girmez)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="saf-deney-$(date -u +%Y%m%d-%H%M)"
+          cd core-model/work/export
+          gh release create "$TAG" model.bin tokenizer.json manifest.json eval.json sinav.txt --prerelease \
+            --target "$GITHUB_SHA" --title "Saf Orion komut beyni denemesi $TAG" \
+            --notes "Eğitimde dış veri yok (yalnız Orion'un kendi verisi). MASSIVE/xSID yalnız ölçüm. Deneydir; uygulamaya girmez."
