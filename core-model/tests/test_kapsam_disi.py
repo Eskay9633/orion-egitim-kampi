@@ -1,5 +1,6 @@
 """Kapsam dışı istekler + gündelik söyleyiş (2026-12-04, sahibin küçültülmüş planı) ve hata tablosu."""
 import json
+import re
 import random
 from collections import Counter
 
@@ -13,15 +14,28 @@ EX = [kapsam_example(random.Random(s)) for s in range(1500)]
 def test_examples_valid_and_only_known_targets():
     c = Counter(cmd for cmd, _, _ in EX)
     # Yeni komut ya da alan yok: kapsam dışı → ask; gündelik söyleyiş yalnız Orion'un kendi işleri
-    assert set(c) == {"ask", "mail.check", "reminder.list"}, c
-    assert 0.6 < c["ask"] / len(EX) < 0.8
+    assert set(c) == {"ask", "mail.check", "reminder.list", "note.write", "note.search", "calc.eval", "calendar.add"}, c
+    assert 0.5 < c["ask"] / len(EX) < 0.7
     for cmd, tr, args in EX:
         validate_request({"v": 1, "id": "t", "cmd": cmd, "args": args})
         assert tr.strip() == tr and tr
         if cmd == "ask":
             assert args == {"question": tr}
-        if "query" in args:
-            assert args["query"] in tr  # ad cümlede aynen geçer (kopyalanabilir)
+        # kopyalanan argümanlar cümlede aynen geçer (yazım hatası argümana dokunmaz)
+        for k in ("query", "text", "title"):
+            if k in args:
+                assert args[k] in tr, (args, tr)
+        for t in args.get("tags", []):
+            assert t in tr, (args, tr)
+
+
+def test_calc_words_match_expression():
+    from orion_core.kapsam_disi import num_words
+    assert num_words(125) == "yüz yirmi beş" and num_words(200) == "iki yüz" and num_words(17) == "on yedi"
+    for cmd, tr, args in EX:
+        if cmd == "calc.eval":
+            a, b = (int(x) for x in re.split(r"[-+*/]", args["expr"]))
+            assert num_words(a) in tr and num_words(b) in tr, (tr, args)
 
 
 def test_default_off_keeps_stream_unchanged():

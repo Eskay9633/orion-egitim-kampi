@@ -74,7 +74,8 @@ def _ask_templates(rng: random.Random) -> list[str]:
         f"{food} nasıl yapılır", f"{food} için ne malzeme lazım", f"fırını kaç dereceye ayarlamalıyım", f"{food} kaç kişilik olur",
         # film, dizi, kitap
         f"bu akşam sinemada ne var", f"{work} filminin seansları ne zaman", f"{work} kitabına beş yıldız ver",
-        f"{work} dizisinin yeni bölümü ne zaman", f"bana izleyecek güzel bir film söyle",
+        f"{work} dizisinin yeni bölümü ne zaman", f"bana izleyecek güzel bir film söyle", f"bu akşam için bir film öner", f"okuyacak bir kitap öner",
+        f"akşam yemeği için ne pişirsem", f"hafta sonu ne yapsam öner",
         # komutu olmayan silme ve değiştirme (Orion yalnız ekler ve listeler)
         f"takvimden {ev} etkinliğini sil", f"{ev} etkinliğini takvimden kaldır", f"alışveriş listemden {item} çıkar",
         f"listemdeki her şeyi temizle", f"{ev} saatini değiştir",
@@ -117,20 +118,75 @@ def uslup(rng: random.Random, s: str, args: dict | None = None, fold_ok: bool = 
         s = roughen(rng, s, args or {})
     if fold_ok and rng.random() < 0.12:
         s = s.translate(_ASCII)
-    if rng.random() < 0.35:
+    if fold_ok and rng.random() < 0.35:  # argümanlı cümlede ilk sözcük argüman olabilir: kopyalanacak biçim bozulmasın
         s = s[:1].upper() + s[1:]
     return s.strip()
 
 
-def kapsam_example(rng: random.Random) -> tuple[str, str, dict]:
-    """(komut, cümle, argümanlar). %70 kapsam dışı → ask; %30 Orion'un kendi işinin gündelik söyleyişi."""
-    if rng.random() < 0.7:
-        tr = uslup(rng, rng.choice(_ask_templates(rng)))
-        return "ask", tr, {"question": tr}
-    if rng.random() < 0.5:
+# Orion'un kendi işleri, gündelik söyleyiş (sahibin isteği: "film önerme, takvim, not alma, hesaplama işlerimi anlamalı").
+# Film/kitap/tarif önerisi bir komut değil, sohbet beyninin cevabıdır (ask): Orion onları SOHBETTE yapar.
+LISTS = [("alışveriş", "alışveriş listeme"), ("market", "market listeme"), ("yapılacaklar", "yapılacaklar listeme"),
+         ("alışveriş", "alışveriş listesine"), ("masraf", "masraf listeme"), ("hediye", "hediye listeme")]
+LIST_ITEMS = ["süt", "yumurta", "diş macunu", "deterjan", "iki kilo domates", "ekmek", "zeytin", "bulaşık süngeri",
+              "faturayı öde", "anneme kart al", "pil", "çay"]
+LIST_READ = ["listemi oku", "listemi göster", "listemde ne var", "listemi getir", "listemi kontrol et", "listesinde neler var"]
+CAL_EVENTS = ["diş randevusu", "veli toplantısı", "doktor randevusu", "proje toplantısı", "kuaför randevusu", "spor dersi",
+              "akşam yemeği", "banka görüşmesi"]
+CAL_FRAMES = ["{D} {C} {E} takvime ekle", "{E} için {D} {C} takvime yaz", "takvimime {D} {C} {E} ekle",
+              "{D} {C} {E} var, takvime koy", "{E} {D} {C}, ajandama ekle"]
+_ONES = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
+_TENS_W = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"]
+CALC_OPS = [("artı", "+"), ("eksi", "-"), ("çarpı", "*"), ("kere", "*"), ("bölü", "/")]
+CALC_END = ["kaç eder", "kaç yapar", "ne eder", "nedir", "kaç"]
+
+
+def num_words(n: int) -> str:
+    """1-999 → Türkçe sözle: 125 → "yüz yirmi beş"."""
+    h, t, o = n // 100, n // 10 % 10, n % 10
+    parts = ([] if h == 0 else (["yüz"] if h == 1 else [_ONES[h], "yüz"])) + ([_TENS_W[t]] if t else []) + ([_ONES[o]] if o else [])
+    return " ".join(parts)
+
+
+def gunluk_example(rng: random.Random) -> tuple[str, str, dict]:
+    """Orion'un kendi işlerinin gündelik söyleyişi (komut ve argüman kesin)."""
+    r = rng.random()
+    if r < 0.2:
         if rng.random() < 0.25:
             n = rng.choice(NAMES)
             tr = rng.choice(MAIL_FROM).replace("{N}", _abl(n))
             return "mail.check", uslup(rng, tr, {"query": n}, fold_ok=False), {"query": n}
         return "mail.check", uslup(rng, rng.choice(MAIL_PHRASES)), {}
-    return "reminder.list", uslup(rng, rng.choice(ALARM_PHRASES)), {}
+    if r < 0.38:
+        return "reminder.list", uslup(rng, rng.choice(ALARM_PHRASES)), {}
+    if r < 0.58:
+        tag, lst = rng.choice(LISTS)
+        x = rng.choice(LIST_ITEMS)
+        tr = rng.choice([f"{lst} {x} ekle", f"{lst} {x} ekler misin", f"{lst} {x} koy"])
+        args = {"text": x, "tags": [tag]}
+        return "note.write", uslup(rng, tr, {"t": x, "g": tag}, fold_ok=False), args
+    if r < 0.7:
+        tag = rng.choice(["alışveriş", "market", "yapılacaklar", "masraf", "hediye"])
+        rd = rng.choice(LIST_READ)
+        tr = f"{tag} {rd}" if rd.startswith("listesinde") else f"{tag} {rd}"
+        return "note.search", uslup(rng, tr, {"query": tag}, fold_ok=False), {"query": tag}
+    if r < 0.85:
+        w, sym = rng.choice(CALC_OPS)
+        a = rng.randint(2, 999 if sym in "+-" else 99)
+        b = rng.randint(2, 99 if sym in "+-" else 12)
+        if sym == "/":
+            a = b * rng.randint(2, 40)
+        tr = f"{num_words(a)} {w} {num_words(b)} {rng.choice(CALC_END)}"
+        return "calc.eval", uslup(rng, tr, {"q": tr}, fold_ok=False), {"expr": f"{a}{sym}{b}"}
+    from .kasaba_komut import CLOCK, DAYS
+    (dt, code), (ct, hm), ev = rng.choice(DAYS), rng.choice(CLOCK), rng.choice(CAL_EVENTS)
+    tr = rng.choice(CAL_FRAMES).replace("{D}", dt).replace("{C}", ct).replace("{E}", ev)
+    args = {"title": ev, "start": f"{code}@{hm}"}
+    return "calendar.add", uslup(rng, tr, {"t": ev, "d": dt, "c": ct}, fold_ok=False), args
+
+
+def kapsam_example(rng: random.Random) -> tuple[str, str, dict]:
+    """(komut, cümle, argümanlar). %60 kapsam dışı → ask; %40 Orion'un kendi işinin gündelik söyleyişi."""
+    if rng.random() < 0.6:
+        tr = uslup(rng, rng.choice(_ask_templates(rng)))
+        return "ask", tr, {"question": tr}
+    return gunluk_example(rng)
