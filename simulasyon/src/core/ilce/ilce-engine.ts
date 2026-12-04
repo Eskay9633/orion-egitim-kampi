@@ -10,10 +10,19 @@
  *  - İlçe meclisi: ayda bir bütçe (nüfus payı + eşit pay + oylanan proje payı; hesabın her adımı kayıtta).
  *  - İlçe pazarı: haftada bir bir ürünün kasabalardaki fiyatı (en ucuz nerede; yol parasıyla değer mi).
  *  - İlçe gazetesi: her gün her kasabanın manşeti.
+ * 2026-12-04 (sahibin isteği: "içine farklı farklı şeyler katmak lazım"):
+ *  - Hava ve mevsim: 360 günlük yıl (12 × 30 gün); her gün her kasabanın en düşük/en yüksek sıcaklığı, gök durumu, yağış.
+ *    Yükseklik farkı kasabaya göre (Yassıtaş en soğuk). Yoğun kar ya da sel uzak kasabanın yolunu o gün kapatır;
+ *    o kasabaya/kasabadan otobüs seferi yapılmaz (kayıtta closed).
+ *  - İlçe futbol ligi: 180 günde bir sezon, 6 takım çift devreli (10 hafta); galibiyet 3, beraberlik 1 puan; sıralama
+ *    puan → averaj → atılan gol → liste sırası.
+ *  - İş ilanları: haftada bir; maaş, haftalık saat, başvuranlar ve işe alınan.
+ *  - Kooperatif kredisi: ayda bir; BASİT faiz (aylık oran × ay × anapara), eşit taksit.
  * Nöbetçi eczane sırası ve hastane (yalnız merkezde) sabit kuraldır; soruları veri tarafı kurar.
  * Hepsi KURGU. Belirlenimci: rng çağırandan, kimlikler sayaçtan.
  */
 import { GOODS } from '../engines/market/market-engine.js';
+import { createSeededRng } from '../rng/seeded-rng.js';
 
 export interface IlceTown {
   readonly id: string; readonly name: string; readonly km: number; readonly center: boolean;
@@ -38,6 +47,42 @@ export const HOSPITAL = { town: 'safak', speed: 60, prep: 5 } as const;
 export const BUDGET = { monthly: 900_000, popShare: 50, equalShare: 30, projectShare: 20 } as const;
 export const PROJECT_KINDS = ['yol onarımı', 'okul bahçesi', 'sağlık ocağı', 'park', 'su deposu', 'kütüphane'] as const;
 const LOG_MAX = 4000;
+
+// ------------------------------------------------------------------ hava, lig, iş, kredi (2026-12-04)
+export const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'] as const;
+export const SEASON_OF = ['kış', 'kış', 'ilkbahar', 'ilkbahar', 'ilkbahar', 'yaz', 'yaz', 'yaz', 'sonbahar', 'sonbahar', 'sonbahar', 'kış'] as const;
+/** Ayın ortalama en yüksek sıcaklığı (merkez); en düşük = en yüksek − 9 */
+const MONTH_MAX = [6, 8, 13, 18, 23, 28, 31, 31, 26, 20, 13, 8];
+const RAIN_P = [0.45, 0.4, 0.35, 0.3, 0.2, 0.1, 0.05, 0.05, 0.15, 0.3, 0.4, 0.45];
+/** Yükseklik: kasabanın merkeze göre sıcaklık farkı (°C) */
+export const ALT_DIFF: Readonly<Record<string, number>> = { safak: 0, karabulak: -1, kocabas: -2, akyamac: -3, ilicak: 1, yassitas: -5 };
+/** Yol kapanma kuralı: merkeze en az bu kadar uzak kasabada kar ≥ snowCm ya da yağmur ≥ floodMm */
+export const ROAD = { minKm: 18, snowCm: 15, floodMm: 25 } as const;
+export const LEAGUE = { rounds: 10, win: 3, draw: 1, every: 180 } as const;
+export const COOP = { rates: [1, 1.5, 2, 2.5], months: [6, 12, 18, 24, 36] } as const;
+export const monthOf = (day: number): number => Math.floor((day - 1) / 30) % 12; // 0 = Ocak
+export const dateOf = (day: number): string => `${((day - 1) % 30) + 1} ${MONTHS[monthOf(day)]}, ${Math.floor((day - 1) / 360) + 1}. yıl`;
+
+/** Çift devreli fikstür (çember yöntemi): 6 takım → 10 hafta × 3 maç; ikinci devrede ev sahibi değişir */
+export function fixture(n: number): [number, number][][] {
+  const ids = [...Array(n).keys()];
+  const first: [number, number][][] = [];
+  for (let r = 0; r < n - 1; r++) {
+    const week: [number, number][] = [];
+    for (let i = 0; i < n / 2; i++) {
+      const a = ids[i]!, b = ids[n - 1 - i]!;
+      week.push(r % 2 === 0 ? [a, b] : [b, a]);
+    }
+    first.push(week);
+    ids.splice(1, 0, ids.pop()!); // ilk sabit, diğerleri döner
+  }
+  return [...first, ...first.map(w => w.map(([a, b]) => [b, a] as [number, number]))];
+}
+
+export interface TableRow { readonly town: string; o: number; g: number; b: number; m: number; ag: number; yg: number; p: number }
+export function sortTable(rows: TableRow[], order: readonly string[]): TableRow[] {
+  return [...rows].sort((x, y) => y.p - x.p || (y.ag - y.yg) - (x.ag - x.yg) || y.ag - x.ag || order.indexOf(x.town) - order.indexOf(y.town));
+}
 
 export const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 export const travelMin = (km: number): number => Math.round(km / BUS.speed * 60);
@@ -83,7 +128,7 @@ export interface TownPort {
 export type IlceRecord =
   | { readonly type: 'otobus'; readonly day: number; readonly who: string; readonly from: string; readonly to: string; readonly want: string;
       readonly student: boolean; readonly legs: readonly { readonly from: string; readonly to: string; readonly dep: string; readonly arr: string; readonly km: number; readonly fare: number }[] | null;
-      readonly total: number | null; readonly next: string | null }
+      readonly total: number | null; readonly next: string | null; readonly closed?: string }
   | { readonly type: 'goc'; readonly day: number; readonly who: string; readonly job: string; readonly from: string; readonly to: string; readonly reason: string; readonly outside: boolean }
   | { readonly type: 'nufus'; readonly day: number; readonly towns: readonly { readonly town: string; readonly pop: number; readonly in: number; readonly out: number }[]; readonly total: number }
   | { readonly type: 'meclis'; readonly day: number; readonly budget: number;
@@ -92,7 +137,17 @@ export type IlceRecord =
       readonly shares: readonly { readonly town: string; readonly pop: number; readonly popPart: number; readonly equalPart: number; readonly projectPart: number; readonly total: number }[];
       readonly totalPop: number; readonly remainder: number }
   | { readonly type: 'pazar'; readonly day: number; readonly item: string; readonly unit: string; readonly prices: readonly { readonly town: string; readonly price: number }[] }
-  | { readonly type: 'gazete'; readonly day: number; readonly items: readonly { readonly town: string; readonly text: string }[] };
+  | { readonly type: 'gazete'; readonly day: number; readonly items: readonly { readonly town: string; readonly text: string }[] }
+  | { readonly type: 'hava'; readonly day: number; readonly date: string; readonly season: string;
+      readonly towns: readonly { readonly town: string; readonly min: number; readonly max: number; readonly sky: string; readonly amount: number }[] }
+  | { readonly type: 'yol'; readonly day: number; readonly date: string; readonly town: string; readonly cause: string; readonly amount: number }
+  | { readonly type: 'lig'; readonly day: number; readonly season: number; readonly round: number;
+      readonly matches: readonly { readonly home: string; readonly away: string; readonly hg: number; readonly ag: number }[];
+      readonly table: readonly TableRow[]; readonly final: boolean }
+  | { readonly type: 'ilan'; readonly day: number; readonly town: string; readonly job: string; readonly salary: number; readonly hours: number;
+      readonly applicants: readonly string[]; readonly hired: string }
+  | { readonly type: 'kredi'; readonly day: number; readonly town: string; readonly who: string; readonly job: string; readonly purpose: string;
+      readonly amount: number; readonly months: number; readonly rate: number; readonly interest: number; readonly total: number; readonly installment: number };
 
 const OUTSIDE = ['Ankara', 'İzmir', 'Bursa', 'Konya', 'Eskişehir', 'Trabzon', 'Samsun', 'Antalya'];
 const OUTSIDE_ABL: Record<string, string> = { Ankara: "Ankara'dan", İzmir: "İzmir'den", Bursa: "Bursa'dan", Konya: "Konya'dan",
@@ -105,7 +160,14 @@ export interface IlceEvent { readonly kind: string; readonly summary: string }
 export class IlceEngine {
   private log: IlceRecord[] = [];
   private moved = new Map<string, { in: number; out: number }>();
-  constructor(private readonly towns: ReadonlyMap<string, TownPort>, private readonly names: () => string, private readonly maxPop = 480) {}
+  /** Hava ayrı akıştan: eski kayıtların sırası (otobüs, göç, …) hava eklenince kaymasın */
+  private readonly wx: () => number;
+  private closed = new Map<string, string>(); // bugün yolu kapalı kasaba → neden
+  private table: TableRow[] = [];
+  private fix = fixture(ILCE_TOWNS.length);
+  constructor(private readonly towns: ReadonlyMap<string, TownPort>, private readonly names: () => string, private readonly maxPop = 480, seed = 1) {
+    this.wx = createSeededRng(seed * 7477 + 3);
+  }
   private push(r: IlceRecord): void { this.log.push(r); if (this.log.length > LOG_MAX * 4) this.log.splice(0, this.log.length - LOG_MAX * 4); }
   private port(id: string): TownPort { return this.towns.get(id)!; }
   private bump(id: string, k: 'in' | 'out'): void { const m = this.moved.get(id) ?? { in: 0, out: 0 }; m[k]++; this.moved.set(id, m); }
@@ -114,6 +176,7 @@ export class IlceEngine {
   stepDay(day: number, rng: () => number): IlceEvent[] {
     const ev: IlceEvent[] = [];
     const T = ILCE_TOWNS;
+    this.weather(day, ev);
     // Otobüs: her gün iki yolculuk
     for (let k = 0; k < 2; k++) {
       const from = pick(rng, T); const to = pick(rng, T.filter(t => t !== from));
@@ -122,11 +185,12 @@ export class IlceEngine {
       const who = pick(rng, adults);
       const student = (who.age ?? 30) < 23 || /Öğrenci/.test(who.job);
       const want = 6 * 60 + 5 * Math.floor(rng() * 204); // 06:00–22:55
-      const legs = planTrip(from, to, want);
-      const firstTomorrow = legs ? null : hhmm(departures(from.center ? to : from)[0]!);
+      const shut = [from, to].find(t => this.closed.has(t.id));
+      const legs = shut ? null : planTrip(from, to, want);
+      const firstTomorrow = legs || shut ? null : hhmm(departures(from.center ? to : from)[0]!);
       const L = legs?.map(l => ({ from: l.from, to: l.to, dep: hhmm(l.dep), arr: hhmm(l.arr), km: l.km, fare: fare(l.km, student) })) ?? null;
       this.push({ type: 'otobus', day, who: who.name, from: from.name, to: to.name, want: hhmm(want), student, legs: L,
-        total: L ? L.reduce((s, l) => s + l.fare, 0) : null, next: firstTomorrow });
+        total: L ? L.reduce((s, l) => s + l.fare, 0) : null, next: firstTomorrow, ...(shut ? { closed: shut.name } : {}) });
     }
     // Göç: haftada bir
     if (day % 7 === 0) {
@@ -194,7 +258,97 @@ export class IlceEngine {
     // İlçe gazetesi
     const items = T.map(t => ({ town: t.name, text: this.port(t.id).headline(day) })).filter((x): x is { town: string; text: string } => !!x.text);
     if (items.length) this.push({ type: 'gazete', day, items });
+    // Yeni aileler ayrı akıştan (wx): eski kayıtların rng sırası değişmez
+    if (day % 7 === 6) this.league(day, ev);
+    if (day % 7 === 5) this.jobAd(day, ev);
+    if (day % 30 === 20) this.loan(day, ev);
     return ev;
+  }
+
+  private weather(day: number, ev: IlceEvent[]): void {
+    const r = this.wx, mo = monthOf(day);
+    this.closed.clear();
+    const swing = Math.round((r() - 0.5) * 6); // ilçe geneli günlük sapma
+    const wet = r() < RAIN_P[mo]!;
+    const towns = ILCE_TOWNS.map(t => {
+      const max = MONTH_MAX[mo]! + swing + ALT_DIFF[t.id]! + Math.round((r() - 0.5) * 2);
+      const min = max - 8 - Math.floor(r() * 3);
+      const rains = wet && r() < 0.85;
+      const snow = rains && min <= 0 && max <= 6;
+      const amount = rains ? 1 + Math.floor(r() ** 3 * 32) : 0; // çoğu yağış hafif, yoğunu seyrek
+      const sky = !rains ? (r() < 0.6 ? 'güneşli' : 'bulutlu') : snow ? 'karlı' : amount >= 15 ? 'sağanak' : 'yağmurlu';
+      if (t.km >= ROAD.minKm && ((snow && amount >= ROAD.snowCm) || (!snow && amount >= ROAD.floodMm))) {
+        const cause = snow ? 'kar' : 'sel';
+        this.closed.set(t.id, cause);
+        this.push({ type: 'yol', day, date: dateOf(day), town: t.name, cause, amount });
+        ev.push({ kind: 'ilce-yol', summary: `${t.name} yolu ${cause} yüzünden kapandı.` });
+      }
+      return { town: t.name, min, max, sky, amount };
+    });
+    this.push({ type: 'hava', day, date: dateOf(day), season: SEASON_OF[mo]!, towns });
+  }
+
+  private league(day: number, ev: IlceEvent[]): void {
+    const T = ILCE_TOWNS, r = this.wx;
+    const inSeason = (day - 1) % LEAGUE.every;
+    const round = Math.floor(inSeason / 7); // 0..; hafta 7. gününden önce maç yok
+    if (round >= LEAGUE.rounds) return;
+    const season = Math.floor((day - 1) / LEAGUE.every) + 1;
+    if (round === 0) this.table = T.map(t => ({ town: t.name, o: 0, g: 0, b: 0, m: 0, ag: 0, yg: 0, p: 0 }));
+    const goals = (home: boolean, pros: number): number => {
+      const lam = 1.1 + (home ? 0.35 : 0) + Math.min(0.6, Math.max(-0.3, pros / 200));
+      let k = 0, p = Math.exp(-lam), c = p; const u = r();
+      while (u > c && k < 7) { k++; p *= lam / k; c += p; }
+      return k;
+    };
+    const matches = this.fix[round]!.map(([a, b]) => {
+      const A = T[a]!, B = T[b]!;
+      const hg = goals(true, this.port(A.id).prosperity()), ag = goals(false, this.port(B.id).prosperity());
+      const ra = this.table.find(x => x.town === A.name)!, rb = this.table.find(x => x.town === B.name)!;
+      ra.o++; rb.o++; ra.ag += hg; ra.yg += ag; rb.ag += ag; rb.yg += hg;
+      if (hg > ag) { ra.g++; rb.m++; ra.p += LEAGUE.win; } else if (hg < ag) { rb.g++; ra.m++; rb.p += LEAGUE.win; }
+      else { ra.b++; rb.b++; ra.p += LEAGUE.draw; rb.p += LEAGUE.draw; }
+      return { home: A.name, away: B.name, hg, ag };
+    });
+    const table = sortTable(this.table, T.map(t => t.name)).map(x => ({ ...x }));
+    const final = round === LEAGUE.rounds - 1;
+    this.push({ type: 'lig', day, season, round: round + 1, matches, table, final });
+    if (final) ev.push({ kind: 'ilce-lig', summary: `İlçe liginde ${season}. sezonun şampiyonu ${table[0]!.town}.` });
+  }
+
+  private jobAd(day: number, ev: IlceEvent[]): void {
+    const T = ILCE_TOWNS, r = this.wx;
+    const town = T[Math.floor(r() * T.length)]!;
+    const jobs = [...new Set(this.port(town.id).living().map(p => p.job).filter(j => !/Çocuk|Öğrenci|Emekli/.test(j)))];
+    if (!jobs.length) return;
+    const job = jobs[Math.floor(r() * jobs.length)]!;
+    const salary = 22_000 + 500 * Math.floor(r() * 77); // 22.000–60.000
+    const hours = [40, 45, 45, 48][Math.floor(r() * 4)]!;
+    const pool = T.flatMap(t => this.port(t.id).living().filter(p => (p.age ?? 30) >= 18 && (p.age ?? 30) <= 60 && p.job !== 'Çocuk').map(p => p.name));
+    const k = Math.min(pool.length, 2 + Math.floor(r() * 5));
+    const applicants: string[] = [];
+    while (applicants.length < k) { const n = pool[Math.floor(r() * pool.length)]!; if (!applicants.includes(n)) applicants.push(n); }
+    if (!applicants.length) return;
+    const hired = applicants[Math.floor(r() * applicants.length)]!;
+    this.push({ type: 'ilan', day, town: town.name, job, salary, hours, applicants, hired });
+    ev.push({ kind: 'ilce-ilan', summary: `${town.name}'ta ${job} ilanına ${applicants.length} kişi başvurdu; ${hired} işe alındı.` });
+  }
+
+  private loan(day: number, ev: IlceEvent[]): void {
+    const T = ILCE_TOWNS, r = this.wx;
+    const town = T[Math.floor(r() * T.length)]!;
+    const adults = this.port(town.id).living().filter(p => (p.age ?? 30) >= 21 && p.job !== 'Çocuk');
+    if (!adults.length) return;
+    const p = adults[Math.floor(r() * adults.length)]!;
+    const purpose = ['dükkân tadilatı', 'traktör', 'sera', 'araba', 'ev onarımı', 'düğün', 'okul masrafı', 'arı kovanı'][Math.floor(r() * 8)]!;
+    const amount = 10_000 + 5_000 * Math.floor(r() * 39); // 10.000–200.000
+    const months = COOP.months[Math.floor(r() * COOP.months.length)]!;
+    const rate = COOP.rates[Math.floor(r() * COOP.rates.length)]!;
+    const interest = Math.round(amount * rate / 100 * months);
+    const total = amount + interest;
+    const installment = Math.round(total / months * 100) / 100;
+    this.push({ type: 'kredi', day, town: town.name, who: p.name, job: p.job, purpose, amount, months, rate, interest, total, installment });
+    ev.push({ kind: 'ilce-kredi', summary: `${p.name} ${purpose} için kooperatiften ${amount} TL kredi aldı.` });
   }
 
   getLog(): readonly IlceRecord[] { return this.log; }

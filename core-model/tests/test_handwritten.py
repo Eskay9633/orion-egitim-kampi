@@ -57,7 +57,9 @@ def test_new_items_are_eval_only():
 
 def test_covers_every_command():
     cmds = Counter(json.loads(r["tgt"])["cmd"] for r in load_handwritten())
-    assert set(cmds) == set(load_schema().commands), set(load_schema().commands) - set(cmds)
+    # Yalnız eğitim komutları (datagen.TRAIN_ONLY_CMDS) el yazısı sınava bir sonraki sınav turunda girer
+    from orion_core.datagen import TRAIN_ONLY_CMDS
+    assert set(cmds) == set(load_schema().commands) - TRAIN_ONLY_CMDS, set(load_schema().commands) - TRAIN_ONLY_CMDS - set(cmds)
     # En sık kullanılan komutlar daha çok örnekle temsil edilir.
     assert cmds["reminder.set"] >= max(v for k, v in cmds.items() if k != "reminder.set")
 

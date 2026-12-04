@@ -12,7 +12,8 @@ Bölge ve av kuralları kasabanın kendi KURGU yönetmeliğidir, gerçek mevzuat
 **İlçe (2026-12-04).** `scripts/export-ilce.ts` bir ilçe kurar: merkez Şafak + Karabulak, Kocabaş, Akyamaç, Ilıcak,
 Yassıtaş; altı kasaba aynı fazda ilerler, her kasabanın halkı ilçe tohumundan yeniden adlandırılır. Kasabalar arasını
 `src/core/ilce/ilce-engine.ts` yürütür: otobüs çizelgesi ve aktarma, ücret, ilçe içi göç ve ilçe dışından yeni gelenler
-(nüfus artar, kasaba başına en çok 480), 30 günde bir sayım, ilçe meclisi bütçesi ve oylama, ilçe pazarı, ilçe gazetesi;
+(nüfus artar, kasaba başına en çok 480), 30 günde bir sayım, ilçe meclisi bütçesi ve oylama, ilçe pazarı, ilçe gazetesi,
+hava ve mevsim (kar/sel yolu kapatır, sefer iptal), ilçe futbol ligi (180 günde bir sezon), iş ilanları, kooperatif kredisi (basit faiz);
 nöbetçi eczane sırası ve hastane sabit kuraldır.
 
 `kurgu-verisi` iş akışı günde iki kez uzun koşar: 2 paralel iş, her biri ~5 saat boyunca 3'er ilçeyi aynı anda kurar

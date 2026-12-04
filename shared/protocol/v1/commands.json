@@ -1018,6 +1018,32 @@
         }
       }
     },
+    "order.prepare": {
+      "agent": "chloe",
+      "doc": "Chloe sipariş taslağı, internetsiz: serbest metin sepet (\"2 kg elma kilosu 30 tl, 3 ekmek tanesi 10 tl\") satırlara ayrılır; ara toplam, kargo (ücretsiz kargo eşiğiyle) ve toplam hesaplanır. SİPARİŞ VERMEZ, ödeme almaz, mağazaya bağlanmaz: yalnız taslak.",
+      "needs_net": false,
+      "effect": "read",
+      "args": {
+        "items": {
+          "type": "string",
+          "required": true,
+          "minLen": 2,
+          "maxLen": 1500
+        },
+        "ship": {
+          "type": "int",
+          "required": false,
+          "min": 0,
+          "max": 100000
+        },
+        "free_from": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 10000000
+        }
+      }
+    },
     "help": {
       "agent": "mike",
       "doc": "Yapılabilecek işleri listeler.",

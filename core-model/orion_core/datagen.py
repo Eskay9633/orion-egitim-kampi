@@ -863,6 +863,7 @@ PLANS = {
     "web.read": ["net.check", "robots.check", "page.fetch", "text.extract", "card.render"],
     "ad.check": ["limits.read", "ad.measure", "card.render"],
     "ad.budget": ["budget.compute", "card.render"],
+    "order.prepare": ["order.parse", "sum.compute", "card.render"],
     "design.colors": ["color.parse", "contrast.compute", "card.render"],
     "research.watch": ["duty.save", "card.render"],
     "repo.watch": ["duty.save", "card.render"],
@@ -2643,7 +2644,7 @@ T26_AGENT_CMDS = {
     "luna": ["image.generate", "card.propose", "design.colors"],
     "david": ["self.status", "skill.learn", "self.advise"],
     "jack": ["repo.audit", "image.analyze", "code.run", "repo.watch"],
-    "chloe": ["calc.eval", "note.search"],
+    "chloe": ["calc.eval", "note.search"],  # + order.prepare (_t26_order)
     "grace": ["seo.audit"], "maya": ["ad.check", "ad.budget"], "ekbot": ["market.crypto", "market.alert"],
     "leo": ["code.run", "code.repo"], "nora": ["work.check"], "iris": ["work.check"],
     # Lexi (2026-12-03): dil ve belge uzmanı; çeviri Emma'dan Lexi'ye geçti
@@ -2695,7 +2696,8 @@ T26_NEG = {
     "david": ["uygulamalar neden sürekli güncelleme ister", "yeni sürümde ne değişti merak ediyorum", "yapay zeka nasıl öğrenir"],
     "jack": ["açık kaynak ne demek", "github ne işe yarar", "bir depoyu yıldızlamak ne anlama gelir", "hata ayıklama nasıl öğrenilir"],
     "chloe": ["bütçe yapmanın faydası ne", "kredi kartı borcu nasıl kapatılır", "harcamalarımı azaltmanın yolu ne",
-              "faiz ile enflasyon arasındaki ilişki ne"],
+              "faiz ile enflasyon arasındaki ilişki ne", "internetten sipariş vermek güvenli mi",
+              "kargo neden bu kadar pahalı", "sepette indirim nasıl çalışır"],
     "grace": ["seo öğrenmek zor mu", "google sıralaması neden değişir", "blog yazmak siteye trafik getirir mi"],
     "maya": ["reklam bütçesi nasıl belirlenir", "iyi bir reklam sloganı nasıl yazılır", "sosyal medya reklamları işe yarar mı"],
     "ekbot": ["kripto parada uzun vade mantıklı mı", "borsa ile kripto arasındaki fark ne", "coin fiyatları neden bu kadar oynak"],
@@ -2796,6 +2798,44 @@ def _t26_lexi(rng):
     return "text.translate", rng.choice(T26_LEXI_EN).replace("{X}", x), {"text": x, "to": "tr"}
 
 
+# Chloe › Sipariş taslağı (2026-12-04): yalnız eğitim verisi (değerlendirme setleri SHA ile sabit). Sipariş VERME
+# isteği bu komut değildir; "sipariş ver" karşı örnekleri T26_NEG'de ask olarak durur.
+# Yalnız eğitim ailelerinden gelen komutlar: değerlendirme şablonlarında (TEMPLATES) yok, sınav setleri değişmesin diye.
+# Bir sonraki sınav turunda TEMPLATES'e taşınır.
+TRAIN_ONLY_CMDS = {"order.prepare"}
+T26_ORDER_ITEMS = [("elma", "kg", "kilosu", (20, 60)), ("domates", "kg", "kilosu", (15, 45)), ("ekmek", "", "tanesi", (8, 20)),
+                   ("süt", "lt", "litresi", (25, 45)), ("yumurta", "", "tanesi", (4, 9)), ("peynir", "kg", "kilosu", (180, 420)),
+                   ("pirinç", "kg", "kilosu", (45, 90)), ("çay", "paket", "paketi", (90, 220)), ("deterjan", "", "tanesi", (120, 300)),
+                   ("muz", "kg", "kilosu", (50, 95)), ("zeytin", "kg", "kilosu", (150, 320)), ("makarna", "paket", "paketi", (15, 40)),
+                   ("su", "", "şişesi", (5, 15)), ("kahve", "paket", "paketi", (150, 400)), ("un", "kg", "kilosu", (20, 40))]
+T26_ORDER_TR = ["sipariş taslağı hazırla: {X}", "sepet hazırla: {X}", "sepetimi hesapla: {X}", "sipariş listesi çıkar: {X}",
+                "Chloe, sipariş taslağı yap: {X}", "markete sipariş listesi hazırla: {X}", "sepet tutarı ne olur: {X}",
+                "siparişi hesapla ama verme: {X}"]
+
+
+def _t26_order(rng):
+    picks = rng.sample(T26_ORDER_ITEMS, rng.randint(1, 4))
+    parts = []
+    for name, unit, per, (lo, hi) in picks:
+        q = rng.choice([1, 2, 3, 5]) if unit != "kg" else rng.choice([1, 2, 3, "1,5", "2,5"])
+        qs = f"{q} {unit} {name}".replace("  ", " ") if unit else f"{q} {name}"
+        if rng.random() < 0.12:
+            parts.append(qs)  # fiyatı yazılmamış kalem
+        else:
+            parts.append(f"{qs} {per} {rng.randint(lo, hi)} tl" if rng.random() < 0.6 else f"{qs} {rng.randint(lo, hi)} tl")
+    sep = rng.choice([", ", ", ", "; "])
+    x = sep.join(parts)
+    args = {"items": x}
+    r = rng.random()
+    if r < 0.35:
+        ship = rng.choice([25, 30, 35, 40, 50])
+        x += f", kargo {ship} tl"; args["ship"] = ship
+        if rng.random() < 0.5:
+            fr = rng.choice([250, 300, 400, 500])
+            x += f", {fr} tl üstü kargo bedava"; args["free_from"] = fr
+    return "order.prepare", rng.choice(T26_ORDER_TR).replace("{X}", x), args
+
+
 def _gap_tur26(rng):
     # Şablonlardan biri şemanın izin vermediği bir değer üretebilir (ör. agent.hire helps=zoe): şemaya uyan çıkana dek
     for _ in range(20):
@@ -2821,6 +2861,8 @@ def _gap_tur26_once(rng):
     # Lexi: yarısı kalıp defterinden çeviri (shared/language/kaliplar.json; sahibin kendi verisi)
     if agent == "lexi" and rng.random() < 0.5:
         return _t26_lexi(rng)
+    if agent == "chloe" and rng.random() < 0.5:
+        return _t26_order(rng)
     # Öncelikli üçlüde yarısı yeni söyleyiş aileleri, yarısı ajanın kendi komut şablonları
     if agent in ("zoe", "emma", "mike") and rng.random() < 0.5:
         cmd, tr, args = {"zoe": _t26_zoe, "emma": _t26_emma, "mike": _t26_mike}[agent](rng)

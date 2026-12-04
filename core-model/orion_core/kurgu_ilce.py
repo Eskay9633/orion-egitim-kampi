@@ -10,6 +10,11 @@ kurduğu için her cevap kesindir ve "Bilgi:" satırındaki metinden çıkar; he
   gazete     kasaba manşetleri; olmayan kasaba haberi "yok" (Lexi: özet)
   eczane     nöbet sırası (mod hesabı), hastane ambulans süresi
   yok        metinde olmayanı sormak → bilmiyorum (uydurmama)
+2026-12-04 yeni aileler (sahibin isteği: "içine farklı farklı şeyler katmak lazım"):
+  hava       günün sıcaklığı, en soğuk kasaba, sıcaklık farkı, yağış; kapanan yol ve iptal sefer
+  lig        maç sonucu, puan hesabı (3 × galibiyet + beraberlik), averaj, lider ve eşitlikte kural
+  is         iş ilanı: başvuran sayısı, işe alınan, saatlik ücret (aylık ÷ (haftalık saat × 4))
+  kredi      kooperatif kredisi, basit faiz: faiz = anapara × oran × ay; taksit = toplam ÷ ay
 Hepsi KURGU; lisans orion-kendi.
 """
 from __future__ import annotations
@@ -309,8 +314,189 @@ def eczane_rows(d: dict, rng: random.Random, n: int = 8) -> list[dict]:
     return _keep(out)
 
 
+# ------------------------------------------------------------------ hava ve yol (2026-12-04)
+
+def _wx(t: dict) -> str:
+    rain = "" if not t["amount"] else (f", {t['amount']} cm kar" if t["sky"] == "karlı" else f", {t['amount']} mm yağış")
+    return f"{t['town']} {t['min']}/{t['max']} °C, {t['sky']}{rain}"
+
+
+def hava_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
+    out = []
+    days = [x for x in d["log"] if x["type"] == "hava"]
+    for x in rng.sample(days, min(n, len(days))):
+        towns = x["towns"]
+        ctx = _fit([f"Hava raporu, {x['date']} ({x['season']}), en düşük/en yüksek:"] + [_wx(t) + ";" for t in towns])
+        shown = [t for t in towns if _wx(t) in ctx]
+        if len(shown) < 3:
+            continue
+        r = rng.random()
+        if r < 0.3:
+            t = rng.choice(shown)
+            a_ = f"{t['town']}'ta en düşük {t['min']}, en yüksek {t['max']} °C; hava {t['sky']}."
+            out.append(_row(ctx, f"{t['town']}'ta hava nasıl?", a_, "hava-gun"))
+        elif r < 0.55:
+            lo = min(t["min"] for t in shown)
+            cold = [t["town"] for t in shown if t["min"] == lo]
+            a_ = (f"En düşük sıcaklık {lo} °C ile {cold[0]}'ta." if len(cold) == 1
+                  else f"{' ve '.join(cold)} eşit: ikisinde de en düşük {lo} °C.")
+            out.append(_row(ctx, "Raporda en soğuk gece hangi kasabada?", a_, "hava-gun"))
+        elif r < 0.8:
+            a, b = rng.sample(shown, 2)
+            diff = a["max"] - b["max"]
+            a_ = (f"{a['max']} − {b['max']} = {diff}: " + (f"{a['town']} {diff} derece daha sıcak." if diff > 0 else
+                  f"{b['town']} {-diff} derece daha sıcak." if diff < 0 else "en yüksek sıcaklıklar aynı."))
+            out.append(_row(ctx, f"Gündüz {a['town']} mı daha sıcak, {b['town']} mı; fark kaç derece?", a_, "hava-gun"))
+        else:
+            wet = [t["town"] for t in shown if t["amount"]]
+            q = "Raporda yağış alan kasabalar hangileri?"
+            a_ = f"{len(wet)} kasaba: {', '.join(wet)}." if wet else "Hiçbiri; raporda yağış yazan kasaba yok."
+            out.append(_row(ctx, q, a_, "hava-gun"))
+    return _keep(out)
+
+
+def yol_rows(d: dict, rng: random.Random, n: int = 12) -> list[dict]:
+    out = []
+    R = d.get("road")
+    if not R:
+        return out
+    rule = (f"Kural: merkeze en az {R['minKm']} km uzak kasabada kar {R['snowCm']} cm'yi ya da yağmur {R['floodMm']} mm'yi "
+            "bulursa o gün yolu kapanır, o kasabaya ve oradan otobüs seferi yapılmaz.")
+    closed = [x for x in d["log"] if x["type"] == "yol"]
+    for x in rng.sample(closed, min(n // 2, len(closed))):
+        unit = "cm kar" if x["cause"] == "kar" else "mm yağmur"
+        ctx = _fit([rule, f"{x['date']}: {x['town']}'ta {x['amount']} {unit}."])
+        out.append(_row(ctx, f"O gün {x['town']}'a otobüs var mı?",
+                        f"Yok. {x['amount']} {unit} sınırı aştı ({R['snowCm'] if x['cause'] == 'kar' else R['floodMm']}); "
+                        f"{x['town']} yolu {x['cause']} yüzünden kapalı, sefer yapılmaz.", "hava-yol"))
+    # Sınırın altında kalan gün: yol açık
+    for x in rng.sample([h for h in d["log"] if h["type"] == "hava"], min(n // 2, 40)):
+        far = [t for t in x["towns"] if t["amount"] and _town(d, t["town"])["km"] >= R["minKm"]]
+        far = [t for t in far if t["amount"] < (R["snowCm"] if t["sky"] == "karlı" else R["floodMm"])]
+        if not far:
+            continue
+        t = rng.choice(far)
+        unit, lim = ("cm kar", R["snowCm"]) if t["sky"] == "karlı" else ("mm yağmur", R["floodMm"])
+        ctx = _fit([rule, f"{x['date']}: {t['town']}'ta {t['amount']} {unit}."])
+        out.append(_row(ctx, f"O gün {t['town']} yolu kapanır mı?",
+                        f"Hayır. {t['amount']} {unit}, sınır olan {lim}'in altında; yol açık, seferler sürer.", "hava-yol"))
+    # İptal sefer kaydı (otobüs)
+    trips = [x for x in d["log"] if x["type"] == "otobus" and x.get("closed")]
+    for x in rng.sample(trips, min(4, len(trips))):
+        ctx = _fit([f"{x['day']}. gün duyuru: {x['closed']} yolu kapalı; bugün {x['closed']} hattında sefer yok."])
+        out.append(_row(ctx, f"{x['who']} {x['from']}'tan {x['to']}'a saat {_sfx(x['want'], 'loc')} gidebilir mi?",
+                        f"Bugün gidemez: {x['closed']} yolu kapalı, o hatta sefer yok. Yol açılınca çizelge yeniden başlar.", "ilce-yolkapali"))
+    return _keep(out)
+
+
+# ------------------------------------------------------------------ ilçe ligi
+
+def _trow(r: dict) -> str:
+    return f"{r['town']} {r['o']} maç, {r['g']}G {r['b']}B {r['m']}M, gol {r['ag']}-{r['yg']}, {r['p']} puan"
+
+
+def lig_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
+    out = []
+    L = d.get("league")
+    weeks = [x for x in d["log"] if x["type"] == "lig"]
+    if not L or not weeks:
+        return out
+    rule = f"Puan: galibiyet {L['win']}, beraberlik {L['draw']}, yenilgi 0."
+    for x in rng.sample(weeks, min(n, len(weeks))):
+        res = [f"{m['home']} {m['hg']}-{m['ag']} {m['away']}" for m in x["matches"]]
+        r = rng.random()
+        if r < 0.3:
+            ctx = _fit([f"İlçe ligi {x['season']}. sezon {x['round']}. hafta sonuçları: " + "; ".join(res) + "."])
+            m = rng.choice(x["matches"])
+            w = m["home"] if m["hg"] > m["ag"] else m["away"] if m["ag"] > m["hg"] else None
+            a_ = f"{m['hg']}-{m['ag']} bitti; " + (f"{w} kazandı." if w else "berabere.")
+            out.append(_row(ctx, f"{m['home']}–{m['away']} maçı kaç kaç bitti?", a_, "lig-mac"))
+        elif r < 0.6:
+            row = rng.choice(x["table"])
+            ctx = _fit([rule, f"{x['season']}. sezon, {x['round']}. hafta sonunda:", f"{row['town']} {row['g']} galibiyet, {row['b']} beraberlik, {row['m']} yenilgi."])
+            a_ = f"{row['g']} × {L['win']} + {row['b']} × {L['draw']} = {row['p']} puan."
+            out.append(_row(ctx, f"{row['town']} kaç puanda?", a_, "lig-puan"))
+        elif r < 0.9:
+            tbl = x["table"]
+            ctx = _fit([f"Puan durumu ({x['season']}. sezon, {x['round']}. hafta"
+                        + (", sezonun son haftası" if x["final"] else "") + "); sıralama puan, averaj, atılan gol:"]
+                       + [_trow(t) + ";" for t in tbl])
+            shown = [t for t in tbl if _trow(t) in ctx]
+            if len(shown) < 2:
+                continue
+            top, second = shown[0], shown[1]
+            if top["p"] == second["p"]:
+                a_ = (f"{top['town']}: {second['town']} ile puanları eşit ({top['p']}), averajı "
+                      f"{top['ag']} − {top['yg']} = {top['ag'] - top['yg']}, rakibinki {second['ag'] - second['yg']}"
+                      + ("." if top["ag"] - top["yg"] != second["ag"] - second["yg"] else f"; averaj da eşit, atılan gol {top['ag']}–{second['ag']}."))
+            else:
+                a_ = f"{top['town']}, {top['p']} puanla; ikinci {second['town']} {second['p']} puanda."
+            q = "Sezonun şampiyonu kim?" if x["final"] else "Ligin lideri kim?"
+            out.append(_row(ctx, q, a_, "lig-lider"))
+        else:
+            ctx = _fit([f"İlçe ligi {x['season']}. sezon {x['round']}. hafta sonuçları: " + "; ".join(res) + "."])
+            ghost = rng.choice(["Çamlıca", "Pınarbaşı", "Kuzören", "Dereköy"])
+            out.append(_row(ctx, f"{ghost} bu hafta kaç gol attı?",
+                            f"{ghost} bu sonuçlarda yok; ilçe liginde böyle bir takım geçmiyor, uydurmam.", "lig-yok"))
+    return _keep(out)
+
+
+# ------------------------------------------------------------------ iş ilanı ve kooperatif kredisi
+
+def is_rows(d: dict, rng: random.Random, n: int = 12) -> list[dict]:
+    out = []
+    ads = [x for x in d["log"] if x["type"] == "ilan"]
+    for x in rng.sample(ads, min(n, len(ads))):
+        ctx = _fit([f"İş ilanı ({x['day']}. gün, {x['town']}): {x['job']}, aylık {_tl(x['salary'])}, haftada {x['hours']} saat.",
+                    f"Başvuranlar: {', '.join(x['applicants'])}. İşe alınan: {x['hired']}.", "Bir ay 4 hafta sayılır."])
+        if "4 hafta" not in ctx:
+            continue
+        r = rng.random()
+        if r < 0.35:
+            h = x["hours"] * 4
+            hourly = round(x["salary"] / h, 2)
+            hs = f"{hourly:.2f}".replace(".", ",").removesuffix(",00")
+            out.append(_row(ctx, "Bu işin saatlik ücreti ne kadar?",
+                            f"Ayda {x['hours']} × 4 = {h} saat; {_n(x['salary'])} ÷ {h} ≈ {hs} TL.", "is-saat"))
+        elif r < 0.65:
+            out.append(_row(ctx, "İlana kaç kişi başvurdu, kim alındı?",
+                            f"{len(x['applicants'])} kişi başvurdu; işe {x['hired']} alındı.", "is-ilan"))
+        elif r < 0.85:
+            other = [a for a in x["applicants"] if a != x["hired"]]
+            if not other:
+                continue
+            o = rng.choice(other)
+            out.append(_row(ctx, f"{o} işe alındı mı?", f"Hayır, başvurdu ama alınmadı; işe {x['hired']} alındı.", "is-ilan"))
+        else:
+            ghost = rng.choice(["Ali Veli", "Nur Ay", "Cem Kara"])
+            out.append(_row(ctx, f"{ghost} bu ilana başvurdu mu?",
+                            f"Başvuranlar arasında {ghost} adı yok; bilmiyorum, uydurmam.", "is-yok"))
+    return _keep(out)
+
+
+def kredi_rows(d: dict, rng: random.Random, n: int = 8) -> list[dict]:
+    out = []
+    loans = [x for x in d["log"] if x["type"] == "kredi"]
+    for x in rng.sample(loans, min(n, len(loans))):
+        rate = _n(float(x["rate"])) if isinstance(x["rate"], float) else str(x["rate"])
+        ctx = _fit([f"İlçe kooperatifi basit faizle kredi verir: faiz = anapara × aylık oran × ay; taksitler eşit.",
+                    f"{x['who']} ({x['town']}) {x['purpose']} için {_tl(x['amount'])}, {x['months']} ay, aylık %{rate}."])
+        if x["who"] not in ctx:
+            continue
+        calc = f"{_n(x['amount'])} × {rate} ÷ 100 × {x['months']} = {_tl(x['interest'])} faiz"
+        inst = f"{x['installment']:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".").removesuffix(",00")
+        if rng.random() < 0.5:
+            out.append(_row(ctx, "Toplam ne kadar geri öder?", f"{calc}; {_n(x['amount'])} + {_n(x['interest'])} = {_tl(x['total'])}.", "kredi-faiz"))
+        else:
+            out.append(_row(ctx, "Aylık taksit ne kadar?",
+                            f"{calc}; toplam {_tl(x['total'])}; {_n(x['total'])} ÷ {x['months']} ≈ {inst} TL.", "kredi-taksit"))
+    return _keep(out)
+
+
 def ilce_rows(d: dict, rng: random.Random) -> list[dict]:
     # Uzun tarih daha çok soru taşır: her 180 günde bir kat (kayıt sayısı zaten sınırlar)
     k = max(1, d.get("phases", 720) // 720)
     return (otobus_rows(d, rng, 30 * k) + ucret_rows(d, rng, 15) + goc_rows(d, rng, 15 * k) + nufus_rows(d, rng, 15 * k)
-            + butce_rows(d, rng, 12 * k) + pazar_rows(d, rng, 15 * k) + gazete_rows(d, rng, 15 * k) + eczane_rows(d, rng, 8))
+            + butce_rows(d, rng, 12 * k) + pazar_rows(d, rng, 15 * k) + gazete_rows(d, rng, 15 * k) + eczane_rows(d, rng, 8)
+            + hava_rows(d, rng, 15 * k) + yol_rows(d, rng, 12 * k) + lig_rows(d, rng, 15 * k) + is_rows(d, rng, 12 * k)
+            + kredi_rows(d, rng, 8 * k))

@@ -25,7 +25,7 @@ def test_all_generated_commands_validate():
 
 def test_every_command_covered():
     seen = {json.loads(e["tgt"])["cmd"] for e in datagen.t2c_set(5000, "train", seed=2) if "plan" not in json.loads(e["tgt"])}
-    assert seen == set(datagen.TEMPLATES)
+    assert seen == set(datagen.TEMPLATES) | datagen.TRAIN_ONLY_CMDS
 
 
 def test_deterministic():

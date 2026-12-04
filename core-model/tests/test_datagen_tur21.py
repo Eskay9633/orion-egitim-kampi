@@ -31,7 +31,7 @@ def test_realgap_valid_and_fenced():
             pass  # Tur 27 ailesi (test_datagen_tur27)
         elif cmd != "msg.inbox":
             # Tur 26: tüm ajanların komutları (şema validate_request ile denetlendi)
-            assert cmd in {c for cs in datagen.T26_AGENT_CMDS.values() for c in cs} | {"ask"}
+            assert cmd in {c for cs in datagen.T26_AGENT_CMDS.values() for c in cs} | {"ask"} | datagen.TRAIN_ONLY_CMDS
 
 
 def test_tur23_team_capabilities_present():

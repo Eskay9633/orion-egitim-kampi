@@ -396,6 +396,17 @@
    "err_code": "E_ARG_TYPE"
   },
   {
+   "name": "sipariş taslağı geçerli",
+   "input": "{\"v\": 1, \"id\": \"o1\", \"cmd\": \"order.prepare\", \"args\": {\"items\": \"2 kg elma kilosu 30 tl, 3 ekmek 10 tl\", \"ship\": 40, \"free_from\": 500}}",
+   "ok": true
+  },
+  {
+   "name": "sipariş taslağı kargo eksi",
+   "input": "{\"v\": 1, \"id\": \"o2\", \"cmd\": \"order.prepare\", \"args\": {\"items\": \"1 süt\", \"ship\": -5}}",
+   "ok": false,
+   "err_code": "E_ARG_RANGE"
+  },
+  {
    "name": "renk geçerli",
    "input": "{\"v\": 1, \"id\": \"w1\", \"cmd\": \"design.colors\", \"args\": {\"colors\": [\"#1E88E5\", \"beyaz\"]}}",
    "ok": true

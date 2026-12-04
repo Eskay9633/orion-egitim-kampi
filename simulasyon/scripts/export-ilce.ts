@@ -22,7 +22,7 @@ import { buildSafakAgents, SAFAK_GUILDS, SAFAK_DISTRICTS, VEIL_ORG, BEACON_ORG }
 import { FIRST, LAST } from '../src/core/world/safak-extra-agents.js';
 import { createSeededRng } from '../src/core/rng/seeded-rng.js';
 import { headlines } from '../src/core/engines/tv/tv-engine.js';
-import { IlceEngine, ILCE_TOWNS, ILCE_NAME, BUS, HOSPITAL, BUDGET, TownPort, Person, departures, travelMin, hhmm } from '../src/core/ilce/ilce-engine.js';
+import { IlceEngine, ILCE_TOWNS, ILCE_NAME, BUS, HOSPITAL, BUDGET, ROAD, LEAGUE, COOP, ALT_DIFF, TownPort, Person, departures, travelMin, hhmm } from '../src/core/ilce/ilce-engine.js';
 import { LANGUAGE, fixOrion, sceneRows, townRecord, Scene } from './town-export.js';
 
 // Ad havuzu genişletildi: ilçede 1600+ kişi, ad-soyad çifti ilçe içinde tekrar etmez
@@ -94,7 +94,7 @@ for (let D = start; D < start + count; D++) {
     depart: (id, to) => T.runner.departAgent(makeAgentId(id), to),
     headline: (day) => T.heads.get(day) ?? null,
   } satisfies TownPort]));
-  const ilce = new IlceEngine(ports, newName);
+  const ilce = new IlceEngine(ports, newName, 480, D);
 
   for (let ph = 0; ph < phases; ph++) {
     for (const T of towns) {
@@ -123,7 +123,8 @@ for (let D = start; D < start + count; D++) {
   appendFileSync(outIlce, JSON.stringify({
     ilce: ILCE_NAME, seed: D, phases,
     towns: ILCE_TOWNS.map((t, i) => ({ ...t, departures: departures(t).map(hhmm), minutes: travelMin(t.km), pop_start: towns[i]!.popStart, pop_end: popEnd[i] })),
-    bus: BUS, hospital: HOSPITAL, budget: BUDGET,
+    bus: BUS, hospital: HOSPITAL, budget: BUDGET, road: ROAD, league: LEAGUE, coop: COOP,
+    alt: Object.fromEntries(ILCE_TOWNS.map((t) => [t.name, ALT_DIFF[t.id]])),
     log: ilce.getLog(),
   }) + '\n');
   console.log(`ilçe ${D}: ${towns.map((T, i) => `${T.name} ${T.popStart}→${popEnd[i]}`).join(', ')} (${Math.round((Date.now() - t0) / 1000)} sn)`);

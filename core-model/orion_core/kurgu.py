@@ -28,7 +28,9 @@ from .kurgu_ilce import ilce_rows
 SOURCE = "kurgu-kasaba"
 # 2026-12-03 Kasaba 2.0: yarışma, TV, arşiv, turizm, sipariş aileleri (her biri sınırlı pay; eski aileleri ezmesin)
 # 2026-12-04: ilçe (otobüs, göç, nüfus, bütçe, pazar, gazete, eczane) en çok %10
-FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "arsiv": 0.02, "turizm": 0.07, "siparis": 0.06, "ilce": 0.10}
+# 2026-12-04 (2): ilçenin yeni aileleri — hava ve yol, ilçe ligi, iş ilanı, kooperatif kredisi (kurgu_ilce.py)
+FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "arsiv": 0.02, "turizm": 0.07, "siparis": 0.06, "ilce": 0.10,
+                "hava": 0.04, "lig": 0.04, "is": 0.03, "kredi": 0.02}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -592,7 +594,7 @@ def select(rows: list[dict], limit: int, rng: random.Random) -> tuple[list[dict]
     return kept, per, fam
 
 
-def build(src: Path, out: Path | None, limit: int = 26000, seed: int = 11, texts_path: Path | None = None,
+def build(src: Path, out: Path | None, limit: int = 40000, seed: int = 11, texts_path: Path | None = None,
           ilce: Path | None = None, rows_in: list[Path] | None = None, rows_out: Path | None = None, rows_max: int = 0) -> dict:
     """out=None: seçim yapılmaz (uzun koşuda ilçe ilçe havuza yazmak için rows_out ile kullanılır)."""
     rng = random.Random(seed)
@@ -625,7 +627,7 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Kurgu kasaba diyalogları")
     ap.add_argument("src")
     ap.add_argument("out", help="seçilmiş eğitim dosyası; '-' ise seçim yapılmaz (yalnız --rows-out)")
-    ap.add_argument("--limit", type=int, default=26000)  # 2026-12-03: Kasaba 2.0 için 20000 → 26000
+    ap.add_argument("--limit", type=int, default=40000)  # 2026-12-03: 20000 → 26000; 2026-12-04: uzun koşu havuzu için → 40000
     ap.add_argument("--kutuphane", help="kutuphane.py çıktısı (kutuphane.jsonl.gz); yoksa ders soruları üretilmez")
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--stats")
