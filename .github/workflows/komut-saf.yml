@@ -5,12 +5,18 @@ name: komut-saf
 # verisi: datagen.py (programla üretilen cümleler), Lexi kalıp defteri, kurgu kasaba sözlüğü, Orion Derlemi.
 # MASSIVE/xSID yalnız ÖLÇÜM için indirilir (eğitime girmez): saf model dış veriyli modelle aynı sınavla karşılaştırılır.
 # Bu bir deneydir: uygulamaya girmez, komut-* Release'i açmaz; sonuç iş çıktısı ve "saf-deney-*" ön sürümüdür.
+# 2. deneme (2026-12-04, sahip: "küçültülmüş planla başla"): kapsam dışı istekler + gündelik söyleyiş (kapsam_disi.py) %15
+# payla açık. İlk denemenin hatalarının %96'sı komutu olmayan isteklerdi; dış verili modelde bunu MASSIVE'in %15'lik
+# "komutsuz cümle" payı öğretiyordu. Tek değişken bu pay; diğer her şey 1. denemeyle aynı.
 on:
   workflow_dispatch:
     inputs:
       steps:
         description: 'Eğitim adımı'
         default: '10000'
+      kapsam:
+        description: 'Kapsam dışı aile payı (ORION_KAPSAM_FRAC)'
+        default: '0.15'
   push:
     branches: [main]
     paths: ['.github/workflows/komut-saf.yml']
@@ -40,6 +46,9 @@ jobs:
         run: python -m orion_core.massive prepare --out work/olcum --download
       - name: Eğit (dış veri YOK)
         working-directory: core-model
+        env:
+          ORION_KAPSAM_FRAC: ${{ inputs.kapsam || '0.15' }}
+          ORION_EXT_DATA: work/olcum  # yalnız sınav çiti: üretilen cümle sınav cümlesine benzerse atılır (eğitime girmez)
         run: |
           python -m orion_core.train --out work/run --steps ${{ inputs.steps || '10000' }} --time-budget-min 240 2>&1 | tee work/egitim.log
           # Güvence: eğitim günlüğünde dış veri satırı olmamalı
@@ -56,7 +65,7 @@ jobs:
           set +e
           python -m orion_core.evaluate --model work/export --gate --ext-data work/olcum 2>&1 | tee work/export/sinav.txt
           echo "kapı çıkış kodu: ${PIPESTATUS[0]}" | tee -a work/export/sinav.txt
-          grep -E "massive_tr \(|xsid_tr \(|GÜVENLİK TABANI|test_iid|kör|ajan" work/export/sinav.txt | tail -12 >> "$GITHUB_STEP_SUMMARY"
+          grep -E "massive_tr \(|xsid_tr \(|GÜVENLİK TABANI|test_iid|kör|ajan|hata tablosu" work/export/sinav.txt | tail -14 >> "$GITHUB_STEP_SUMMARY"
       - name: İş çıktısı
         if: always()
         uses: actions/upload-artifact@v4

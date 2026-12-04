@@ -199,6 +199,7 @@ def run_eval(model_bin: Path, tok: Path, n_iid: int = 600, n_ood: int = 400, n_p
                              for r, o, w in zip(rows, outs, ext_wrong[name]) if w][:80]
         for f in sc["wrong_fails"]:
             print(f"YANLIŞ İŞ {name}: {f['src']} → {f['got']} (beklenen {f['want']})", flush=True)
+        print(massive.format_wrong_table(name, sc["wrong_table"]), flush=True)
         res[name] = {**sc, "report_only": True}
 
     import random

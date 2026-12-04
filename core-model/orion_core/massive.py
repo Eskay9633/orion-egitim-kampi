@@ -1082,7 +1082,30 @@ def score_ext(rows: list[dict], outs: list[str], normalize) -> dict:
             "n_per_kind": {k: v[1] for k, v in sorted(per_kind.items())},
             "set_sha256": hashlib.sha256("".join(json.dumps([r["src"], r["full"]], ensure_ascii=False) + "\n"
                                                  for r in rows).encode()).hexdigest(),
-            "fails": fails, "_hits": hits, "_wrong": wrongs}
+            "fails": fails, "wrong_table": wrong_table(rows, outs, wrongs, normalize), "_hits": hits, "_wrong": wrongs}
+
+
+def intent_domain(intent: str) -> str:
+    """MASSIVE "iot_hue_lightup" → "iot"; xSID "weather/find" → "weather", "BookRestaurant" aynen."""
+    return re.split(r"[_/]", intent or "?")[0] or "?"
+
+
+def wrong_table(rows: list[dict], outs: list[str], wrongs: list[bool], normalize) -> dict:
+    """Hata tablosu (2026-12-04): yanlış işler alan × modelin seçtiği komut. Hangi veri fikrinin işe yaradığı her
+    denemede sayıyla görünsün. Yalnız sayım; cümle yok (sınav cümleleri eğitime girmez)."""
+    tab: dict = defaultdict(Counter)
+    for r, o, w in zip(rows, outs, wrongs):
+        if w:
+            tab[intent_domain(r.get("intent", ""))][json.loads(normalize(o))["cmd"]] += 1
+    order = sorted(tab, key=lambda k: -sum(tab[k].values()))
+    return {k: {"toplam": sum(tab[k].values()), "komut": dict(tab[k].most_common(5))} for k in order}
+
+
+def format_wrong_table(name: str, tab: dict, top: int = 12) -> str:
+    """İş özeti için tek satırlık düz metin: alan (toplam): en sık seçilen komutlar."""
+    parts = [f"{k} {v['toplam']} (" + ", ".join(f"{c} {n}" for c, n in list(v["komut"].items())[:3]) + ")"
+             for k, v in list(tab.items())[:top]]
+    return f"hata tablosu {name}: " + ("; ".join(parts) if parts else "yanlış iş yok")
 
 
 def main(argv=None) -> None:

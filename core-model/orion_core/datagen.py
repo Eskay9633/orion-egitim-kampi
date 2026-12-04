@@ -783,6 +783,8 @@ def _t2c_example_once(rng: random.Random, split: str, noise: bool) -> dict:
     # Tek çekiliş yalnızca eğitimde (eskisi gibi): test/kalibrasyon kümelerinin rastgele akışı değişmez.
     r_train = rng.random() if split == "train" else 1.0
     kas = kasaba_pick(rng) if split == "train" and KASABA_FRAC > 0 and rng.random() < KASABA_FRAC else None
+    if kas is None and split == "train" and KAPSAM_FRAC > 0 and rng.random() < KAPSAM_FRAC:
+        kas = kapsam_pick(rng)  # kapsam dışı → ask + gündelik söyleyiş (kapsam_disi.py; pay 0 iken rng çağrılmaz)
     if kas:
         cmd, tr, args = kas  # kasaba komutu (yalnız eğitim; pay 0 iken rng çağrılmaz)
     elif r_train < CONTRAST_FRAC:
@@ -3107,6 +3109,26 @@ def kasaba_pick(rng: random.Random) -> tuple[str, str, dict] | None:
     from .kasaba_komut import kasaba_example
     for _ in range(30):
         cmd, tr, args = kasaba_example(rng, _dat)
+        try:
+            validate_request({"v": 1, "id": "k", "cmd": cmd, "args": args})
+        except ProtocolError:
+            continue
+        if not _fenced(tr) and not _gap_ext_fenced(tr):
+            return cmd, tr, args
+    return None
+
+
+# 2026-12-04 (sahip: "küçültülmüş planla başla"): kapsam dışı istekler ve gündelik söyleyiş (kapsam_disi.py). Saf modelde
+# dış verinin "komutsuz cümle" payı (%15) kalkınca yanlış işlerin %96'sı buradan geliyordu. VARSAYILAN 0: süren eğitimlerin
+# akışı değişmez; komut-saf denemesi ORION_KAPSAM_FRAC ile açar. Uygulama modeline açmak sahibin kararı.
+KAPSAM_FRAC = float(os.environ.get("ORION_KAPSAM_FRAC", "0") or 0)
+
+
+def kapsam_pick(rng: random.Random) -> tuple[str, str, dict] | None:
+    """Doğrulanmış, sınav çitlerinden geçen bir kapsam dışı / gündelik örnek; bulunamazsa None."""
+    from .kapsam_disi import kapsam_example
+    for _ in range(30):
+        cmd, tr, args = kapsam_example(rng)
         try:
             validate_request({"v": 1, "id": "k", "cmd": cmd, "args": args})
         except ProtocolError:
