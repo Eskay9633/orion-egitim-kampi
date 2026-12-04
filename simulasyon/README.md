@@ -23,6 +23,13 @@ e-posta, alarm listesi) ile olmayanlar (çalma listesi, müzik, masa ayırtma, e
 aynı günde karşıt çift kurar. Kayıt yalnız anlamı tutar (ilçe kaydında `telefon`); cümleye çeviri
 `core-model/orion_core/kurgu_telefon.py`. Ayrı rng akışıdır: eski kayıtlar birebir aynı kalır.
 
+**Kasaba WhatsApp'ı (2026-12-04, Zoe).** `src/core/ilce/mesaj.ts`: her gün her kasabadan iki kasabalının telefonuna bir
+konuşma düşer. Mesajlar günün olayından (lig galibiyeti, iş ilanı, kapanan yol, sağanak) ya da gündelik hayattan
+(selam, teşekkür, davet, gecikme, rica, borç, hastalık, fotoğraf, arka arkaya uzun anlatım) doğar. Kayıt yalnız
+durumu tutar: kişi sahibin listesinde mi, grup mu, sahip son 2 saatte yazmış mı, sahibin bugün/yarın takvimi,
+araya karışan "2 yeni mesaj" özet satırı. Zoe'nin ne yapacağına `core-model/orion_core/kurgu_zoe.py` karar verir.
+Ayrı rng akışıdır.
+
 `kurgu-verisi` iş akışı günde iki kez uzun koşar: 2 paralel iş, her biri ~5 saat boyunca 3'er ilçeyi aynı anda kurar
 (4 yıllık tarih), her ilçeyi hemen soru-cevaba çevirip havuza ekler (`kurgu.py --rows-out`), sonunda havuzdan pay
 kurallarıyla seçip `diyalog-kurgu` (eğitim seti) ve `kurgu-havuz` (bütün havuz) Release'lerine koyar. İlçe tohumu

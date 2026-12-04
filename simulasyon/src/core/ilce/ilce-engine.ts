@@ -24,6 +24,7 @@
 import { GOODS } from '../engines/market/market-engine.js';
 import { createSeededRng } from '../rng/seeded-rng.js';
 import { PhoneRecord, phoneDay, weekday } from './telefon.js';
+import { MesajRecord, messageDay } from './mesaj.js';
 
 export interface IlceTown {
   readonly id: string; readonly name: string; readonly km: number; readonly center: boolean;
@@ -49,6 +50,7 @@ export const BUDGET = { monthly: 900_000, popShare: 50, equalShare: 30, projectS
 export const PROJECT_KINDS = ['yol onarımı', 'okul bahçesi', 'sağlık ocağı', 'park', 'su deposu', 'kütüphane'] as const;
 const LOG_MAX = 4000;
 const PHONE_MAX = 6000;
+const MSG_MAX = 6000;
 
 // ------------------------------------------------------------------ hava, lig, iş, kredi (2026-12-04)
 export const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'] as const;
@@ -173,10 +175,16 @@ export class IlceEngine {
   private today = new Map<string, { min: number; max: number; sky: string }>();
   private prices = new Map<string, number>();
   private applicants: string[] = [];
+  // Kasaba WhatsApp'ı (2026-12-04, Zoe): ayrı akış ve ayrı kayıt; yalnız okunan bilgiler (lig galibi, ilan) rng'ye dokunmaz
+  private readonly zm: () => number;
+  private msgLog: MesajRecord[] = [];
+  private wins: { day: number; towns: string[] } = { day: -1, towns: [] };
+  private job: { day: number; job: string } | null = null;
   constructor(private readonly towns: ReadonlyMap<string, TownPort>, private readonly names: () => string, private readonly maxPop = 480, seed = 1,
     private readonly phonePerTown = 2) {
     this.wx = createSeededRng(seed * 7477 + 3);
     this.ph = createSeededRng(seed * 9173 + 11);
+    this.zm = createSeededRng(seed * 6151 + 29);
   }
   private push(r: IlceRecord): void { this.log.push(r); if (this.log.length > LOG_MAX * 4) this.log.splice(0, this.log.length - LOG_MAX * 4); }
   private port(id: string): TownPort { return this.towns.get(id)!; }
@@ -274,6 +282,7 @@ export class IlceEngine {
     if (day % 7 === 5) this.jobAd(day, ev);
     if (day % 30 === 20) this.loan(day, ev);
     this.phones(day);
+    this.messages(day);
     return ev;
   }
 
@@ -296,6 +305,23 @@ export class IlceEngine {
   }
 
   getPhoneLog(): readonly PhoneRecord[] { return this.phoneLog; }
+
+  /** Kasaba WhatsApp'ı: her kasabadan phonePerTown kasabalının telefonuna bir konuşma düşer */
+  private messages(day: number): void {
+    const r = this.zm, names = ILCE_TOWNS.map(t => t.name);
+    for (const t of ILCE_TOWNS) {
+      const ppl = this.port(t.id).living().filter(p => (p.age ?? 30) >= 14 && p.job !== 'Çocuk').map(p => ({ name: p.name, job: p.job, age: p.age ?? 30 }));
+      for (let i = 0; i < this.phonePerTown; i++) {
+        const rec = messageDay(r, day, { town: t.name, towns: names, people: ppl, weather: this.today.get(t.name) ?? null,
+          closed: this.closed.get(t.id) ?? null, leagueWin: this.wins.day === day && this.wins.towns.includes(t.name) ? t.name : null,
+          jobAd: this.job && day - this.job.day <= 2 ? this.job.job : null, departures: [] });
+        if (rec) this.msgLog.push(rec);
+      }
+    }
+    if (this.msgLog.length > MSG_MAX) this.msgLog.splice(0, this.msgLog.length - MSG_MAX);
+  }
+
+  getMessageLog(): readonly MesajRecord[] { return this.msgLog; }
 
   private weather(day: number, ev: IlceEvent[]): void {
     const r = this.wx, mo = monthOf(day);
@@ -346,6 +372,7 @@ export class IlceEngine {
     const table = sortTable(this.table, T.map(t => t.name)).map(x => ({ ...x }));
     const final = round === LEAGUE.rounds - 1;
     this.push({ type: 'lig', day, season, round: round + 1, matches, table, final });
+    this.wins = { day, towns: matches.filter(m => m.hg !== m.ag).map(m => (m.hg > m.ag ? m.home : m.away)) };
     if (final) ev.push({ kind: 'ilce-lig', summary: `İlçe liginde ${season}. sezonun şampiyonu ${table[0]!.town}.` });
   }
 
@@ -365,6 +392,7 @@ export class IlceEngine {
     const hired = applicants[Math.floor(r() * applicants.length)]!;
     this.push({ type: 'ilan', day, town: town.name, job, salary, hours, applicants, hired });
     this.applicants = applicants;
+    this.job = { day, job };
     ev.push({ kind: 'ilce-ilan', summary: `${town.name}'ta ${job} ilanına ${applicants.length} kişi başvurdu; ${hired} işe alındı.` });
   }
 

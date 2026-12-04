@@ -25,6 +25,7 @@ from .kurgu_borsa import borsa_rows
 from .kurgu_k2 import k2_rows
 from .kurgu_ilce import ilce_rows
 from .kurgu_sohbet import sohbet_rows
+from .kurgu_zoe import zoe_rows
 
 SOURCE = "kurgu-kasaba"
 # 2026-12-03 Kasaba 2.0: yarışma, TV, arşiv, turizm, sipariş aileleri (her biri sınırlı pay; eski aileleri ezmesin)
@@ -32,7 +33,8 @@ SOURCE = "kurgu-kasaba"
 # 2026-12-04 (2): ilçenin yeni aileleri — hava ve yol, ilçe ligi, iş ilanı, kooperatif kredisi (kurgu_ilce.py)
 FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "arsiv": 0.02, "turizm": 0.07, "siparis": 0.06, "ilce": 0.10,
                 "hava": 0.04, "lig": 0.04, "is": 0.03, "kredi": 0.02,
-                "sohbet": 0.12}  # 2026-12-04: kasabalı↔asistan çok turlu sohbet, yazma, açıklama
+                "sohbet": 0.12,  # 2026-12-04: kasabalı↔asistan çok turlu sohbet, yazma, açıklama
+                "zoe": 0.08}  # 2026-12-04: Zoe'nin kasaba WhatsApp'ı (kurgu_zoe.py; sahibin isteği)
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -554,6 +556,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
         for d in _lines(ilce):
             rows += ilce_rows(d, rng)
             rows += sohbet_rows(d, rng)  # çok turlu; wrong_context_rows'a girmez
+            rows += zoe_rows(d, rng)  # Zoe: kasaba WhatsApp'ı, yalnız cevap verilecek konuşmalar
     return rows
 
 
