@@ -13,6 +13,7 @@ name: komut-saf
 # 4. deneme (2026-12-04, sahip: "önce simülasyonu geliştir, veriyi oradan al"): ailenin yarısı simülasyonun telefon defterinden
 # (kasabalının telefon günü; kurgu_telefon.py) ve karşıt çiftler (çalma listesi ≠ alışveriş listesi, masa ≠ takvim,
 # saat kaç ≠ hesap). Deneme 3: MASSIVE %29,9, xSID %24,4.
+# (İlk 4. deneme gönderiminde telefon defteri eşitlemeye girmemişti; bu gönderim defterle yeniden koşturur.)
 on:
   workflow_dispatch:
     inputs:
