@@ -8,6 +8,9 @@ on:
       steps:
         description: 'Eğitim adımı'
         default: '10000'
+      kapsam:
+        description: 'Kapsam ailesi payı (ORION_KAPSAM_FRAC; yarısı simülasyonun telefon defterinden)'
+        default: '0.15'
   push:
     branches: [main]
     paths:
@@ -59,8 +62,14 @@ jobs:
           if [ -n "$T" ]; then gh release download "$T" --pattern clinc-tr.jsonl.gz --dir work/ext --clobber && gunzip -f work/ext/clinc-tr.jsonl.gz && echo "ek veri: $T ($(wc -l < work/ext/clinc-tr.jsonl) satır)"; else echo "komut-veri Release yok"; fi
           D=$(gh release list --limit 100 --json tagName -q '.[].tagName' | grep '^komut-dis-' | sort | tail -1 || true)
           if [ -n "$D" ]; then gh release download "$D" --pattern dis-tr.jsonl.gz --dir work/ext --clobber && gunzip -f work/ext/dis-tr.jsonl.gz && echo "dış veri: $D ($(wc -l < work/ext/dis-tr.jsonl) satır)"; else echo "komut-dis Release yok"; fi
+      # 2026-12-05 (sahip: "çıkan veriyle komut beyni eğitimi yapalım"): saf deneme 4b'de işe yarayan kapsam ailesi
+      # (Orion'un işi / işi değil, yarısı simülasyonun telefon defterinden, karşıt çiftler) bu eğitime de girer.
+      # Üretilen cümle sınav cümlesine (MASSIVE/xSID) benzerse atılır (ORION_EXT_DATA çiti).
       - name: Eğit
         working-directory: core-model
+        env:
+          ORION_KAPSAM_FRAC: ${{ inputs.kapsam || '0.15' }}
+          ORION_EXT_DATA: work/ext
         run: python -m orion_core.train --out work/run --steps ${{ inputs.steps || '10000' }} --time-budget-min 240 --ext-data work/ext --ext-frac 0.07
       - name: Dışa aktar + manifest
         working-directory: core-model

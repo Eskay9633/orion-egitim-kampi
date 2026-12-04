@@ -1,1 +1,1 @@
-2026-11-20 14:25 UTC: dış veriyle (Multi3WOZ, NLU++, TM-2) kısa eğitim yeniden (Release 403 sonrası deneme)
+2026-12-05 01:40 TSİ: sahip "çıkan veriyle komut beyni eğitimi" — dış veriyle eğitim + kapsam ailesi %15 (telefon defteri), 10000 adım; karşılaştırma: 47374812765 (MASSIVE %3,2, xSID %3,4)
