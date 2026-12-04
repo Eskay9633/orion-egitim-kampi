@@ -147,7 +147,15 @@ jobs:
           EOF
           python -m pytest -q tests/test_dilbilgisi.py
           python -m orion_core.dilbilgisi ../kurgu-out/dilbilgisi.jsonl.gz --stats ../kurgu-out/dilbilgisi.json
+      # 2026-12-04: push yalnız SINAMADIR, yayınlamaz. Kısa sınama (12 dk) uzun koşudan sonra bitince onun havuzunun
+      # (93 ilçe) üstüne kendi küçük havuzunu (45 ilçe) yazmıştı. Yeni kodun verisi bir sonraki uzun koşuyla yayına girer.
+      - name: Sınama özeti (push)
+        if: github.event_name == 'push'
+        run: |
+          echo "Sınama koşusu: yayınlanmadı (yalnız zamanlanmış/elle başlatılan uzun koşu yayınlar)." >> "$GITHUB_STEP_SUMMARY"
+          python3 -c "import json;d=json.load(open('kurgu-out/kurgu.json'));print(json.dumps({k:d[k] for k in ('toplam','aileler','ilce')},ensure_ascii=False))" >> "$GITHUB_STEP_SUMMARY"
       - name: Yayınla (diyalog-kurgu, kurgu-havuz)
+        if: github.event_name != 'push'
         run: |
           N=$(python3 -c "import json;print(json.load(open('kurgu-out/kurgu.json'))['toplam'])")
           if [ "$N" -lt 500 ]; then echo "::error::çok az diyalog ($N); yayınlanmadı"; exit 1; fi
