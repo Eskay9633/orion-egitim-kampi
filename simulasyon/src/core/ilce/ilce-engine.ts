@@ -23,6 +23,7 @@
  */
 import { GOODS } from '../engines/market/market-engine.js';
 import { createSeededRng } from '../rng/seeded-rng.js';
+import { PhoneRecord, phoneDay, weekday } from './telefon.js';
 
 export interface IlceTown {
   readonly id: string; readonly name: string; readonly km: number; readonly center: boolean;
@@ -47,6 +48,7 @@ export const HOSPITAL = { town: 'safak', speed: 60, prep: 5 } as const;
 export const BUDGET = { monthly: 900_000, popShare: 50, equalShare: 30, projectShare: 20 } as const;
 export const PROJECT_KINDS = ['yol onarımı', 'okul bahçesi', 'sağlık ocağı', 'park', 'su deposu', 'kütüphane'] as const;
 const LOG_MAX = 4000;
+const PHONE_MAX = 6000;
 
 // ------------------------------------------------------------------ hava, lig, iş, kredi (2026-12-04)
 export const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'] as const;
@@ -165,8 +167,16 @@ export class IlceEngine {
   private closed = new Map<string, string>(); // bugün yolu kapalı kasaba → neden
   private table: TableRow[] = [];
   private fix = fixture(ILCE_TOWNS.length);
-  constructor(private readonly towns: ReadonlyMap<string, TownPort>, private readonly names: () => string, private readonly maxPop = 480, seed = 1) {
+  // Telefon günü (2026-12-04): ayrı akış ve ayrı kayıt; eski kayıtların sırası ve LOG_MAX kesimi değişmez
+  private readonly ph: () => number;
+  private phoneLog: PhoneRecord[] = [];
+  private today = new Map<string, { min: number; max: number; sky: string }>();
+  private prices = new Map<string, number>();
+  private applicants: string[] = [];
+  constructor(private readonly towns: ReadonlyMap<string, TownPort>, private readonly names: () => string, private readonly maxPop = 480, seed = 1,
+    private readonly phonePerTown = 2) {
     this.wx = createSeededRng(seed * 7477 + 3);
+    this.ph = createSeededRng(seed * 9173 + 11);
   }
   private push(r: IlceRecord): void { this.log.push(r); if (this.log.length > LOG_MAX * 4) this.log.splice(0, this.log.length - LOG_MAX * 4); }
   private port(id: string): TownPort { return this.towns.get(id)!; }
@@ -252,8 +262,9 @@ export class IlceEngine {
     // İlçe pazarı
     if (day % 7 === 3) {
       const g = pick(rng, GOODS);
-      this.push({ type: 'pazar', day, item: g.item, unit: g.unit,
-        prices: T.map(t => ({ town: t.name, price: Math.max(1, Math.round(g.base * t.priceFactor * (0.92 + rng() * 0.16))) })) });
+      const prices = T.map(t => ({ town: t.name, price: Math.max(1, Math.round(g.base * t.priceFactor * (0.92 + rng() * 0.16))) }));
+      this.push({ type: 'pazar', day, item: g.item, unit: g.unit, prices });
+      this.prices.set(g.item, prices[0]!.price);
     }
     // İlçe gazetesi
     const items = T.map(t => ({ town: t.name, text: this.port(t.id).headline(day) })).filter((x): x is { town: string; text: string } => !!x.text);
@@ -262,8 +273,29 @@ export class IlceEngine {
     if (day % 7 === 6) this.league(day, ev);
     if (day % 7 === 5) this.jobAd(day, ev);
     if (day % 30 === 20) this.loan(day, ev);
+    this.phones(day);
     return ev;
   }
+
+  /** Telefon günü: her kasabadan phonePerTown kişi, kendi hayatından 2–4 istek */
+  private phones(day: number): void {
+    const r = this.ph, names = ILCE_TOWNS.map(t => t.name);
+    for (const t of ILCE_TOWNS) {
+      const people = this.port(t.id).living().filter(p => (p.age ?? 30) >= 14 && p.job !== 'Çocuk');
+      if (!people.length) continue;
+      const ppl = people.map(p => ({ name: p.name, job: p.job, age: p.age ?? 30 }));
+      for (let i = 0; i < this.phonePerTown; i++) {
+        const who = ppl[Math.floor(r() * ppl.length)]!;
+        const weather = this.today.get(t.name) ?? null;
+        const reqs = phoneDay(r, day, who, { town: t.name, towns: names, people: ppl, weather, closed: this.closed.has(t.id),
+          prices: this.prices, applicants: this.applicants });
+        this.phoneLog.push({ type: 'telefon', day, wd: weekday(day), town: t.name, who: who.name, age: who.age, job: who.job, weather, reqs });
+      }
+    }
+    if (this.phoneLog.length > PHONE_MAX) this.phoneLog.splice(0, this.phoneLog.length - PHONE_MAX);
+  }
+
+  getPhoneLog(): readonly PhoneRecord[] { return this.phoneLog; }
 
   private weather(day: number, ev: IlceEvent[]): void {
     const r = this.wx, mo = monthOf(day);
@@ -286,6 +318,7 @@ export class IlceEngine {
       return { town: t.name, min, max, sky, amount };
     });
     this.push({ type: 'hava', day, date: dateOf(day), season: SEASON_OF[mo]!, towns });
+    this.today = new Map(towns.map(x => [x.town, { min: x.min, max: x.max, sky: x.sky }]));
   }
 
   private league(day: number, ev: IlceEvent[]): void {
@@ -331,6 +364,7 @@ export class IlceEngine {
     if (!applicants.length) return;
     const hired = applicants[Math.floor(r() * applicants.length)]!;
     this.push({ type: 'ilan', day, town: town.name, job, salary, hours, applicants, hired });
+    this.applicants = applicants;
     ev.push({ kind: 'ilce-ilan', summary: `${town.name}'ta ${job} ilanına ${applicants.length} kişi başvurdu; ${hired} işe alındı.` });
   }
 

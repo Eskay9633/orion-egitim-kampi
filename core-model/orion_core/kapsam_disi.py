@@ -79,6 +79,10 @@ def _ask_templates(rng: random.Random) -> list[str]:
         # komutu olmayan silme ve değiştirme (Orion yalnız ekler ve listeler)
         f"takvimden {ev} etkinliğini sil", f"{ev} etkinliğini takvimden kaldır", f"alışveriş listemden {item} çıkar",
         f"listemdeki her şeyi temizle", f"{ev} saatini değiştir",
+        # karşıt çiftler (3. deneme hata tablosu): liste/hesap/takvim sözcükleri ama Orion'un işi değil
+        f"{song} şarkısını çalma listeme ekle", f"{gen} listeme {song} ekle", f"çalma listemden {song} çıkar",
+        f"saat kaç", f"şu an saat kaç oldu", f"bugün haftanın kaçıncı günü", f"ay sonuna kaç gün kaldı",
+        f"{ven} için yarın akşam {n} kişilik masa ayırt", f"{ven} için bu akşam yer ayırtır mısın",
         # şakalaşma ve gündelik sohbet
         f"bana bir fıkra anlat", f"canım çok sıkılıyor", f"sence bugün ne yapsam", f"en sevdiğin renk ne",
         f"bana moral ver", f"bugün nasılsın",
@@ -109,10 +113,10 @@ def _abl(name: str) -> str:
 
 def uslup(rng: random.Random, s: str, args: dict | None = None, fold_ok: bool = True) -> str:
     """Gerçek cümlelerin dağınıklığı: bağlam, küçük harf, noktalama, Türkçe harfsiz yazım, yazım hatası."""
+    q = any(w in s.split() for w in ("mı", "mi", "mu", "mü", "ne", "nasıl", "kaç", "nerede", "hangi", "neler", "hangisi"))
     if rng.random() < 0.3:
-        s = rng.choice(CONTEXT) + s
+        s = rng.choice(CONTEXT if q else [c for c in CONTEXT if c != "acaba "]) + s
     if rng.random() < 0.25:
-        q = any(w in s.split() for w in ("mı", "mi", "mu", "mü", "ne", "nasıl", "kaç", "nerede", "hangi", "neler", "hangisi"))
         s = s + rng.choice(["?", "?", " ya"] if q else ["", " lütfen", " bakalım", " ya"])
     if rng.random() < 0.2:
         s = roughen(rng, s, args or {})
@@ -184,8 +188,17 @@ def gunluk_example(rng: random.Random) -> tuple[str, str, dict]:
     return "calendar.add", uslup(rng, tr, {"t": ev, "d": dt, "c": ct}, fold_ok=False), args
 
 
+# Telefon günü (2026-12-04): ailenin yarısı simülasyonun telefon defterinden (kurgu_telefon.py) gelir; defter yoksa kalıplar
+TELEFON_SHARE = 0.5
+
+
 def kapsam_example(rng: random.Random) -> tuple[str, str, dict]:
-    """(komut, cümle, argümanlar). %60 kapsam dışı → ask; %40 Orion'un kendi işinin gündelik söyleyişi."""
+    """(komut, cümle, argümanlar). Yarısı telefon defteri; kalanın %60'ı kapsam dışı → ask, %40'ı Orion'un kendi işi."""
+    if rng.random() < TELEFON_SHARE:
+        from .kurgu_telefon import telefon_example
+        ex = telefon_example(rng)
+        if ex:
+            return ex
     if rng.random() < 0.6:
         tr = uslup(rng, rng.choice(_ask_templates(rng)))
         return "ask", tr, {"question": tr}

@@ -16,6 +16,13 @@ Yassıtaş; altı kasaba aynı fazda ilerler, her kasabanın halkı ilçe tohumu
 hava ve mevsim (kar/sel yolu kapatır, sefer iptal), ilçe futbol ligi (180 günde bir sezon), iş ilanları, kooperatif kredisi (basit faiz);
 nöbetçi eczane sırası ve hastane sabit kuraldır.
 
+**Telefon günü (2026-12-04).** `src/core/ilce/telefon.ts`: her gün her kasabadan iki kişi telefonuna (asistanına) 2–4
+istek söyler; istekler kişinin hayatından doğar: evde biten şey, yaklaşan randevu, pazar fiyatıyla hesap, iş başvurusu
+sonrası e-posta, soğukta kombi, sevdiği şarkı, gittiği lokanta. Asistanın işi olanlar (liste, takvim, hatırlatıcı, hesap,
+e-posta, alarm listesi) ile olmayanlar (çalma listesi, müzik, masa ayırtma, ev cihazı, saat sorusu, film, taksi, hava)
+aynı günde karşıt çift kurar. Kayıt yalnız anlamı tutar (ilçe kaydında `telefon`); cümleye çeviri
+`core-model/orion_core/kurgu_telefon.py`. Ayrı rng akışıdır: eski kayıtlar birebir aynı kalır.
+
 `kurgu-verisi` iş akışı günde iki kez uzun koşar: 2 paralel iş, her biri ~5 saat boyunca 3'er ilçeyi aynı anda kurar
 (4 yıllık tarih), her ilçeyi hemen soru-cevaba çevirip havuza ekler (`kurgu.py --rows-out`), sonunda havuzdan pay
 kurallarıyla seçip `diyalog-kurgu` (eğitim seti) ve `kurgu-havuz` (bütün havuz) Release'lerine koyar. İlçe tohumu

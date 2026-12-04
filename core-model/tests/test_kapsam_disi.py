@@ -14,7 +14,8 @@ EX = [kapsam_example(random.Random(s)) for s in range(1500)]
 def test_examples_valid_and_only_known_targets():
     c = Counter(cmd for cmd, _, _ in EX)
     # Yeni komut ya da alan yok: kapsam dışı → ask; gündelik söyleyiş yalnız Orion'un kendi işleri
-    assert set(c) == {"ask", "mail.check", "reminder.list", "note.write", "note.search", "calc.eval", "calendar.add"}, c
+    assert set(c) == {"ask", "mail.check", "reminder.list", "note.write", "note.search", "calc.eval", "calendar.add",
+                      "reminder.set"}, c
     assert 0.5 < c["ask"] / len(EX) < 0.7
     for cmd, tr, args in EX:
         validate_request({"v": 1, "id": "t", "cmd": cmd, "args": args})
@@ -24,7 +25,9 @@ def test_examples_valid_and_only_known_targets():
         # kopyalanan argümanlar cümlede aynen geçer (yazım hatası argümana dokunmaz)
         for k in ("query", "text", "title"):
             if k in args:
-                assert args[k] in tr, (args, tr)
+                # hatırlatıcı metni mastar ("ilaç almak"), cümlede belirtme hâliyle geçer ("ilaç almayı")
+                want = args[k][:-1] if cmd == "reminder.set" else args[k]
+                assert want in tr, (args, tr)
         for t in args.get("tags", []):
             assert t in tr, (args, tr)
 
@@ -35,7 +38,7 @@ def test_calc_words_match_expression():
     for cmd, tr, args in EX:
         if cmd == "calc.eval":
             a, b = (int(x) for x in re.split(r"[-+*/]", args["expr"]))
-            assert num_words(a) in tr and num_words(b) in tr, (tr, args)
+            assert all(str(x) in tr or num_words(x) in tr for x in (a, b)), (tr, args)
 
 
 def test_default_off_keeps_stream_unchanged():

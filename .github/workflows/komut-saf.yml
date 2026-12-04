@@ -10,6 +10,9 @@ name: komut-saf
 # "komutsuz cümle" payı öğretiyordu. Tek değişken bu pay; diğer her şey 1. denemeyle aynı.
 # 3. deneme (2026-12-04): aynı %15 pay; ailenin %40'ı artık Orion'un kendi işlerinin gündelik söyleyişi (liste ekle/oku,
 # takvime ekle, sözle hesap, e-posta, alarm). Deneme 2: MASSIVE yanlış iş %47 → %30, xSID %32,5 → %28,7.
+# 4. deneme (2026-12-04, sahip: "önce simülasyonu geliştir, veriyi oradan al"): ailenin yarısı simülasyonun telefon defterinden
+# (kasabalının telefon günü; kurgu_telefon.py) ve karşıt çiftler (çalma listesi ≠ alışveriş listesi, masa ≠ takvim,
+# saat kaç ≠ hesap). Deneme 3: MASSIVE %29,9, xSID %24,4.
 on:
   workflow_dispatch:
     inputs:
