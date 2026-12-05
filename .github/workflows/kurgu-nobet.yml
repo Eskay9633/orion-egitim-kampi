@@ -34,7 +34,8 @@ jobs:
         run: |
           API="repos/$R/actions/workflows/kurgu.yml/runs?per_page=30"
           ACIK=$(gh api "$API" -q '[.workflow_runs[] | select(.status != "completed" and .event != "push")] | length')
-          if [ "$ACIK" -gt 0 ]; then echo "kurgu koşusu sürüyor/bekliyor ($ACIK); dokunulmadı"; exit 0; fi
+          # İstek dosyası (push): çalışan koşu olsa da sıraya alınır (kurgu kuyruğu tek bekleyen tutar)
+          if [ "$ACIK" -gt 0 ] && [ "${{ github.event_name }}" != "push" ]; then echo "kurgu koşusu sürüyor/bekliyor ($ACIK); dokunulmadı"; exit 0; fi
           SON=$(gh api "$API" -q '[.workflow_runs[] | select(.event != "push")][0].created_at // ""')
           echo "son uzun koşu: ${SON:-yok}"
           if [ -n "$SON" ] && [ "${{ github.event_name }}" != "push" ]; then

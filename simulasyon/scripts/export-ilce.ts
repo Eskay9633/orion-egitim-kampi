@@ -126,7 +126,7 @@ for (let D = start; D < start + count; D++) {
     bus: BUS, hospital: HOSPITAL, budget: BUDGET, road: ROAD, league: LEAGUE, coop: COOP,
     alt: Object.fromEntries(ILCE_TOWNS.map((t) => [t.name, ALT_DIFF[t.id]])),
     log: ilce.getLog(),
-    telefon: ilce.getPhoneLog(), mesaj: ilce.getMessageLog(), asistan: ilce.getAssistantLog(),
+    telefon: ilce.getPhoneLog(), mesaj: ilce.getMessageLog(), asistan: ilce.getAssistantLog(), yasam: ilce.getLifeLog(),
   }) + '\n');
   console.log(`ilçe ${D}: ${towns.map((T, i) => `${T.name} ${T.popStart}→${popEnd[i]}`).join(', ')} (${Math.round((Date.now() - t0) / 1000)} sn)`);
 }

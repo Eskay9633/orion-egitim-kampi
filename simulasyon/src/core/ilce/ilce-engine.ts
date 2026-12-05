@@ -26,6 +26,7 @@ import { createSeededRng } from '../rng/seeded-rng.js';
 import { PhoneRecord, phoneDay, weekday } from './telefon.js';
 import { MesajRecord, messageDay } from './mesaj.js';
 import { AsistanRecord, AsistanSim } from './asistan.js';
+import { Obj, YasamRecord, YasamSim } from './yasam.js';
 
 export interface IlceTown {
   readonly id: string; readonly name: string; readonly km: number; readonly center: boolean;
@@ -53,6 +54,7 @@ const LOG_MAX = 4000;
 const PHONE_MAX = 6000;
 const MSG_MAX = 6000;
 const ASIS_MAX = 8000;
+const YASAM_MAX = 8000;
 
 // ------------------------------------------------------------------ hava, lig, iş, kredi (2026-12-04)
 export const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'] as const;
@@ -186,12 +188,17 @@ export class IlceEngine {
   private readonly as: () => number;
   private readonly asistan = new AsistanSim();
   private asisLog: AsistanRecord[] = [];
+  // Kasaba yaşamı (2026-12-05: teyit, itiraz, hesap, kural, ödev, acil, kütüphane, metin): ayrı akış, ayrı kayıt
+  private readonly ya: () => number;
+  private readonly yasam = new YasamSim();
+  private yasamLog: YasamRecord[] = [];
   constructor(private readonly towns: ReadonlyMap<string, TownPort>, private readonly names: () => string, private readonly maxPop = 480, seed = 1,
     private readonly phonePerTown = 2) {
     this.wx = createSeededRng(seed * 7477 + 3);
     this.ph = createSeededRng(seed * 9173 + 11);
     this.zm = createSeededRng(seed * 6151 + 29);
     this.as = createSeededRng(seed * 4099 + 41);
+    this.ya = createSeededRng(seed * 5333 + 53);
   }
   private push(r: IlceRecord): void { this.log.push(r); if (this.log.length > LOG_MAX * 4) this.log.splice(0, this.log.length - LOG_MAX * 4); }
   private port(id: string): TownPort { return this.towns.get(id)!; }
@@ -291,6 +298,7 @@ export class IlceEngine {
     this.phones(day);
     this.messages(day);
     this.assistant(day);
+    this.life(day);
     return ev;
   }
 
@@ -352,6 +360,41 @@ export class IlceEngine {
   }
 
   getAssistantLog(): readonly AsistanRecord[] { return this.asisLog; }
+
+  /** Günün olayları söylenti/yazma kaynağı olarak (yalnız okunur) */
+  private todays(day: number): Obj[] {
+    const out: Obj[] = [];
+    for (let i = this.log.length - 1; i >= 0 && this.log[i]!.day === day; i--) {
+      const e = this.log[i]!;
+      if (e.type === 'ilan') out.push({ k: 'ilan', town: e.town, job: e.job, salary: e.salary, hours: e.hours });
+      else if (e.type === 'yol') out.push({ k: 'yol', town: e.town, cause: e.cause });
+      else if (e.type === 'lig') for (const m of e.matches) out.push({ k: 'lig', home: m.home, away: m.away, hg: m.hg, ag: m.ag });
+      else if (e.type === 'meclis') out.push({ k: 'meclis', town: e.winner, project: e.proposals.find(p => p.town === e.winner)?.project ?? 'park' });
+      else if (e.type === 'pazar') out.push({ k: 'pazar', item: e.item, unit: e.unit, town: e.prices[0]!.town, price: e.prices[0]!.price });
+    }
+    return out.reverse();
+  }
+
+  /** Kasaba yaşamı: söylentiler yayılır; her kasabadan phonePerTown + 1 konuşma */
+  private life(day: number): void {
+    const r = this.ya, names = ILCE_TOWNS.map(t => t.name), center = ILCE_TOWNS.find(t => t.center)!.name;
+    const events = this.todays(day);
+    this.yasam.spread(r, day, events, names);
+    const units = new Map(GOODS.map(g => [g.item, g.unit]));
+    for (const t of ILCE_TOWNS) {
+      const living = this.port(t.id).living();
+      const adults = living.filter(p => (p.age ?? 30) >= 14 && p.job !== 'Çocuk').map(p => ({ name: p.name, job: p.job, age: p.age ?? 30 }));
+      const children = living.filter(p => (p.age ?? 30) >= 7 && (p.age ?? 30) <= 14).map(p => ({ name: p.name, job: p.job, age: p.age ?? 10 }));
+      for (let i = 0; i < this.phonePerTown + 1; i++) {
+        const rec = this.yasam.day(r, day, { town: t.name, towns: names, center, adults, children, events, prices: this.prices, units,
+          closed: this.closed.get(t.id) ?? null });
+        if (rec) this.yasamLog.push(rec);
+      }
+    }
+    if (this.yasamLog.length > YASAM_MAX) this.yasamLog.splice(0, this.yasamLog.length - YASAM_MAX);
+  }
+
+  getLifeLog(): readonly YasamRecord[] { return this.yasamLog; }
 
   private weather(day: number, ev: IlceEvent[]): void {
     const r = this.wx, mo = monthOf(day);
