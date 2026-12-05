@@ -101,9 +101,15 @@ jobs:
           S=$(python -c "import json;print(json.load(open('core-model/work/run/status.json')).get('step',0))" 2>/dev/null || echo 0)
           echo "adım $S / $TOTAL_STEPS"
           if [ "$S" -ge "$TOTAL_STEPS" ]; then echo "done=true" >> "$GITHUB_OUTPUT"; else echo "done=false" >> "$GITHUB_OUTPUT"; fi
+      # 2026-12-05 (sahip: "çıkan veriyle komut beyni eğitimi yapalım, sonuçlar 22:30'da elimde olsun"): kapsam ailesi
+      # (Orion'un işi / işi değil, yarısı simülasyonun telefon defterinden, karşıt çiftler) bu eğitime de girer; üretilen
+      # cümle sınav cümlesine (MASSIVE/xSID) benzerse atılır (ORION_EXT_DATA çiti).
       - name: Eğit (kaldığı yerden, ~5 saat)
         if: steps.done.outputs.done != 'true'
         working-directory: core-model
+        env:
+          ORION_KAPSAM_FRAC: '0.15'
+          ORION_EXT_DATA: work/ext
         run: |
           python -m orion_core.train --out work/run --steps "$TOTAL_STEPS" --time-budget-min 290 --ext-data work/ext --ext-frac 0.07 --seed $((1234 + ${{ github.run_number }}))
           cat work/run/status.json

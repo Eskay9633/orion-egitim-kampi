@@ -3,3 +3,4 @@
 2026-11-28T01:11:01Z v2: sıfırdan, yeni veri seti, hedef 560000
 2026-11-29T23:37:36Z Tur 27: a537836'dan devam (ölçülen açıklar: coin/yol genellemesi, hatırlatıcı mastarı, Tur 27 ailesi, plan verisi); hedef 770000 (30 Kasım 21:00 TSİ)
 2026-11-30T15:22:58Z Tur 28: 770000'den devam (MASSIVE yanlış işleri: nadir sözcük/sohbet→ask, desteklenmeyen istek, gönderen adı, sözle sayı, metinsiz hatırlat→sayaç); hedef 1300000 (1 Aralık 22:30 TSİ rapor)
+2026-12-05T00:50Z Simülasyon verisi: 1300000'den devam, kapsam ailesi %15 (telefon defteri + karşıt çiftler); hedef 1500000 (5 Aralık 22:30 TSİ rapor)
