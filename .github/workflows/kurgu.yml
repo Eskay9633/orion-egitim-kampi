@@ -8,9 +8,9 @@ name: kurgu-verisi
 # 2026-12-04 (sahibin isteği: "simülasyon uzun çalışsın, günde 2 kere; kasabalar kurulsun, ilçe olsun, nüfus artsın"):
 # Günde iki uzun koşu. Her koşuda 2 paralel iş, her iş ~5 saat boyunca İLÇE üretir (merkez + 5 kasaba aynı anda,
 # 4 yıllık tarih, otobüs/göç/meclis/pazar/gazete; ilçe dışından göçle nüfus artar). Her ilçe hemen soru-cevaba
-# çevrilir ve pay kurallarıyla en çok 6000 satırlık bir havuz parçası olur; ham kasaba dosyası (ilçe başına ~200 MB)
+# çevrilir ve pay kurallarıyla en çok 9000 satırlık bir havuz parçası olur; ham kasaba dosyası (ilçe başına ~200 MB)
 # saklanmaz. Sonra yayın işi bütün parçaları + sabit kasaba-egitim setini birleştirir:
-#   - diyalog-kurgu: eğitime giden seçilmiş set (40 000 satır, tür/aile payları; Kaggle bunu indirir)
+#   - diyalog-kurgu: eğitime giden seçilmiş set (80 000 satır, tür/aile payları; Kaggle bunu indirir)
 #   - kurgu-havuz: koşunun bütün havuzu (eğitime kendiliğinden girmez; ileride daha büyük set için)
 # GitHub barındırılan işi en çok 6 saat sürer; bu yüzden "9 saat" tek iş değil, iki paralel iş × ~5 saattir.
 # Tohum: ilçe = 1 000 000 + çalıştırma no × 1000 + parça × 500 + sıra (kasaba tohumu = ilçe × 8 + sıra).
@@ -29,7 +29,7 @@ on:
     branches: [main]
     paths: ['kurgu/kasaba-egitim.jsonl.gz', 'core-model/orion_core/kurgu.py', 'core-model/orion_core/kurgu_borsa.py',
             'core-model/orion_core/kurgu_k2.py', 'core-model/orion_core/kurgu_ilce.py',
-            'core-model/orion_core/dilbilgisi.py', 'core-model/orion_core/kurgu_asistan.py', 'core-model/orion_core/kurgu_disari.py', 'core-model/orion_core/kurgu_yasam.py', 'simulasyon/**', '.github/workflows/kurgu.yml']
+            'core-model/orion_core/dilbilgisi.py', 'core-model/orion_core/kurgu_asistan.py', 'core-model/orion_core/kurgu_disari.py', 'core-model/orion_core/kurgu_yasam.py', 'core-model/orion_core/kurgu_soz.py', 'core-model/orion_core/kurgu_oyun.py', 'core-model/orion_core/kurgu_gun.py', 'simulasyon/**', '.github/workflows/kurgu.yml']
 
 permissions:
   contents: write
@@ -79,7 +79,7 @@ jobs:
             while [ $SECONDS -lt $END ]; do
               D=$((1000000 + ${{ github.run_number }} * 1000 + ${{ matrix.parca }} * 500 + j * 160 + i))
               node --max-old-space-size=4096 /tmp/ilce.mjs /tmp/w/k$j.jsonl /tmp/w/i$j.jsonl $D 1 $FAZ || { echo "::warning::ilçe $D kurulamadı"; i=$((i+1)); continue; }
-              python -m orion_core.kurgu /tmp/w/k$j.jsonl - --ilce /tmp/w/i$j.jsonl --rows-out ../havuz/ilce-$D.jsonl.gz --rows-max 6000 --seed $D $K \
+              python -m orion_core.kurgu /tmp/w/k$j.jsonl - --ilce /tmp/w/i$j.jsonl --rows-out ../havuz/ilce-$D.jsonl.gz --rows-max 9000 --seed $D $K \
                 || echo "::warning::ilçe $D soru-cevaba çevrilemedi"
               gzip -c /tmp/w/i$j.jsonl > ../ilce-kayit/ilce-$D.jsonl.gz
               rm -f /tmp/w/k$j.jsonl /tmp/w/i$j.jsonl
@@ -119,7 +119,7 @@ jobs:
           pip install -r core-model/requirements.txt
       - name: Test
         working-directory: core-model
-        run: python -m pytest -q tests/test_kurgu.py tests/test_kurgu_k2.py tests/test_kurgu_ilce.py tests/test_kurgu_ilce_yeni.py tests/test_kurgu_sohbet.py tests/test_kurgu_zoe.py tests/test_kurgu_telefon.py tests/test_kurgu_asistan.py tests/test_kurgu_disari.py tests/test_kurgu_yasam.py
+        run: python -m pytest -q tests/test_kurgu.py tests/test_kurgu_k2.py tests/test_kurgu_ilce.py tests/test_kurgu_ilce_yeni.py tests/test_kurgu_sohbet.py tests/test_kurgu_zoe.py tests/test_kurgu_telefon.py tests/test_kurgu_asistan.py tests/test_kurgu_disari.py tests/test_kurgu_yasam.py tests/test_kurgu_soz.py tests/test_kurgu_oyun.py tests/test_kurgu_gun.py
       # 2026-11-30: okul dersleri kütüphane metniyle birleşir (yalnız lisansı doğrulanmış eserler; kutuphane-metin)
       - name: Kütüphane metinleri
         run: |
@@ -164,7 +164,7 @@ jobs:
           gh release view diyalog-kurgu >/dev/null 2>&1 || gh release create diyalog-kurgu --prerelease --title "Diyalog: kurgu kasaba" --notes "$NOTES"
           gh release edit diyalog-kurgu --notes "$NOTES"
           gh release upload diyalog-kurgu kurgu-out/kurgu.jsonl.gz kurgu-out/kurgu.json --clobber
-          NOTES3="Uzun koşu havuzu (eğitime kendiliğinden girmez): son koşunun bütün ilçelerinden pay kurallarıyla seçilmiş soru-cevap parçaları (ilçe başına en çok 6000) ve ham ilçe kayıtları. ${OZET}. Lisans orion-kendi, kişisel veri yok."
+          NOTES3="Uzun koşu havuzu (eğitime kendiliğinden girmez): son koşunun bütün ilçelerinden pay kurallarıyla seçilmiş soru-cevap parçaları (ilçe başına en çok 9000) ve ham ilçe kayıtları. ${OZET}. Lisans orion-kendi, kişisel veri yok."
           gh release view kurgu-havuz >/dev/null 2>&1 || gh release create kurgu-havuz --prerelease --title "Kurgu: uzun koşu havuzu" --notes "$NOTES3"
           gh release edit kurgu-havuz --notes "$NOTES3"
           gh release upload kurgu-havuz kurgu-out/kurgu-havuz.jsonl.gz kurgu-out/ilceler.jsonl.gz kurgu-out/kurgu.json --clobber

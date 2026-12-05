@@ -12,6 +12,8 @@
  *  - acil: elektrik kesintisi, sel, yangın, yaşlının düşmesi; hastane uzaklığı ilçe kuralından.
  *  - kutuphane: her kasabanın kütüphane kataloğu (kurgu kitaplar), kişinin okudukları ve sevdiği türler; ödünç/iade.
  *  - metin: meclis tutanağı, kredi sözleşmesi, iş ilanı metni üzerine soru (kayıt yalnız hangi belge; belge logda).
+ *  - oyun: gazetenin bulmaca köşesi / kahvehane oyun gecesi (karışık harf, harf sayma, kelime zinciri, mantık ve sıralama
+ *    bulmacası, kategori); oyuncular kasabalılar, bulmaca tohumdan Python'da kurulur ve kodla tek çözümlü olduğu denetlenir.
  * Ayrı rng akışı: eski kayıtların sırası değişmez. Kişiler, kitaplar ve olaylar KURGU.
  */
 import { weekday } from './telefon.js';
@@ -171,6 +173,10 @@ export class YasamSim {
       if (take) { take.out = who.name; take.due = day + LOAN_DAYS; }
       return { ...base, sys: 'kutuphane', v: { op, likes: rd.likes, read: rd.read.slice(-3), books: view, took: take?.title ?? null, due: take ? day + LOAN_DAYS : null } };
     }
-    return { ...base, sys: 'metin', v: { doc: pick(r, ['meclis', 'kredi', 'ilan']), ask: int(r, 0, 5) } };
+    if (x < 0.92) return { ...base, sys: 'metin', v: { doc: pick(r, ['meclis', 'kredi', 'ilan']), ask: int(r, 0, 5) } };
+    // Oyun (2026-12-05): gazetenin bulmaca köşesi ve kahvehanede oyun gecesi; bulmaca Python'da tohumdan kurulur
+    const players: string[] = [];
+    while (players.length < Math.min(4, ctx.adults.length)) { const n = pick(r, ctx.adults).name; if (!players.includes(n)) players.push(n); }
+    return { ...base, sys: 'oyun', v: { kind: pick(r, ['anagram', 'harf', 'zincir', 'mantik', 'sira', 'kategori']), seed: int(r, 1, 1_000_000_000), players } };
   }
 }

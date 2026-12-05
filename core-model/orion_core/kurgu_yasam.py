@@ -60,7 +60,8 @@ def _hm(m: int) -> str:
 
 
 def _cap(s: str) -> str:
-    return s[:1].upper() + s[1:]
+    """Türkçe büyük harf: i → İ (str.upper 'I' yapar), ı → I"""
+    return s[:1].replace("i", "İ").upper() + s[1:]
 
 
 def _last(d: dict, typ: str, day: int, pred=lambda e: True) -> dict | None:
@@ -143,7 +144,7 @@ def teyit_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
                             "kaynağı belli olmayan bir söylentiyi gerçek gibi aktarmayayım."])
             out.append(_row(ctx, [(q, a)], "teyit-kaynaksiz"))
         elif src == claim:
-            a = f"Doğru; {LABEL[src['k']]} da bunu söylüyor. " + ev_text(src).split(": ", 1)[1]
+            a = f"Doğru; {LABEL[src['k']]} bunu doğruluyor: " + ev_text(src).split(": ", 1)[1]
             out.append(_row(ev_text(src), [(q, a)], "teyit-dogru"))
         else:
             a = (f"Tam öyle değil: {LABEL[src['k']]} kaynağına göre {truth(src, claim)}. Söylenti aktarılırken "
@@ -239,7 +240,7 @@ def sepet(v: dict) -> tuple[str, str, str]:
                 qs[i["item"]] -= 1
                 t -= i["price"]
         if t <= budget:
-            cut = [f"{i['item']} {i['qty'] - qs[i['item']]} {QTY.get(i['unit'], i['unit'])}" for i in items if qs[i["item"]] < i["qty"]]
+            cut = [f"{i['item']} miktarını {i['qty'] - qs[i['item']]} {QTY.get(i['unit'], i['unit'])}" for i in items if qs[i["item"]] < i["qty"]]
             a += f" {_cap(', '.join(cut))} azaltırsan {tl(t)} TL olur, bütçeye sığar."
         else:
             a += " Her kalemden birer tane alsan bile sığmıyor; bir kalemi listeden çıkarman gerekir."
@@ -558,12 +559,15 @@ def metin_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
 
 # ------------------------------------------------------------------
 
-def yasam_rows(d: dict, rng: random.Random) -> list[dict]:
-    by: dict[str, list[dict]] = {}
+def yasam_rows(d: dict, rng: random.Random, vary_p: float = 0.6) -> list[dict]:
+    """Her kayıt kendi kişisinin ağzıyla: kullanıcı sözü yaşa göre farklı söylenir (kurgu_soz; cevap değişmez)"""
+    from .kurgu_soz import vary_row
+    fns = {"teyit": teyit_rows, "itiraz": itiraz_rows, "hesap": hesap_rows, "kural": kural_rows, "odev": odev_rows,
+           "acil": acil_rows, "kutuphane": kutuphane_rows, "metin": metin_rows}
+    out = []
     for r in d.get("yasam") or []:
-        by.setdefault(r["sys"], []).append(r)
-    return (teyit_rows(d, by.get("teyit", []), rng) + itiraz_rows(d, by.get("itiraz", []), rng)
-            + hesap_rows(d, by.get("hesap", []), rng) + kural_rows(d, by.get("kural", []), rng)
-            + odev_rows(d, by.get("odev", []), rng) + acil_rows(d, by.get("acil", []), rng)
-            + kutuphane_rows(d, by.get("kutuphane", []), rng) + metin_rows(d, by.get("metin", []), rng))
-
+        fn = fns.get(r["sys"])
+        if fn:
+            age = (r.get("who") or {}).get("age")
+            out += [vary_row(x, age, rng, vary_p) for x in fn(d, [r], rng)]
+    return out

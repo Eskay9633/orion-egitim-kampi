@@ -28,6 +28,8 @@ from .kurgu_sohbet import sohbet_rows
 from .kurgu_zoe import zoe_rows
 from .kurgu_asistan import asistan_rows
 from .kurgu_disari import disari_rows
+from .kurgu_gun import gun_rows
+from .kurgu_oyun import oyun_rows
 from .kurgu_yasam import yasam_rows
 
 SOURCE = "kurgu-kasaba"
@@ -45,7 +47,9 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # 2026-12-05: kasaba yaşamı (kurgu_yasam.py; sahibin isteği "hepsini yap"): teyit, itiraz, hesap, kural,
                 # ödev, acil, kütüphane, metin
                 "teyit": 0.04, "itiraz": 0.04, "hesap": 0.05, "kural": 0.03, "odev": 0.03, "acil": 0.02,
-                "kutuphane": 0.03, "metin": 0.03}
+                "kutuphane": 0.03, "metin": 0.03,
+                # 2026-12-05 (2): kelime/yap-boz oyunları (kurgu_oyun.py) ve bağlı çok işli gün konuşmaları (kurgu_gun.py)
+                "oyun": 0.03, "gun": 0.04}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -571,6 +575,8 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += asistan_rows(d, rng)  # asistan: üslup, hafıza, netleştirme, ton, kavanoz
             rows += disari_rows(d, rng)  # canlı/ilçe dışı soru: uydurma yok, internetten bakmayı öner
             rows += yasam_rows(d, rng)  # teyit, itiraz, hesap, kural, ödev, acil, kütüphane, metin
+            rows += oyun_rows(d, rng)  # anagram, harf, zincir, kategori, mantık, sıra (doğrulanabilir akıl yürütme)
+            rows += gun_rows(d, rng)  # aynı kişi aynı gün: otobüs → hava → pazar, önceki söze gönderme
     return rows
 
 
@@ -614,7 +620,7 @@ def select(rows: list[dict], limit: int, rng: random.Random) -> tuple[list[dict]
     return kept, per, fam
 
 
-def build(src: Path, out: Path | None, limit: int = 40000, seed: int = 11, texts_path: Path | None = None,
+def build(src: Path, out: Path | None, limit: int = 80000, seed: int = 11, texts_path: Path | None = None,
           ilce: Path | None = None, rows_in: list[Path] | None = None, rows_out: Path | None = None, rows_max: int = 0) -> dict:
     """out=None: seçim yapılmaz (uzun koşuda ilçe ilçe havuza yazmak için rows_out ile kullanılır)."""
     rng = random.Random(seed)
@@ -647,7 +653,7 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Kurgu kasaba diyalogları")
     ap.add_argument("src")
     ap.add_argument("out", help="seçilmiş eğitim dosyası; '-' ise seçim yapılmaz (yalnız --rows-out)")
-    ap.add_argument("--limit", type=int, default=40000)  # 2026-12-03: 20000 → 26000; 2026-12-04: uzun koşu havuzu için → 40000
+    ap.add_argument("--limit", type=int, default=80000)  # 2026-12-03: 20000 → 26000; 2026-12-04: → 40000; 2026-12-05: → 80000
     ap.add_argument("--kutuphane", help="kutuphane.py çıktısı (kutuphane.jsonl.gz); yoksa ders soruları üretilmez")
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--stats")

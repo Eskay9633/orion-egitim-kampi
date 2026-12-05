@@ -65,7 +65,7 @@ def _row(ctx: str | None, turns: list[tuple[str, str]], kind: str) -> dict | Non
 
 
 def _cap(s: str) -> str:
-    return s[:1].upper() + s[1:]
+    return s[:1].replace("i", "İ").upper() + s[1:]  # Türkçe: i → İ
 
 
 # ------------------------------------------------------------------ bilgi: otobüs hattı, hava, pazar

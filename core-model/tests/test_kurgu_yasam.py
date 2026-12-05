@@ -51,7 +51,7 @@ def test_right_claim_is_confirmed():
 def test_basket_arithmetic_and_fix():
     items = [{"item": "balık", "unit": "kg", "price": 170, "qty": 3}, {"item": "elma", "unit": "kg", "price": 30, "qty": 2}]
     _, _, a = sepet({"items": items, "budget": 350})
-    assert "Toplam 570 TL" in a and "220 TL eksik" in a and "Balık 2 kilo" in a and "230 TL olur" in a
+    assert "Toplam 570 TL" in a and "220 TL eksik" in a and "Balık miktarını 2 kilo azaltırsan" in a and "230 TL olur" in a
     _, _, a = sepet({"items": items, "budget": 600})
     assert "yeter" in a and "30 TL artar" in a
 

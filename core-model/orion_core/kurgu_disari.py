@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import random
 
+from .kurgu_soz import vary_row
+
 from .kurgu_asistan import _row, answer, ask_fact, fact_line
 
 # Gerçek büyük şehirler: ilçe dışı (kurgu ilçenin kasabaları bunlarla çakışmaz)
@@ -105,4 +107,6 @@ def disari_rows(d: dict, rng: random.Random, p: float = 0.5) -> list[dict]:
             got = _found(rng.choice(["doviz", "altin", "spor"]), rng)
             web, q, a = got
             out.append(_row(ctx + " " + web, [(q, "Bulduğum bilgiye göre " + a[:1].lower() + a[1:])], "disari-bulunan"))
+        if out and out[-1] and out[-1]["kind"].startswith(("disari-canli", "disari-dis")):
+            out[-1] = vary_row(out[-1], (r.get("who") or {}).get("age"), rng, 0.6)  # kişinin ağzıyla
     return [x for x in out if x]
