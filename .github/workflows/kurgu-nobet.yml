@@ -1,0 +1,42 @@
+name: kurgu-nobet
+
+# Nöbet (2026-12-05, sahibin isteği: "zinciri kur"): kurgu-verisi'nin 01:23 zamanlı koşusu iki gece üst üste hiç
+# başlamadı, 13:23 koşusu da 0–6 saat gecikti (GitHub zamanlayıcısı; neden doğrulanmadı). Uzun koşu artık tek bir
+# zamana bağlı değil: bu iş her saat bakar. Son uzun koşu (zamanlı ya da elle) 11 saatten eskiyse ve sırada/
+# çalışan kurgu koşusu yoksa yenisini başlatır. Böylece günde ~2 uzun koşu sürer; bir saat atlansa sonraki yakalar.
+# Push sınamaları (kısa, yayınlamaz) sayılmaz.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: kurgu-nobet
+  cancel-in-progress: true
+
+jobs:
+  bak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+    steps:
+      - name: Son uzun koşu
+        run: |
+          API="repos/$R/actions/workflows/kurgu.yml/runs?per_page=30"
+          ACIK=$(gh api "$API" -q '[.workflow_runs[] | select(.status != "completed")] | length')
+          if [ "$ACIK" -gt 0 ]; then echo "kurgu koşusu sürüyor/bekliyor ($ACIK); dokunulmadı"; exit 0; fi
+          SON=$(gh api "$API" -q '[.workflow_runs[] | select(.event != "push")][0].created_at // ""')
+          echo "son uzun koşu: ${SON:-yok}"
+          if [ -n "$SON" ]; then
+            YAS=$(( ( $(date -u +%s) - $(date -u -d "$SON" +%s) ) / 3600 ))
+            echo "yaşı: $YAS saat"
+            if [ "$YAS" -lt 11 ]; then exit 0; fi
+          fi
+          gh workflow run kurgu.yml -R "$R" --ref main
+          echo "kurgu-verisi başlatıldı" >> "$GITHUB_STEP_SUMMARY"

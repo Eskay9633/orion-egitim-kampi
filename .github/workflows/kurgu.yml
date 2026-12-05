@@ -23,8 +23,8 @@ on:
       faz:
         description: 'İlçe başına faz (4 faz = 1 gün; 5760 = 4 yıl)'
         default: '5760'
-  schedule:
-    - cron: '23 1,13 * * *'
+  # 2026-12-05: zamanlama kurgu-nobet.yml'de (her saat bakar, 11 saatte bir başlatır); burada ayrı cron yok,
+  # ikisi birden tetiklerse koşular arka arkaya dizilirdi.
   push:
     branches: [main]
     paths: ['kurgu/kasaba-egitim.jsonl.gz', 'core-model/orion_core/kurgu.py', 'core-model/orion_core/kurgu_borsa.py',
