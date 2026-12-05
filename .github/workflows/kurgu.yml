@@ -29,7 +29,7 @@ on:
     branches: [main]
     paths: ['kurgu/kasaba-egitim.jsonl.gz', 'core-model/orion_core/kurgu.py', 'core-model/orion_core/kurgu_borsa.py',
             'core-model/orion_core/kurgu_k2.py', 'core-model/orion_core/kurgu_ilce.py',
-            'core-model/orion_core/dilbilgisi.py', 'simulasyon/**', '.github/workflows/kurgu.yml']
+            'core-model/orion_core/dilbilgisi.py', 'core-model/orion_core/kurgu_asistan.py', 'simulasyon/**', '.github/workflows/kurgu.yml']
 
 permissions:
   contents: write
@@ -119,7 +119,7 @@ jobs:
           pip install -r core-model/requirements.txt
       - name: Test
         working-directory: core-model
-        run: python -m pytest -q tests/test_kurgu.py tests/test_kurgu_k2.py tests/test_kurgu_ilce.py tests/test_kurgu_ilce_yeni.py tests/test_kurgu_sohbet.py tests/test_kurgu_zoe.py tests/test_kurgu_telefon.py
+        run: python -m pytest -q tests/test_kurgu.py tests/test_kurgu_k2.py tests/test_kurgu_ilce.py tests/test_kurgu_ilce_yeni.py tests/test_kurgu_sohbet.py tests/test_kurgu_zoe.py tests/test_kurgu_telefon.py tests/test_kurgu_asistan.py
       # 2026-11-30: okul dersleri kütüphane metniyle birleşir (yalnız lisansı doğrulanmış eserler; kutuphane-metin)
       - name: Kütüphane metinleri
         run: |

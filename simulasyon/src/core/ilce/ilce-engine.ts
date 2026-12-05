@@ -25,6 +25,7 @@ import { GOODS } from '../engines/market/market-engine.js';
 import { createSeededRng } from '../rng/seeded-rng.js';
 import { PhoneRecord, phoneDay, weekday } from './telefon.js';
 import { MesajRecord, messageDay } from './mesaj.js';
+import { AsistanRecord, AsistanSim } from './asistan.js';
 
 export interface IlceTown {
   readonly id: string; readonly name: string; readonly km: number; readonly center: boolean;
@@ -51,6 +52,7 @@ export const PROJECT_KINDS = ['yol onarımı', 'okul bahçesi', 'sağlık ocağ�
 const LOG_MAX = 4000;
 const PHONE_MAX = 6000;
 const MSG_MAX = 6000;
+const ASIS_MAX = 8000;
 
 // ------------------------------------------------------------------ hava, lig, iş, kredi (2026-12-04)
 export const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'] as const;
@@ -180,11 +182,16 @@ export class IlceEngine {
   private msgLog: MesajRecord[] = [];
   private wins: { day: number; towns: string[] } = { day: -1, towns: [] };
   private job: { day: number; job: string } | null = null;
+  // Kasabalının asistanı (2026-12-05: tarz, hafıza, netleştirme, ton, kavanoz): ayrı akış, ayrı kayıt
+  private readonly as: () => number;
+  private readonly asistan = new AsistanSim();
+  private asisLog: AsistanRecord[] = [];
   constructor(private readonly towns: ReadonlyMap<string, TownPort>, private readonly names: () => string, private readonly maxPop = 480, seed = 1,
     private readonly phonePerTown = 2) {
     this.wx = createSeededRng(seed * 7477 + 3);
     this.ph = createSeededRng(seed * 9173 + 11);
     this.zm = createSeededRng(seed * 6151 + 29);
+    this.as = createSeededRng(seed * 4099 + 41);
   }
   private push(r: IlceRecord): void { this.log.push(r); if (this.log.length > LOG_MAX * 4) this.log.splice(0, this.log.length - LOG_MAX * 4); }
   private port(id: string): TownPort { return this.towns.get(id)!; }
@@ -283,6 +290,7 @@ export class IlceEngine {
     if (day % 30 === 20) this.loan(day, ev);
     this.phones(day);
     this.messages(day);
+    this.assistant(day);
     return ev;
   }
 
@@ -322,6 +330,28 @@ export class IlceEngine {
   }
 
   getMessageLog(): readonly MesajRecord[] { return this.msgLog; }
+
+  /** Kasabalının asistanı: her kasabadan phonePerTown + 1 konuşma; kişinin tarzı, notları ve kavanozu günler boyu taşınır */
+  private assistant(day: number): void {
+    const r = this.as, names = ILCE_TOWNS.map(t => t.name), center = ILCE_TOWNS.find(t => t.center)!.name;
+    const adult = (p: Person) => (p.age ?? 30) >= 14 && p.job !== 'Çocuk';
+    const all = ILCE_TOWNS.flatMap(t => this.port(t.id).living().filter(adult).map(p => ({ name: p.name, job: p.job, age: p.age ?? 30, town: t.name })));
+    const first = [...this.prices.entries()][0];
+    const g = first ? GOODS.find(x => x.item === first[0]) : undefined;
+    const price = first && g ? { item: first[0], unit: g.unit, price: first[1] } : null;
+    for (const t of ILCE_TOWNS) {
+      const people = all.filter(p => p.town === t.name).map(p => ({ name: p.name, job: p.job, age: p.age }));
+      for (let i = 0; i < this.phonePerTown + 1; i++) {
+        const rec = this.asistan.day(r, day, { town: t.name, towns: names, center, people, all, weather: this.today.get(t.name) ?? null,
+          closed: this.closed.get(t.id) ?? null, leagueWin: this.wins.day === day && this.wins.towns.includes(t.name),
+          jobAd: this.job && day - this.job.day <= 2 ? this.job.job : null, price });
+        if (rec) this.asisLog.push(rec);
+      }
+    }
+    if (this.asisLog.length > ASIS_MAX) this.asisLog.splice(0, this.asisLog.length - ASIS_MAX);
+  }
+
+  getAssistantLog(): readonly AsistanRecord[] { return this.asisLog; }
 
   private weather(day: number, ev: IlceEvent[]): void {
     const r = this.wx, mo = monthOf(day);
