@@ -27,6 +27,7 @@ from .kurgu_ilce import ilce_rows
 from .kurgu_sohbet import sohbet_rows
 from .kurgu_zoe import zoe_rows
 from .kurgu_asistan import asistan_rows
+from .kurgu_disari import disari_rows
 
 SOURCE = "kurgu-kasaba"
 # 2026-12-03 Kasaba 2.0: yarışma, TV, arşiv, turizm, sipariş aileleri (her biri sınırlı pay; eski aileleri ezmesin)
@@ -37,7 +38,9 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 "sohbet": 0.12,  # 2026-12-04: kasabalı↔asistan çok turlu sohbet, yazma, açıklama
                 "zoe": 0.08,  # 2026-12-04: Zoe'nin kasaba WhatsApp'ı (kurgu_zoe.py; sahibin isteği)
                 # 2026-12-05: kasabalının asistanı (kurgu_asistan.py; sahibin isteği): üslup, hafıza, netleştirme, ton, kavanoz
-                "tarz": 0.05, "hafiza": 0.04, "netlestir": 0.04, "ton": 0.03, "kavanoz": 0.04}
+                "tarz": 0.05, "hafiza": 0.04, "netlestir": 0.04, "ton": 0.03, "kavanoz": 0.04,
+                # 2026-12-05: dışarı çıkmayı bilmek (kurgu_disari.py; sahibin isteği: "internet çıkmayı da öğrenmesi gerekiyor")
+                "disari": 0.06}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -561,6 +564,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += sohbet_rows(d, rng)  # çok turlu; wrong_context_rows'a girmez
             rows += zoe_rows(d, rng)  # Zoe: kasaba WhatsApp'ı, yalnız cevap verilecek konuşmalar
             rows += asistan_rows(d, rng)  # asistan: üslup, hafıza, netleştirme, ton, kavanoz
+            rows += disari_rows(d, rng)  # canlı/ilçe dışı soru: uydurma yok, internetten bakmayı öner
     return rows
 
 

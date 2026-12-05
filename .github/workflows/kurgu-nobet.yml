@@ -4,11 +4,15 @@ name: kurgu-nobet
 # başlamadı, 13:23 koşusu da 0–6 saat gecikti (GitHub zamanlayıcısı; neden doğrulanmadı). Uzun koşu artık tek bir
 # zamana bağlı değil: bu iş her saat bakar. Son uzun koşu (zamanlı ya da elle) 11 saatten eskiyse ve sırada/
 # çalışan kurgu koşusu yoksa yenisini başlatır. Böylece günde ~2 uzun koşu sürer; bir saat atlansa sonraki yakalar.
-# Push sınamaları (kısa, yayınlamaz) sayılmaz.
+# Push sınamaları (kısa, yayınlamaz) sayılmaz; sürmeleri de engel değil (uzun koşu aynı kuyrukta arkalarından gelir).
 on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+  # kurgu/uzun-istek.txt'ye işlemek yaş sınırını beklemeden uzun koşu başlatır (buradan workflow_dispatch 403 veriyor)
+  push:
+    branches: [main]
+    paths: ['kurgu/uzun-istek.txt']
 
 permissions:
   actions: write
@@ -29,11 +33,11 @@ jobs:
       - name: Son uzun koşu
         run: |
           API="repos/$R/actions/workflows/kurgu.yml/runs?per_page=30"
-          ACIK=$(gh api "$API" -q '[.workflow_runs[] | select(.status != "completed")] | length')
+          ACIK=$(gh api "$API" -q '[.workflow_runs[] | select(.status != "completed" and .event != "push")] | length')
           if [ "$ACIK" -gt 0 ]; then echo "kurgu koşusu sürüyor/bekliyor ($ACIK); dokunulmadı"; exit 0; fi
           SON=$(gh api "$API" -q '[.workflow_runs[] | select(.event != "push")][0].created_at // ""')
           echo "son uzun koşu: ${SON:-yok}"
-          if [ -n "$SON" ]; then
+          if [ -n "$SON" ] && [ "${{ github.event_name }}" != "push" ]; then
             YAS=$(( ( $(date -u +%s) - $(date -u -d "$SON" +%s) ) / 3600 ))
             echo "yaşı: $YAS saat"
             if [ "$YAS" -lt 11 ]; then exit 0; fi
