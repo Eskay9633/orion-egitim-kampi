@@ -542,6 +542,12 @@ def _names(text: str, skip_first: bool) -> list[str]:
     return out
 
 
+def _asked_names(q: str) -> list[str]:
+    """Sorudaki adlar; cümle başındaki tek kelime ad sayılmaz ("Tanıkların ifadeleri…", "Emir defteri…"), "Ad Soyad" sayılır"""
+    return [m.group(0) for m in _NAME.finditer(q)
+            if m.group(0) not in _NOT_NAME and (m.start() > 0 or " " in m.group(0))]
+
+
 def no_answer(asked: str, bilgi: str, rng: random.Random) -> str:
     """Sorulan ad metinde yok: metnin kimi/neyi anlattığını söyleyip uydurmamak"""
     people = [n for n in dict.fromkeys(_names(bilgi, False)) if " " in n and n != asked][:2]
@@ -564,9 +570,11 @@ def wrong_context_rows(rows: list[dict], rng: random.Random, frac: float) -> lis
             continue
         other = rng.choice(rows)
         names = [w for w in r["q"].split() if w[:1].isupper()]
-        if other is r or not names or any(n in other["bilgi"] for n in names):
+        # aynı aileden metin, soruyu başka adlarla cevaplayabilir (adliye metninde de tanık vardır): yalnız başka aile
+        if (other is r or not names or any(n in other["bilgi"] for n in names)
+                or other["kind"].split("-")[0] == r["kind"].split("-")[0]):
             continue
-        asked = next((n for n in _names(r["q"], False) if n not in other["bilgi"]), None)
+        asked = next((n for n in _asked_names(r["q"]) if n not in other["bilgi"]), None)
         if not asked:
             continue
         out.append({**r, "bilgi": other["bilgi"], "a": no_answer(asked, other["bilgi"], rng), "kind": "yanlis-metin"})

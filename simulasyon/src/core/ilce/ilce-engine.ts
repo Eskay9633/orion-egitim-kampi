@@ -71,8 +71,12 @@ export const ALT_DIFF: Readonly<Record<string, number>> = { safak: 0, karabulak:
 export const ROAD = { minKm: 18, snowCm: 15, floodMm: 25 } as const;
 export const LEAGUE = { rounds: 10, win: 3, draw: 1, every: 180 } as const;
 export const COOP = { rates: [1, 1.5, 2, 2.5], months: [6, 12, 18, 24, 36] } as const;
-export const monthOf = (day: number): number => Math.floor((day - 1) / 30) % 12; // 0 = Ocak
-export const dateOf = (day: number): string => `${((day - 1) % 30) + 1} ${MONTHS[monthOf(day)]}, ${Math.floor((day - 1) / 360) + 1}. yıl`;
+/** Sim yılı 360 gündür; etiket gerçek (artık olmayan) 365 günlük takvime ölçeklenir: "30 Şubat" gibi var olmayan bir
+ *  tarih yazılmaz. Ay etiketi, mevsim ve aylık sıcaklık aynı aydan okunur (2026-12-05 denetimi). */
+const realDate = (day: number): Date => new Date(Date.UTC(2023, 0, 1 + Math.floor((((day - 1) % 360) * 365) / 360)));
+export const monthOf = (day: number): number => realDate(day).getUTCMonth(); // 0 = Ocak
+export const dateOf = (day: number): string =>
+  `${realDate(day).getUTCDate()} ${MONTHS[monthOf(day)]}, ${Math.floor((day - 1) / 360) + 1}. yıl`;
 
 /** Çift devreli fikstür (çember yöntemi): 6 takım → 10 hafta × 3 maç; ikinci devrede ev sahibi değişir */
 export function fixture(n: number): [number, number][][] {

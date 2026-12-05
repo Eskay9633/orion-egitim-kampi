@@ -68,7 +68,7 @@ def yarisma_rows(town: dict, rng: random.Random, n: int = 40) -> list[dict]:
                 price = int(c["fact"].split()[-2])
                 a = f"Metinde birim fiyat {price} TL yazıyor; {k} × {price} = {k * price} TL."
             else:
-                a = f"Metinde yazana göre cevap: {c['a']}."
+                a = f"Metinde yazana göre cevap: {c['a'].rstrip('.')}."
             out.append(_row(c["fact"], c["q"], a, "yarisma-soru"))
         traps = [q for q in g["questions"] if q["card"]["trap"]]
         if traps and facts:
@@ -209,7 +209,7 @@ def turizm_rows(town: dict, rng: random.Random, n: int = 40) -> list[dict]:
         r = x["route"]
         move = "araçla saatte" if r["note"] == "araçla" else "saatte ortalama"
         out.append(_row(f"{reg['name']} — {r['name']} rotası {r['km']} km; grup {move} {r['pace']} km ilerler.",
-                        "Bu rota kaç saat sürer?", f"{r['km']} ÷ {r['pace']} = {str(x['hours']).replace('.', ',')} saat.", "turizm-sure"))
+                        "Bu rota kaç saat sürer?", f"{r['km']} ÷ {r['pace']} {'=' if abs(r['km'] / r['pace'] - x['hours']) < 1e-9 else '≈'} {str(x['hours']).replace('.', ',')} saat.", "turizm-sure"))
         if x.get("ticket"):
             t = x["ticket"]
             n_ = x["adults"] + x["students"] + x["children"]

@@ -64,9 +64,9 @@ def test_latest_bus_for_arrival():
 
 
 def test_calendar():
-    assert date_of(1) == "1 Ocak" and date_of(31) == "1 Şubat" and wd_of(1) == "pazartesi" and wd_of(8) == "pazartesi"
+    assert date_of(1) == "1 Ocak" and date_of(32) == "1 Şubat" and wd_of(1) == "pazartesi" and wd_of(8) == "pazartesi"
     _, _, a = tarih(24 + 120, {"ask": "gun", "n": 8}, random.Random(0))
-    assert "2 Haziran" in a and "1 hafta 1 gün" in a
+    assert "31 Mayıs" in a and "1 hafta 1 gün" in a
 
 
 def test_rules_obeyed():

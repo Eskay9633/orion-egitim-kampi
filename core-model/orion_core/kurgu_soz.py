@@ -40,6 +40,12 @@ STARTERS = {"bugün", "yarın", "bu", "şu", "bir", "ben", "benim", "kaç", "ne"
             "bulmaca", "oyun", "kelime", "harfleri", "karışık", "merkeze", "merkezdeyken", "oradaki", "puan", "seviye", "tek", "iki", "üç", "dört", "dış", "haydi", "dünkü", "bugünlük",
             "biraz", "oyun", "oyunu", "hangi", "durumumu", "çantamda", "dur", "bana",
             "sana", "hangisini", "geçenlerde", "duyuruyu", "şu", "bence", "yanlış", "çok", "o", "bayram", "yılbaşı"}
+# Cümle başında da büyük kalan bilinen özel adlar (ilçe kasabaları, şehirler); satırın kendi adları vary_row'dan gelir
+PROPER = {"Şafak", "Karabulak", "Kocabaş", "Akyamaç", "Ilıcak", "Yassıtaş", "Orion", "Türkiye", "İstanbul", "Ankara", "İzmir",
+          "Bursa", "Antalya", "Trabzon", "Erzurum", "Konya", "Eskişehir", "Gaziantep", "Adana", "Samsun", "Kayseri", "Mersin",
+          "Kapı"}
+_BIGRAM = re.compile(r"(?=\b([A-ZÇĞİÖŞÜ][\wçğıöşüâ]* [A-ZÇĞİÖŞÜ][\wçğıöşüâ]*))")
+_CAP = re.compile(r"(?<=[\w,;:] )[A-ZÇĞİÖŞÜ][\wçğıöşüâ]*")
 FOLD = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 KEEP = re.compile(r"\d|'|\"")
 
@@ -72,7 +78,24 @@ def _typos(rng: random.Random, s: str, keep: set[str]) -> str:
     return " ".join(toks)
 
 
-def vary(q: str, age: int | None, rng: random.Random, p: float = 0.7) -> str:
+def row_names(texts) -> set[str]:
+    """Satırda cümle ortasında büyük harfle geçen sözcükler: bunlar özel addır, cümle başında da büyük kalır"""
+    out = {m.group(0) for t in texts if t for m in _CAP.finditer(t)}
+    return out | {m.group(1) for t in texts if t for m in _BIGRAM.finditer(t)}  # "Fener Adası", "Ramazan Bayramı"
+
+
+def _is_proper(w: str, proper: set[str], nxt: str = "") -> bool:
+    """Açılıştan sonra büyük kalmalı mı? Kesmeli (Erzurum'a), kısaltma (TL), bilinen ya da satırda ad olarak geçen;
+    iki sözcüklü ad (Fener Adası) satırın başka yerinde aynen geçiyorsa"""
+    bare = w.strip("?,.!:;\"")
+    if nxt and f"{bare} {re.sub(r'[^\wçğıöşüâÇĞİÖŞÜ]+$', '', nxt).split(chr(39))[0]}" in proper:
+        return True
+    if "'" in bare or "’" in bare or (len(bare) > 1 and bare.isupper()):
+        return True
+    return bare in PROPER or bare in proper
+
+
+def vary(q: str, age: int | None, rng: random.Random, p: float = 0.7, proper: set[str] | None = None) -> str:
     """Kullanıcı sözünün kişiye göre başka bir söyleyişi; anlam ve sayılar aynı"""
     if rng.random() >= p or len(q) < 4:
         return q
@@ -82,7 +105,10 @@ def vary(q: str, age: int | None, rng: random.Random, p: float = 0.7) -> str:
     if rng.random() < 0.2:
         core = _typos(rng, core, keep)
     op, cl = rng.choice(OPEN[who]), rng.choice(CLOSE[who])
-    if op and _lower_tr(core.split(" ", 1)[0]).strip("?,.!:") in STARTERS:
+    first, nxt = (core.split(" ", 2) + ["", ""])[:2]
+    pr = proper or set()
+    two = bool(nxt) and f"{first} {re.sub(r'[^\wçğıöşüâÇĞİÖŞÜ]+$', '', nxt)}" in pr  # "Altın Kale": STARTERS'tan önce
+    if op and not two and (_lower_tr(first).strip("?,.!:") in STARTERS or not _is_proper(first, pr, nxt)):
         core = _lower_tr(core[:1]) + core[1:]  # açılıştan sonra cümle başı küçülür; özel ad (Kocabaş...) kalır
     if cl.strip() and cl.strip()[:1].isupper() and not core.endswith(("?", ".", "!")):
         core += "."
@@ -104,7 +130,8 @@ def vary_row(row: dict | None, age: int | None, rng: random.Random, p: float = 0
     if not row:
         return row
     turns = []
+    proper = row_names([row.get("bilgi", "")] + [x for t in row["turns"] for x in t[1:]] + [t[0] for t in row["turns"][1:]])
     for i, (q, a) in enumerate(row["turns"]):
-        nq = vary(q, age, rng, p if i == 0 else p / 2)
+        nq = vary(q, age, rng, p if i == 0 else p / 2, proper)
         turns.append([nq if clean_pair(nq, a) else q, a])
     return {**row, "turns": turns}

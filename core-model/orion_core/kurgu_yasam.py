@@ -24,6 +24,7 @@ Ret ve ilke metinleri principled.py'de (dokunulmaz). Hepsi KURGU; lisans orion-k
 from __future__ import annotations
 
 import random
+from datetime import date, timedelta
 
 from .kurgu_asistan import _row, fact_line
 from .kurgu_ilce import _sfx, _town
@@ -43,7 +44,9 @@ def tl(n: float) -> str:
 
 
 def date_of(day: int) -> str:
-    return f"{(day - 1) % 30 + 1} {MONTHS[((day - 1) // 30) % 12]}"
+    """Gerçek takvim (1. gün = 1 Ocak 2024, pazartesi; wd_of ile aynı): 30 günlük sim ayı "30 Şubat" yazdırıyordu"""
+    d = date(2024, 1, 1) + timedelta(days=day - 1)
+    return f"{d.day} {MONTHS[d.month - 1]}"
 
 
 def wd_of(day: int) -> str:
@@ -274,7 +277,7 @@ def tarih(day: int, v: dict, rng: random.Random) -> tuple[str, str, str]:
         k, q = 7 * w, f"{w} hafta sonra bugün hangi tarih olur?"
     else:
         k, q = n, f"{n} gün sonra hangi gün, ayın kaçı?"
-    ctx = f"Bugün: {date_of(day)}, {wd_of(day)}. Takvimde her ay 30 gün."
+    ctx = f"Bugün: {date_of(day)}, {wd_of(day)}."
     a = f"Bugün {date_of(day)} {wd_of(day)}; {k} gün sonrası {date_of(day + k)}, {wd_of(day + k)}."
     if k >= 7:
         wk, rem = divmod(k, 7)

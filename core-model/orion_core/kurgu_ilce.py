@@ -85,7 +85,7 @@ def _fare(d: dict, km: int, student: bool) -> float:
 
 def otobus_rows(d: dict, rng: random.Random, n: int = 30) -> list[dict]:
     out = []
-    trips = [x for x in d["log"] if x["type"] == "otobus"]
+    trips = [x for x in d["log"] if x["type"] == "otobus" and not x.get("closed")]  # kapalı yol: ilce-yolkapali
     for x in rng.sample(trips, min(n, len(trips))):
         a, b = _town(d, x["from"]), _town(d, x["to"])
         lines = [t for t in (a, b) if not t["center"]]
