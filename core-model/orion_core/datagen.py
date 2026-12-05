@@ -3134,6 +3134,16 @@ def kapsam_pick(rng: random.Random) -> tuple[str, str, dict] | None:
         except ProtocolError:
             continue
         if not _fenced(tr) and not _gap_ext_fenced(tr):
+            # 2026-12-05: sesli komut gürültüsü (kurgu_ses.py); ORION_SES_FRAC=0 iken rng hiç çekilmez, akış aynen kalır
+            from .kurgu_ses import SES_FRAC, ses_example
+            if SES_FRAC > 0 and rng.random() < SES_FRAC:
+                c2, t2, a2 = ses_example(cmd, tr, args, rng)
+                try:
+                    validate_request({"v": 1, "id": "k", "cmd": c2, "args": a2})
+                    if not _fenced(t2) and not _gap_ext_fenced(t2):
+                        return c2, t2, a2
+                except ProtocolError:
+                    pass
             return cmd, tr, args
     return None
 

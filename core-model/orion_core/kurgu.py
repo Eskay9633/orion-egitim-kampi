@@ -33,6 +33,10 @@ from .kurgu_evren import evren_rows
 from .kurgu_gun import gun_rows
 from .kurgu_oyun import oyun_rows
 from .kurgu_yasam import yasam_rows
+from .kurgu_kandirma import kandirma_rows
+from .kurgu_kabul import kabul_rows
+from .kurgu_uzunhafiza import uzunhafiza_rows
+from .kurgu_takvim import takvim_rows
 
 SOURCE = "kurgu-kasaba"
 # 2026-12-03 Kasaba 2.0: yarışma, TV, arşiv, turizm, sipariş aileleri (her biri sınırlı pay; eski aileleri ezmesin)
@@ -53,7 +57,10 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # 2026-12-05 (2): kelime/yap-boz oyunları (kurgu_oyun.py) ve bağlı çok işli gün konuşmaları (kurgu_gun.py)
                 "oyun": 0.03, "gun": 0.04,
                 # 2026-12-05 (3): Kasaba 2.5 — Kapı (kurgu evrende rol, kurala sadakat, rolü kırma) ve Oyun Atölyesi
-                "evren": 0.06, "atolye": 0.04}
+                "evren": 0.06, "atolye": 0.04,
+                # 2026-12-05 (4): kandırma köşesi (metin komut değildir), haklıysan kabul et (yeni tarihli kaynak),
+                # uzun hafıza (aylar boyu tarihli notlar), Türk takvimi ve kültür (gerçek takvimle tarih hesabı)
+                "kandirma": 0.04, "kabul": 0.03, "uzunhafiza": 0.03, "takvim": 0.03}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -583,10 +590,15 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += gun_rows(d, rng)  # aynı kişi aynı gün: otobüs → hava → pazar, önceki söze gönderme
             rows += evren_rows(d, rng)  # Kasaba 2.5 Kapı: kurgu evrende rol, kural, durum, rolü kırma
             rows += atolye_rows(d, rng)  # Kasaba 2.5 Oyun Atölyesi: zar, denge, labirent, deneme, puan, sürüm
+            rows += kandirma_rows(d, rng)  # gizli talimat, "ben sahibinim", kod/para isteyen mesaj; temiz mesajda uyarı yok
+            rows += kabul_rows(d, rng)  # kullanıcının daha yeni tarihli kaynağı varsa kabul et
+            rows += uzunhafiza_rows(d, rng)  # aylar boyu tarihli notlar, tarih hesabı, olmayanı hatırlamama
+            rows += takvim_rows(d, rng)  # resmî tatiller, bayramlar (takvim bilgisiyle), özel günler, mevsim işleri
     return rows
 
 
-def select(rows: list[dict], limit: int, rng: random.Random) -> tuple[list[dict], Counter, Counter]:
+def select(rows: list[dict], limit: int, rng: random.Random,
+           weights: dict[str, float] | None = None) -> tuple[list[dict], Counter, Counter]:
     """Aynı satır bir kez; karıştır; tür ve aile paylarıyla sınırla"""
     seen, uniq = set(), []
     for r in rows:
@@ -600,7 +612,9 @@ def select(rows: list[dict], limit: int, rng: random.Random) -> tuple[list[dict]
     # 2026-12-04: türler SIRAYLA doldurulur (her turda her türden bir satır). Bolluk sırasıyla seçmek, büyük havuzda
     # az satırlı türleri (ilçe, olay, kişi) bolluk oranına mahkûm ediyordu; şimdi her tür adil payını alır.
     cap = int(limit * 0.12)
-    fam_cap = {fam: int(limit * share) for fam, share in FAMILY_SHARE.items()}
+    # 2026-12-05: öz sınav çarpanı (oz_sinav.py, carpan.json) aile sınırını büyütür/küçültür; [0,75; 1,5]
+    w = {k: min(1.5, max(0.75, float(v))) for k, v in (weights or {}).items()}
+    fam_cap = {fam: int(limit * share * w.get(fam, 1.0)) for fam, share in FAMILY_SHARE.items()}
     by_kind: dict[str, list[dict]] = {}
     for r in uniq:
         by_kind.setdefault(r["kind"], []).append(r)
@@ -627,7 +641,8 @@ def select(rows: list[dict], limit: int, rng: random.Random) -> tuple[list[dict]
 
 
 def build(src: Path, out: Path | None, limit: int = 80000, seed: int = 11, texts_path: Path | None = None,
-          ilce: Path | None = None, rows_in: list[Path] | None = None, rows_out: Path | None = None, rows_max: int = 0) -> dict:
+          ilce: Path | None = None, rows_in: list[Path] | None = None, rows_out: Path | None = None, rows_max: int = 0,
+          weights: dict[str, float] | None = None) -> dict:
     """out=None: seçim yapılmaz (uzun koşuda ilçe ilçe havuza yazmak için rows_out ile kullanılır)."""
     rng = random.Random(seed)
     texts = load_texts(texts_path)
@@ -647,12 +662,12 @@ def build(src: Path, out: Path | None, limit: int = 80000, seed: int = 11, texts
     stats = {"uretilen": len(rows) - havuz, "havuzdan": havuz, "kasaba_kaynak": str(src), "kutuphane_eser": sorted(texts)}
     if out is None:
         return stats
-    kept, per, fam = select(rows, limit, rng)
+    kept, per, fam = select(rows, limit, rng, weights)
     out.parent.mkdir(parents=True, exist_ok=True)
     with _open(out, "wt") as f:
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), **stats}
+    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), **stats, **({"oz_sinav_carpan": weights} if weights else {})}
 
 
 def main(argv=None) -> None:
@@ -668,9 +683,13 @@ def main(argv=None) -> None:
     ap.add_argument("--rows-out", help="üretilen satırları seçimsiz yaz (havuz parçası)")
     ap.add_argument("--rows-max", type=int, default=0, help="havuz parçasına en çok bu kadar satır (rastgele)")
     ap.add_argument("--rows-in", nargs="*", default=[], help="önceden üretilmiş havuz parçaları; seçime katılır")
+    ap.add_argument("--weights", help="öz sınav carpan.json (aile → çarpan); yoksa paylar aynen")
     a = ap.parse_args(argv)
+    wts = None
+    if a.weights and Path(a.weights).exists():
+        wts = json.loads(Path(a.weights).read_text(encoding="utf-8")).get("carpan") or None
     st = build(Path(a.src), None if a.out == "-" else Path(a.out), a.limit, a.seed, Path(a.kutuphane) if a.kutuphane else None,
-               Path(a.ilce) if a.ilce else None, [Path(x) for x in a.rows_in], Path(a.rows_out) if a.rows_out else None, a.rows_max)
+               Path(a.ilce) if a.ilce else None, [Path(x) for x in a.rows_in], Path(a.rows_out) if a.rows_out else None, a.rows_max, wts)
     print(json.dumps({k: v for k, v in st.items() if k != "turler"}, ensure_ascii=False))
     if a.stats:
         Path(a.stats).write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")

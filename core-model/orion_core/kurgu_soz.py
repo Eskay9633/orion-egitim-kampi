@@ -38,7 +38,8 @@ STARTERS = {"bugün", "yarın", "bu", "şu", "bir", "ben", "benim", "kaç", "ne"
             "yan", "yıllık", "toplam", "alışveriş", "başlığı", "tek", "yalnız", "katalogda", "sevdiğin", "evet", "hayır",
             "emin", "ama", "yanılıyorsun", "o", "her", "tamam", "ilk", "pazarda", "sel", "kasabanın",
             "bulmaca", "oyun", "kelime", "harfleri", "karışık", "merkeze", "merkezdeyken", "oradaki", "puan", "seviye", "tek", "iki", "üç", "dört", "dış", "haydi", "dünkü", "bugünlük",
-            "biraz", "oyun", "oyunu", "hangi", "durumumu", "çantamda", "dur", "bana"}
+            "biraz", "oyun", "oyunu", "hangi", "durumumu", "çantamda", "dur", "bana",
+            "sana", "hangisini", "geçenlerde", "duyuruyu", "şu", "bence", "yanlış", "çok", "o", "bayram", "yılbaşı"}
 FOLD = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 KEEP = re.compile(r"\d|'|\"")
 
