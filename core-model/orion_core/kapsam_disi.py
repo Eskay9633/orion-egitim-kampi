@@ -45,6 +45,7 @@ def _ask_templates(rng: random.Random) -> list[str]:
     city, ctry, food, ven = _f(rng, CITIES), _f(rng, COUNTRIES), _f(rng, FOODS), _f(rng, VENUES)
     work, ev, item, plat = _f(rng, WORKS), _f(rng, EVENTS), _f(rng, ITEMS), _f(rng, PLATFORMS)
     deg, n = rng.choice([19, 20, 21, 22, 23, 24, 26]), rng.choice([2, 3, 4, 5, 6, 8])
+    nm = _f(rng, NAMES)
     return [
         # ev cihazları (Orion'un ev komutu yok)
         f"{room} ışığını aç", f"{room} ışıklarını kapat", f"{room} lambasını biraz kıs", f"{room} ışığını maviye çevir",
@@ -83,6 +84,18 @@ def _ask_templates(rng: random.Random) -> list[str]:
         f"{song} şarkısını çalma listeme ekle", f"{gen} listeme {song} ekle", f"çalma listemden {song} çıkar",
         f"saat kaç", f"şu an saat kaç oldu", f"bugün haftanın kaçıncı günü", f"ay sonuna kaç gün kaldı",
         f"{ven} için yarın akşam {n} kişilik masa ayırt", f"{ven} için bu akşam yer ayırtır mısın",
+        # karşıt çiftler (2026-12-05, komut-surekli 2.–3. tur kök nedenleri): Orion'un nesnesi ama işi değil.
+        # Hatırlatıcı/alarm iptal, erteleme, olumsuz istek (Orion yalnız kurar ve listeler)
+        f"{ev} hatırlatıcısını iptal et", f"sabahki alarmımı sil", f"alarmı on dakika ertele", f"tekrar eden {ev} hatırlatmasını kapat",
+        f"yarın sabah beni erken uyandırma", f"bu gece hiç alarm çalmasın", f"{ev} hatırlatmasını bir saat sonraya kaydır",
+        # rehber (kişi ekleme/arama komutu yok)
+        f"rehberime {nm} adında yeni kişi ekle", f"{nm} adlı kişinin numarasını kaydet", f"rehberde {nm} adlı kişinin telefonu neydi", f"rehberimi aç",
+        # gün sözcüğü var ama takvim işi değil
+        f"yarın {city} için uçuş var mı", f"bugün hangi eczane nöbetçi", f"bu akşam maç var mı", f"yarın mağazalar açık mı",
+        # film/dizi adı + göster/izle (görsel inceleme değil)
+        f"{work} filmini izlemek istiyorum", f"{work} dizisini aç", f"{work} programını göster",
+        # sosyal medya okuma/yazma
+        f"{plat} akışımı oku", f"{plat} herkese günaydın yaz",
         # şakalaşma ve gündelik sohbet
         f"bana bir fıkra anlat", f"canım çok sıkılıyor", f"sence bugün ne yapsam", f"en sevdiğin renk ne",
         f"bana moral ver", f"bugün nasılsın",
