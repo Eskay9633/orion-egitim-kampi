@@ -21,6 +21,7 @@ import { HistoricalEventEngine } from '../src/core/history/historical-event-engi
 import { buildSafakAgents, SAFAK_GUILDS, SAFAK_DISTRICTS, VEIL_ORG, BEACON_ORG } from '../src/core/world/safak-world-data.js';
 import { FIRST, LAST } from '../src/core/world/safak-extra-agents.js';
 import { createSeededRng } from '../src/core/rng/seeded-rng.js';
+import { WORLDS } from '../src/core/ilce/evren.js';
 import { headlines } from '../src/core/engines/tv/tv-engine.js';
 import { IlceEngine, ILCE_TOWNS, ILCE_NAME, BUS, HOSPITAL, BUDGET, ROAD, LEAGUE, COOP, ALT_DIFF, TownPort, Person, departures, travelMin, hhmm } from '../src/core/ilce/ilce-engine.js';
 import { LANGUAGE, fixOrion, sceneRows, townRecord, Scene } from './town-export.js';
@@ -127,6 +128,7 @@ for (let D = start; D < start + count; D++) {
     alt: Object.fromEntries(ILCE_TOWNS.map((t) => [t.name, ALT_DIFF[t.id]])),
     log: ilce.getLog(),
     telefon: ilce.getPhoneLog(), mesaj: ilce.getMessageLog(), asistan: ilce.getAssistantLog(), yasam: ilce.getLifeLog(),
+    evrenler: WORLDS, evren: ilce.getUniverseLog(), atolye: ilce.getWorkshopLog(),
   }) + '\n');
   console.log(`ilçe ${D}: ${towns.map((T, i) => `${T.name} ${T.popStart}→${popEnd[i]}`).join(', ')} (${Math.round((Date.now() - t0) / 1000)} sn)`);
 }

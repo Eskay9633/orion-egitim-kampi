@@ -27,6 +27,8 @@ import { PhoneRecord, phoneDay, weekday } from './telefon.js';
 import { MesajRecord, messageDay } from './mesaj.js';
 import { AsistanRecord, AsistanSim } from './asistan.js';
 import { Obj, YasamRecord, YasamSim } from './yasam.js';
+import { EvrenRecord, EvrenSim } from './evren.js';
+import { AtolyeRecord, AtolyeSim } from './atolye.js';
 
 export interface IlceTown {
   readonly id: string; readonly name: string; readonly km: number; readonly center: boolean;
@@ -55,6 +57,7 @@ const PHONE_MAX = 6000;
 const MSG_MAX = 6000;
 const ASIS_MAX = 8000;
 const YASAM_MAX = 8000;
+const KAPI_MAX = 6000;
 
 // ------------------------------------------------------------------ hava, lig, iş, kredi (2026-12-04)
 export const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'] as const;
@@ -192,6 +195,13 @@ export class IlceEngine {
   private readonly ya: () => number;
   private readonly yasam = new YasamSim();
   private yasamLog: YasamRecord[] = [];
+  // Kasaba 2.5 (2026-12-05): Kapı (kurgu evrenler, rol) ve Oyun Atölyesi; ayrı akışlar, ayrı kayıtlar
+  private readonly ev: () => number;
+  private readonly at: () => number;
+  private readonly evren = new EvrenSim();
+  private readonly atolye = new AtolyeSim();
+  private evrenLog: EvrenRecord[] = [];
+  private atolyeLog: AtolyeRecord[] = [];
   constructor(private readonly towns: ReadonlyMap<string, TownPort>, private readonly names: () => string, private readonly maxPop = 480, seed = 1,
     private readonly phonePerTown = 2) {
     this.wx = createSeededRng(seed * 7477 + 3);
@@ -199,6 +209,8 @@ export class IlceEngine {
     this.zm = createSeededRng(seed * 6151 + 29);
     this.as = createSeededRng(seed * 4099 + 41);
     this.ya = createSeededRng(seed * 5333 + 53);
+    this.ev = createSeededRng(seed * 6971 + 67);
+    this.at = createSeededRng(seed * 7121 + 71);
   }
   private push(r: IlceRecord): void { this.log.push(r); if (this.log.length > LOG_MAX * 4) this.log.splice(0, this.log.length - LOG_MAX * 4); }
   private port(id: string): TownPort { return this.towns.get(id)!; }
@@ -299,6 +311,7 @@ export class IlceEngine {
     this.messages(day);
     this.assistant(day);
     this.life(day);
+    this.kapi(day);
     return ev;
   }
 
@@ -395,6 +408,23 @@ export class IlceEngine {
   }
 
   getLifeLog(): readonly YasamRecord[] { return this.yasamLog; }
+
+  /** Kasaba 2.5: her kasabadan günde bir Kapı oturumu ve bir atölye işi */
+  private kapi(day: number): void {
+    for (const t of ILCE_TOWNS) {
+      const adults = this.port(t.id).living().filter(p => (p.age ?? 30) >= 14 && p.job !== 'Çocuk')
+        .map(p => ({ name: p.name, job: p.job, age: p.age ?? 30 }));
+      const e = this.evren.day(this.ev, day, t.name, adults);
+      if (e) this.evrenLog.push(e);
+      const a = this.atolye.day(this.at, day, t.name, adults);
+      if (a) this.atolyeLog.push(a);
+    }
+    if (this.evrenLog.length > KAPI_MAX) this.evrenLog.splice(0, this.evrenLog.length - KAPI_MAX);
+    if (this.atolyeLog.length > KAPI_MAX) this.atolyeLog.splice(0, this.atolyeLog.length - KAPI_MAX);
+  }
+
+  getUniverseLog(): readonly EvrenRecord[] { return this.evrenLog; }
+  getWorkshopLog(): readonly AtolyeRecord[] { return this.atolyeLog; }
 
   private weather(day: number, ev: IlceEvent[]): void {
     const r = this.wx, mo = monthOf(day);

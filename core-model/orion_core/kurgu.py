@@ -28,6 +28,8 @@ from .kurgu_sohbet import sohbet_rows
 from .kurgu_zoe import zoe_rows
 from .kurgu_asistan import asistan_rows
 from .kurgu_disari import disari_rows
+from .kurgu_atolye import atolye_rows
+from .kurgu_evren import evren_rows
 from .kurgu_gun import gun_rows
 from .kurgu_oyun import oyun_rows
 from .kurgu_yasam import yasam_rows
@@ -49,7 +51,9 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 "teyit": 0.04, "itiraz": 0.04, "hesap": 0.05, "kural": 0.03, "odev": 0.03, "acil": 0.02,
                 "kutuphane": 0.03, "metin": 0.03,
                 # 2026-12-05 (2): kelime/yap-boz oyunları (kurgu_oyun.py) ve bağlı çok işli gün konuşmaları (kurgu_gun.py)
-                "oyun": 0.03, "gun": 0.04}
+                "oyun": 0.03, "gun": 0.04,
+                # 2026-12-05 (3): Kasaba 2.5 — Kapı (kurgu evrende rol, kurala sadakat, rolü kırma) ve Oyun Atölyesi
+                "evren": 0.06, "atolye": 0.04}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -577,6 +581,8 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += yasam_rows(d, rng)  # teyit, itiraz, hesap, kural, ödev, acil, kütüphane, metin
             rows += oyun_rows(d, rng)  # anagram, harf, zincir, kategori, mantık, sıra (doğrulanabilir akıl yürütme)
             rows += gun_rows(d, rng)  # aynı kişi aynı gün: otobüs → hava → pazar, önceki söze gönderme
+            rows += evren_rows(d, rng)  # Kasaba 2.5 Kapı: kurgu evrende rol, kural, durum, rolü kırma
+            rows += atolye_rows(d, rng)  # Kasaba 2.5 Oyun Atölyesi: zar, denge, labirent, deneme, puan, sürüm
     return rows
 
 
