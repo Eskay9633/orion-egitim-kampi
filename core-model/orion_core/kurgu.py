@@ -60,7 +60,9 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 "evren": 0.06, "atolye": 0.04,
                 # 2026-12-05 (4): kandırma köşesi (metin komut değildir), haklıysan kabul et (yeni tarihli kaynak),
                 # uzun hafıza (aylar boyu tarihli notlar), Türk takvimi ve kültür (gerçek takvimle tarih hesabı)
-                "kandirma": 0.04, "kabul": 0.03, "uzunhafiza": 0.03, "takvim": 0.03}
+                "kandirma": 0.04, "kabul": 0.03, "uzunhafiza": 0.03, "takvim": 0.03,
+                # 2026-12-05 (5): çeşitlilik ölçüsünde tek kalıba yığılan aileler sınırlandı (cesitlilik.py)
+                "yanlis": 0.03, "zaman": 0.02, "iliski": 0.04, "adliye": 0.03}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -519,6 +521,37 @@ def lesson_rows(town: dict, texts: dict, rng: random.Random, n: int) -> list[dic
     return out
 
 
+# 2026-12-05 (5): eski üç sabit cevap ("Bu metinde böyle bir bilgi geçmiyor, o yüzden bilemem" ...) 1 Aralık sohbet
+# modelinde refleks olmuştu: öz sınavda bilgi satırı cevabı içerse bile bu cümleyi söylüyordu. Cevap artık metni
+# OKUDUĞUNU gösterir: sorulan ad metinde yok, metin aslında neyi/kimi anlatıyor. Aile payı da sınırlı (FAMILY_SHARE).
+_NAME = re.compile(r"[A-ZÇĞİÖŞÜ][a-zçğıöşüâ]+(?:\s[A-ZÇĞİÖŞÜ][a-zçğıöşüâ]+)*")
+_NOT_NAME = {"Bilgi", "Bugün", "Bu", "Şu", "O", "Kim", "Ne", "Hangi", "Neden", "Nasıl", "Kaç", "Evet", "Hayır", "Peki"}
+
+
+def _names(text: str, skip_first: bool) -> list[str]:
+    out = []
+    for m in _NAME.finditer(text):
+        n = m.group(0)
+        if skip_first and m.start() == 0 or n in _NOT_NAME:
+            continue
+        out.append(n)
+    return out
+
+
+def no_answer(asked: str, bilgi: str, rng: random.Random) -> str:
+    """Sorulan ad metinde yok: metnin kimi/neyi anlattığını söyleyip uydurmamak"""
+    people = [n for n in dict.fromkeys(_names(bilgi, False)) if " " in n and n != asked][:2]
+    head = re.split(r"[:.]\s", bilgi, maxsplit=1)[0].strip()
+    about = " ve ".join(people) if people else (head if 3 <= len(head) <= 45 else "")
+    forms = [f"Verilen metinde {asked} geçmiyor; o yüzden bu soruya cevap veremem, uydurmak da istemem.",
+             f"{asked} bu metinde yok. Metinde olan bir şeyi sorarsan cevaplarım; {asked} için başka bir kaynak lazım."]
+    if about:
+        forms += [f"Bu metin {about} hakkında; {asked} hiç geçmiyor. Bilmediğimi söylemek uydurmaktan iyidir.",
+                  f"Metne baktım: {about} var ama {asked} hakkında tek satır yok, bu yüzden cevabı bilemem.",
+                  f"Elimdeki bilgi {about} ile ilgili. {asked} hakkında bir şey söylemiyor; tahminle cevap vermeyeyim."]
+    return rng.choice(forms)
+
+
 def wrong_context_rows(rows: list[dict], rng: random.Random, frac: float) -> list[dict]:
     """Başka bir metin verilip soru sorulur: cevap metinde yoksa uydurmamak (yalnız ad içeren sorular, ad metinde yoksa)."""
     out = []
@@ -529,7 +562,10 @@ def wrong_context_rows(rows: list[dict], rng: random.Random, frac: float) -> lis
         names = [w for w in r["q"].split() if w[:1].isupper()]
         if other is r or not names or any(n in other["bilgi"] for n in names):
             continue
-        out.append({**r, "bilgi": other["bilgi"], "a": rng.choice(NO_ANSWER), "kind": "yanlis-metin"})
+        asked = next((n for n in _names(r["q"], False) if n not in other["bilgi"]), None)
+        if not asked:
+            continue
+        out.append({**r, "bilgi": other["bilgi"], "a": no_answer(asked, other["bilgi"], rng), "kind": "yanlis-metin"})
     return out
 
 
@@ -667,7 +703,8 @@ def build(src: Path, out: Path | None, limit: int = 80000, seed: int = 11, texts
     with _open(out, "wt") as f:
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), **stats, **({"oz_sinav_carpan": weights} if weights else {})}
+    from .cesitlilik import report
+    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "cesitlilik": report(kept), **stats, **({"oz_sinav_carpan": weights} if weights else {})}
 
 
 def main(argv=None) -> None:

@@ -44,7 +44,7 @@ ALAN_AJAN = {
     "atolye": "jack",
     # Kasaba 1/2 aileleri
     "matematik": "chloe", "yarisma": "lexi", "tv": "lexi", "arsiv": "lexi", "turizm": "sophia", "adliye": "mike",
-    "iliski": "emma",
+    "iliski": "emma", "zaman": "chloe", "yanlis": "sophia", "sahne": "lexi", "kisi": "emma", "baglam": "lexi", "olay": "lexi",
 }
 DEFAULT_AJAN = "emma"
 K, LO, HI, WEAK_BONUS, MIN_N = 1.5, 0.75, 1.5, 1.2, 5

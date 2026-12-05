@@ -124,3 +124,24 @@ def test_ses_noise_keeps_labels():
     seen = {noisy("Yarın akşam 7'de müşteri görüşmesi takvime ekle lütfen.", {"title": "müşteri görüşmesi"}, random.Random(i))
             for i in range(50)}
     assert len(seen) > 5 and all("müşteri görüşmesi" in x for x in seen)
+
+
+def test_wrong_context_answer_reads_the_text():
+    """Eski üç sabit cevap refleks olmuştu: yeni cevap sorulan adı ve metnin konusunu söyler"""
+    from orion_core.kurgu import NO_ANSWER, wrong_context_rows
+    rows = [{"q": f"Ali Kaya{i} ne yaptı?", "a": "x", "bilgi": f"Ali Kaya{i} pazara gitti.", "kind": "sahne-a"} for i in range(30)]
+    rows += [{"q": "Zeynep Ak nerede?", "a": "y", "bilgi": "LMN/USDT defteri. Satış: 3×4.", "kind": "borsa-a"},
+             {"q": "Kim kazandı?", "a": "z", "bilgi": "200. gün Gamze Yücel onaylıyor (muhatap: Yiğit Zengin).", "kind": "iliski-a"}]
+    out = wrong_context_rows(rows, random.Random(0), 1.0)
+    assert out
+    for r in out:
+        asked = next(w for w in re.findall(r"[A-ZÇĞİÖŞÜ][a-zçğıöşü]+ [A-ZÇĞİÖŞÜ][a-zçğıöşü]+\d*", r["q"]))
+        assert r["a"] not in NO_ANSWER and asked.split()[0] in r["a"] and asked not in r["bilgi"]
+
+
+def test_cesitlilik_report():
+    from orion_core.cesitlilik import report
+    rows = [{"kind": "a-x", "q": "q", "a": f"Toplam {i} TL."} for i in range(10)] + [{"kind": "b-x", "q": "q", "a": f"Cevap {i}"} for i in range(4)]
+    rows[-1]["a"] = "Başka bir kalıp burada."
+    r = report(rows)
+    assert r["a"] == {"n": 10, "kalip": 1, "en_sik_pay": 1.0} and r["b"]["kalip"] == 2 and r["b"]["en_sik_pay"] == 0.75
