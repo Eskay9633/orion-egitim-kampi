@@ -1,3 +1,4 @@
 2026-12-05 10:36 UTC: uzun koşu isteği (kasaba yaşamı aileleri)
 2026-12-05 14:50 UTC: uzun koşu isteği (oyun, gün, söyleyiş; set 80 000)
 2026-12-05 16:07 UTC: uzun koşu isteği (Kasaba 2.5: Kapı, Oyun Atölyesi, Sınav Salonu)
+2026-12-05 17:35 UTC: beş yeni aile + öz sınav çarpanı (d10754d)
