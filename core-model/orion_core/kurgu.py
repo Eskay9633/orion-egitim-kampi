@@ -37,6 +37,7 @@ from .kurgu_kandirma import kandirma_rows
 from .kurgu_kabul import kabul_rows
 from .kurgu_uzunhafiza import uzunhafiza_rows
 from .kurgu_takvim import takvim_rows
+from .kurgu_damar import damar_rows
 
 SOURCE = "kurgu-kasaba"
 # 2026-12-03 Kasaba 2.0: yarışma, TV, arşiv, turizm, sipariş aileleri (her biri sınırlı pay; eski aileleri ezmesin)
@@ -62,7 +63,10 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # uzun hafıza (aylar boyu tarihli notlar), Türk takvimi ve kültür (gerçek takvimle tarih hesabı)
                 "kandirma": 0.04, "kabul": 0.03, "uzunhafiza": 0.03, "takvim": 0.03,
                 # 2026-12-05 (5): çeşitlilik ölçüsünde tek kalıba yığılan aileler sınırlandı (cesitlilik.py)
-                "yanlis": 0.03, "zaman": 0.02, "iliski": 0.04, "adliye": 0.03}
+                "yanlis": 0.03, "zaman": 0.02, "iliski": 0.04, "adliye": 0.03,
+                # 2026-12-05 (6): kasabanın görünmeyen damarları (kurgu_damar.py; sahibin görseli): su, gecikmeli sonuç,
+                # karşı olgu, kuraklık → pazar fiyatı, söylenti zinciri
+                "damar": 0.04}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -630,6 +634,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += kabul_rows(d, rng)  # kullanıcının daha yeni tarihli kaynağı varsa kabul et
             rows += uzunhafiza_rows(d, rng)  # aylar boyu tarihli notlar, tarih hesabı, olmayanı hatırlamama
             rows += takvim_rows(d, rng)  # resmî tatiller, bayramlar (takvim bilgisiyle), özel günler, mevsim işleri
+            rows += damar_rows(d, rng)  # su: neden zinciri, gecikmeli sonuç, karşı olgu, fiyat dalgası, söylenti zinciri
     return rows
 
 

@@ -42,6 +42,8 @@ ALAN_AJAN = {
     "evren": "luna",
     # Jack — mühendis: oyun atölyesi (denge, labirent, olasılık)
     "atolye": "jack",
+    # Chloe — kasabanın görünmeyen damarları: neden zinciri, gecikme, karşı olgu (veri ve benzetim)
+    "damar": "chloe",
     # Kasaba 1/2 aileleri
     "matematik": "chloe", "yarisma": "lexi", "tv": "lexi", "arsiv": "lexi", "turizm": "sophia", "adliye": "mike",
     "iliski": "emma", "zaman": "chloe", "yanlis": "sophia", "sahne": "lexi", "kisi": "emma", "baglam": "lexi", "olay": "lexi",
