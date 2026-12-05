@@ -4,3 +4,4 @@
 2026-12-05 17:35 UTC: beş yeni aile + öz sınav çarpanı (d10754d)
 2026-12-05 18:05 UTC: yanlış bağlam düzeltmesi + çeşitlilik ölçüsü
 2026-12-05 18:10 UTC: kasabanın görünmeyen damarları (su, gecikme, karşı olgu, söylenti)
+2026-12-05T18:37:17Z denetim düzeltmeleri (a7e5a8f): sahte ad, gerçek takvim, None, büyük harf
