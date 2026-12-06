@@ -46,6 +46,8 @@ ALAN_AJAN = {
     "damar": "chloe",
     # Kasaba 1/2 aileleri
     "matematik": "chloe", "yarisma": "lexi", "tv": "lexi", "arsiv": "lexi", "turizm": "sophia", "adliye": "mike",
+    # Kasaba 2.6 (2026-12-06)
+    "zincir": "chloe", "ticaret": "chloe", "ozduzelt": "chloe", "uzlasma": "mike", "donem": "emma", "yerinde": "sophia",
     "iliski": "emma", "zaman": "chloe", "yanlis": "sophia", "sahne": "lexi", "kisi": "emma", "baglam": "lexi", "olay": "lexi",
 }
 DEFAULT_AJAN = "emma"
