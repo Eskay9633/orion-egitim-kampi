@@ -1,2 +1,2 @@
-1796555157
-# 2026-12-06T11:05:57Z sahibin "başlat"ı: Kaggle döngüsü 1/4 (420 dk, hedef 77000 = 4 oturum); veri diyalog-kurgu 09:11 UTC (9e4d042, 1. düzeltme)
+1796577042
+# 2026-12-06T17:10:42Z sahibin isteği: kuyrukta 6 sa bekleyen 1/4 oturumu iptal edip yeniden başlat (T4 isteği yok; veri diyalog-kurgu 16:39 UTC, Kasaba 2.6 dahil)
