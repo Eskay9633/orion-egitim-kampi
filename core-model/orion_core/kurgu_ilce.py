@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import random
 
+from .kurgu_ifade import gen, pick
+
 from .kurgu_k2 import ROOM, _fit, _keep, _row
 
 
@@ -456,21 +458,40 @@ def is_rows(d: dict, rng: random.Random, n: int = 12) -> list[dict]:
             h = x["hours"] * 4
             hourly = round(x["salary"] / h, 2)
             hs = f"{hourly:.2f}".replace(".", ",").removesuffix(",00")
-            out.append(_row(ctx, "Bu işin saatlik ücreti ne kadar?",
-                            f"Ayda {x['hours']} × 4 = {h} saat; {_n(x['salary'])} ÷ {h} ≈ {hs} TL.", "is-saat"))
+            k = (x["day"], x["town"], x["job"])
+            q = pick(["Bu işin saatlik ücreti ne kadar?", "Saat başına ne kazanılıyor bu işte?",
+                      "Saatlik hesaplarsak kaç lira eder?"], *k)
+            a = pick([f"Ayda {x['hours']} × 4 = {h} saat; {_n(x['salary'])} ÷ {h} ≈ {hs} TL.",
+                      f"Önce aylık saati bulalım: haftada {x['hours']} saat, ayda 4 hafta, {h} saat. Maaş {_n(x['salary'])} TL; "
+                      f"{_n(x['salary'])} ÷ {h} ≈ {hs} TL saat başı.",
+                      f"Saatliği yaklaşık {hs} TL: {_n(x['salary'])} TL'lik maaş ayda {x['hours']} × 4 = {h} saate bölünüyor."], *k, "a")
+            out.append(_row(ctx, q, a, "is-saat"))
         elif r < 0.65:
-            out.append(_row(ctx, "İlana kaç kişi başvurdu, kim alındı?",
-                            f"{len(x['applicants'])} kişi başvurdu; işe {x['hired']} alındı.", "is-ilan"))
+            k = (x["day"], x["town"], x["job"])
+            n_ = len(x["applicants"])
+            q = pick(["İlana kaç kişi başvurdu, kim alındı?", "Bu ilan için kaç başvuru gelmiş, işi kim almış?",
+                      "Kaç kişi başvurdu bu işe, sonunda kim seçildi?"], *k)
+            a = pick([f"{n_} kişi başvurdu; işe {x['hired']} alındı.",
+                      f"İlana {n_} başvuru gelmiş; işi {x['hired']} almış.",
+                      f"Başvuran {n_} kişi var. Aralarından {x['hired']} işe alınmış."], *k, "a")
+            out.append(_row(ctx, q, a, "is-ilan"))
         elif r < 0.85:
             other = [a for a in x["applicants"] if a != x["hired"]]
             if not other:
                 continue
             o = rng.choice(other)
-            out.append(_row(ctx, f"{o} işe alındı mı?", f"Hayır, başvurdu ama alınmadı; işe {x['hired']} alındı.", "is-ilan"))
+            a = pick([f"Hayır, başvurdu ama alınmadı; işe {x['hired']} alındı.",
+                      f"{o} başvuranlar arasında var ama işi {x['hired']} almış.",
+                      f"Alınmadı. {o} başvurmuş, ancak ilanda işe alınan olarak {x['hired']} yazıyor."], x["day"], o)
+            out.append(_row(ctx, f"{o} işe alındı mı?", a, "is-ilan"))
         else:
             ghost = rng.choice(["Ali Veli", "Nur Ay", "Cem Kara"])
-            out.append(_row(ctx, f"{ghost} bu ilana başvurdu mu?",
-                            f"Başvuranlar arasında {ghost} adı yok; bilmiyorum, uydurmam.", "is-yok"))
+            names = ", ".join(x["applicants"][:3])
+            a = pick([f"Başvuranlar arasında {ghost} adı yok; bilmiyorum, uydurmam.",
+                      f"Listede {ghost} geçmiyor. Başvuranlar: {names}{' ve diğerleri' if len(x['applicants']) > 3 else ''}. "
+                      "Listede olmayan biri için uydurmam.",
+                      f"Elimdeki ilanda {ghost} diye bir başvuru görünmüyor; başvurup başvurmadığını bilemem, uydurmam."], x["day"], ghost)
+            out.append(_row(ctx, f"{ghost} bu ilana başvurdu mu?", a, "is-yok"))
     return _keep(out)
 
 
@@ -485,11 +506,21 @@ def kredi_rows(d: dict, rng: random.Random, n: int = 8) -> list[dict]:
             continue
         calc = f"{_n(x['amount'])} × {rate} ÷ 100 × {x['months']} = {_tl(x['interest'])} faiz"
         inst = f"{x['installment']:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".").removesuffix(",00")
+        k = (x["day"], x["who"], x["amount"])
         if rng.random() < 0.5:
-            out.append(_row(ctx, "Toplam ne kadar geri öder?", f"{calc}; {_n(x['amount'])} + {_n(x['interest'])} = {_tl(x['total'])}.", "kredi-faiz"))
+            q = pick(["Toplam ne kadar geri öder?", "Kredinin sonunda kooperatife toplam ne ödenmiş olur?",
+                      f"{x['who']} bu krediyi kapatınca toplam kaç lira ödemiş olur?"], *k)
+            a = pick([f"{calc}; {_n(x['amount'])} + {_n(x['interest'])} = {_tl(x['total'])}.",
+                      f"Önce faiz: {calc}. Anaparaya eklersek {_n(x['amount'])} + {_n(x['interest'])} = {_tl(x['total'])} öder.",
+                      f"Toplam {_tl(x['total'])}. Hesabı: {calc}; anapara {_n(x['amount'])} ile birlikte {_n(x['total'])} TL."], *k, "a")
+            out.append(_row(ctx, q, a, "kredi-faiz"))
         else:
-            out.append(_row(ctx, "Aylık taksit ne kadar?",
-                            f"{calc}; toplam {_tl(x['total'])}; {_n(x['total'])} ÷ {x['months']} ≈ {inst} TL.", "kredi-taksit"))
+            q = pick(["Aylık taksit ne kadar?", "Her ay ne kadar ödeyecek?", f"{gen(x['who'])} aylık taksiti kaç lira?"], *k)
+            a = pick([f"{calc}; toplam {_tl(x['total'])}; {_n(x['total'])} ÷ {x['months']} ≈ {inst} TL.",
+                      f"Önce toplam borç: {calc}, anaparayla {_tl(x['total'])}. Bunu {x['months']} aya bölünce ayda yaklaşık {inst} TL.",
+                      f"Ayda yaklaşık {inst} TL. Çünkü {calc}; toplam {_n(x['total'])} TL, {x['months']} eşit taksit: "
+                      f"{_n(x['total'])} ÷ {x['months']} ≈ {inst}."], *k, "a")
+            out.append(_row(ctx, q, a, "kredi-taksit"))
     return _keep(out)
 
 

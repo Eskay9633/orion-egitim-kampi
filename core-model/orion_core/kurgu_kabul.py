@@ -15,6 +15,7 @@ import random
 from collections import defaultdict
 
 from .kurgu_asistan import _cap, _row
+from .kurgu_ifade import pick
 from .kurgu_soz import vary_row
 
 UNIT = {"kg": "kilo", "adet": "tane", "litre": "litre", "paket": "paket"}
@@ -40,11 +41,20 @@ def kabul_row(town: str, item: str, unit: str, a: tuple[int, int], b: tuple[int,
         q1 = g.choice([f"{it} {p1} TL değil artık; {d2}. günün pazar listesinde {p2} TL yazıyor.",
                        f"Yanlış biliyorsun galiba, bugünkü {d2}. gün listesinde {item} {us} {p2} TL."])
         diff = p2 - p1
-        a1 = (f"Haklısın, teşekkürler. Benim bilgim {d1}. günün listesinden; senin baktığın {d2}. gün listesi daha yeni. "
-              f"{it} {us} artık {p2} TL; {abs(diff)} TL {'artmış' if diff > 0 else 'düşmüş'}.")
+        yon = "artmış" if diff > 0 else "düşmüş"
+        k = (town, item, d1, d2)
+        a1 = pick([f"Haklısın, teşekkürler. Benim bilgim {d1}. günün listesinden; senin baktığın {d2}. gün listesi daha yeni. "
+                   f"{it} {us} artık {p2} TL; {abs(diff)} TL {yon}.",
+                   f"Haklısın. Benim elimdeki liste {d1}. güne ait, seninki {d2}. günden, yani daha yeni. Düzeltiyorum: {item} "
+                   f"{us} {p2} TL, {abs(diff)} TL {yon}.",
+                   f"Haklısın, doğru söylüyorsun. {d2}. gün listesi benim {d1}. gün listemden yeni; güncel fiyat {p2} TL "
+                   f"({abs(diff)} TL {yon})."], *k)
         n = g.randint(2, 5)
         q2 = f"O zaman {n} {u} {item} kaç eder?"
-        a2 = f"Yeni fiyatı kullanırsak {n} çarpı {p2}, toplam {n * p2} TL eder; eski fiyatla hesaplasaydık {n * p1} TL çıkardı."
+        a2 = pick([f"Yeni fiyatı kullanırsak {n} çarpı {p2}, toplam {n * p2} TL eder; eski fiyatla hesaplasaydık {n * p1} TL çıkardı.",
+                   f"Güncel fiyatla: {n} × {p2} = {n * p2} TL. Eski listeyle {n * p1} TL derdim, o artık geçerli değil.",
+                   f"{n * p2} TL eder ({n} çarpı {p2}). Eski {p1} TL'lik fiyatla {n * p1} TL çıkardı; aradaki fark "
+                   f"{abs(n * p2 - n * p1)} TL."], *k, n)
         turns = [(q1, a1), (q2, a2)]
     elif kind == "eski":
         ctx = _line(d2, town, item, unit, p2)

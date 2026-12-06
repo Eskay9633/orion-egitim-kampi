@@ -45,3 +45,16 @@ def test_no_placeholder_or_impossible_date_in_rows():
     bad = re.compile(r"\bNone\b|\b(30|31) Şubat\b|\.\.(?!\.)")
     for day in range(1, 1500):
         assert not bad.search(date_of(day))
+
+
+def test_ifade_pick_is_stable_and_gen_harmony():
+    # 2026-12-06: söyleyiş satırın olgularıyla seçilir; ortak rastgele akış tüketilmez
+    from orion_core.kurgu_ifade import gen, pick
+    opts = ["a", "b", "c"]
+    assert pick(opts, 3, "Ayşe", 120) == pick(opts, 3, "Ayşe", 120)
+    assert len({pick(opts, d, "x") for d in range(60)}) == 3
+    assert gen("Ayşe Kaya") == "Ayşe Kaya'nın"
+    assert gen("Murat Ateş") == "Murat Ateş'in"
+    assert gen("Kerem Uslu") == "Kerem Uslu'nun"
+    assert gen("Selin Ilgaz") == "Selin Ilgaz'ın"
+    assert gen("Gül") == "Gül'ün"

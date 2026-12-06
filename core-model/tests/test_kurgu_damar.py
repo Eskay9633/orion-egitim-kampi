@@ -56,6 +56,6 @@ def test_rows_from_district():
             assert m and m.group(1) in a and m.group(2) in a
         if r["kind"] == "damar-soylenti":
             n = int(re.search(r"Dere Mahallesi'nden (\d+) aile", r["bilgi"]).group(1))
-            assert n * 4 <= K.FAMILIES and f"doğrusu {n} aile" in a
+            assert n * 4 <= K.FAMILIES and re.search(rf"\b{n} aile", a) and "Doğru değil" in a
         if r["kind"] == "damar-fiyat":
             assert "domates" in r["turns"][0][0]

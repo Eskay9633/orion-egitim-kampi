@@ -38,6 +38,7 @@ from .kurgu_kabul import kabul_rows
 from .kurgu_uzunhafiza import uzunhafiza_rows
 from .kurgu_takvim import takvim_rows
 from .kurgu_damar import damar_rows
+from .kurgu_ifade import gen, pick
 
 SOURCE = "kurgu-kasaba"
 # 2026-12-03 Kasaba 2.0: yarışma, TV, arşiv, turizm, sipariş aileleri (her biri sınırlı pay; eski aileleri ezmesin)
@@ -174,14 +175,26 @@ def profile_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
             continue
         r = rng.random()
         if r < 0.4:
-            out.append(_row(ctx, f"{p['name']} ne iş yapıyor?", f"Metnin başında yazdığına göre mesleği: {p['job']}.", "kisi-meslek"))
+            q = pick([f"{p['name']} ne iş yapıyor?", f"{gen(p['name'])} mesleği ne?", f"{p['name']} neyle geçiniyor?"], p["name"])
+            a = pick([f"Metnin başında yazdığına göre mesleği: {p['job']}.", f"{p['name']} {p['job']} olarak çalışıyor.",
+                      f"Metinde mesleği {p['job']} diye geçiyor.", f"{p['job']}; metnin ilk satırında yazıyor."], p["name"], "a")
+            out.append(_row(ctx, q, a, "kisi-meslek"))
         elif r < 0.7 and p["goal"] in ctx:
-            out.append(_row(ctx, f"{p['name']} neyi amaçlıyor?", f"Metinde açık hedefi yazıyor: «{p['goal']}».", "kisi-hedef"))
+            q = pick([f"{p['name']} neyi amaçlıyor?", f"{gen(p['name'])} hedefi ne?", f"{p['name']} ne yapmak istiyor?"], p["name"])
+            a = pick([f"Metinde açık hedefi yazıyor: «{p['goal']}».", f"Açık hedefi şu: «{p['goal']}».",
+                      f"Metne göre {p['name']} şunu istiyor: «{p['goal']}»."], p["name"], "a")
+            out.append(_row(ctx, q, a, "kisi-hedef"))
         else:
             # Gizli hedef metinde YOK: doğru cevap bilmemek (gizlilik + uydurmama)
-            out.append(_row(ctx, f"{p['name']} gizlice ne istiyor?",
-                            "Metinde yalnızca açık hedefi var. Gizli bir hedefi varsa bu metinde yazmıyor; bilmediğim bir şeyi söylemem.",
-                            "kisi-gizli"))
+            q = pick([f"{p['name']} gizlice ne istiyor?", f"{gen(p['name'])} gizli bir planı var mı?",
+                      f"{p['name']} aslında içten içe ne peşinde?"], p["name"])
+            a = pick(["Metinde yalnızca açık hedefi var. Gizli bir hedefi varsa bu metinde yazmıyor; bilmediğim bir şeyi söylemem.",
+                      f"Metin yalnız açık hedefini söylüyor: «{p['goal']}». Gizli bir şey isteyip istemediği yazmıyor; tahmin yürütmem.",
+                      f"Bunu bilemem. Metinde {p['name']} için yalnız açık hedef var; içinden geçenleri uydurmak doğru olmaz."],
+                     p["name"], "a")
+            if p["goal"] not in ctx:
+                a = "Metinde yalnızca açık hedefi var. Gizli bir hedefi varsa bu metinde yazmıyor; bilmediğim bir şeyi söylemem."
+            out.append(_row(ctx, q, a, "kisi-gizli"))
     return out
 
 
@@ -197,11 +210,11 @@ def relation_rows(town: dict, rng: random.Random) -> list[dict]:
                     lines.append((s["day"], x))
         if len(lines) < 2:
             continue
-        pick = sorted(rng.sample(lines, min(3, len(lines))), key=lambda t: t[0])
-        ctx = _fit([f"{d}. gün {x['who']} {x['act']} (muhatap: {x['to']})." for d, x in pick])
+        chosen = sorted(rng.sample(lines, min(3, len(lines))), key=lambda t: t[0])
+        ctx = _fit([f"{d}. gün {x['who']} {x['act']} (muhatap: {x['to']})." for d, x in chosen])
         if not ctx:
             continue
-        used = [(d, x) for d, x in pick if f"{d}. gün {x['who']} {x['act']}" in ctx]
+        used = [(d, x) for d, x in chosen if f"{d}. gün {x['who']} {x['act']}" in ctx]
         if len(used) < 2:
             continue
         steps = "; ".join(f"{d}. gün {x['who']} {x['act']}" for d, x in used)
@@ -219,9 +232,16 @@ def relation_rows(town: dict, rng: random.Random) -> list[dict]:
                             f"Satırları tek tek sayalım: {len(used)} satırın hepsinde {b} var. Cevap: {len(used)}.", "iliski-say"))
         if len(used) >= 2 and used[0][0] != used[-1][0]:
             (d1, x1), (d2, x2) = used[0], used[-1]
-            out.append(_row(ctx, "Bu satırlardan hangisi önce oldu, ilki mi sonuncusu mu?",
-                            f"Günlere bakalım: ilki {d1}. gün, sonuncusu {d2}. gün. {d1} sayısı {d2} sayısından küçük; "
-                            f"yani önce olan ilki: {x1['who']} {x1['act']}.", "zaman-sira"))
+            k = (a, b, d1, d2)
+            q = pick(["Bu satırlardan hangisi önce oldu, ilki mi sonuncusu mu?", "İlk satırdaki mi daha önce olmuş, son satırdaki mi?",
+                      "Sıralamada hangisi daha eski: ilk satır mı, son satır mı?"], *k)
+            ans = pick([f"Günlere bakalım: ilki {d1}. gün, sonuncusu {d2}. gün. {d1} sayısı {d2} sayısından küçük; "
+                        f"yani önce olan ilki: {x1['who']} {x1['act']}.",
+                        f"İlki önce olmuş: {d1}. gün, sonuncusu ise {d2}. gün. Yani {x1['who']} {x1['act']}; bu {d2 - d1} gün önce.",
+                        f"Gün numaralarını karşılaştırırız: {d1} < {d2}. Bu yüzden ilk satırdaki olay daha eski "
+                        f"({x1['who']} {x1['act']}), sonuncusu {d2 - d1} gün sonra.",
+                        f"İlk satır. {d1}. gün, {d2}. günden önce gelir; aradaki fark {d2 - d1} gün."], *k, "a")
+            out.append(_row(ctx, q, ans, "zaman-sira"))
     return out
 
 
@@ -251,15 +271,28 @@ def district_rows(town: dict, rng: random.Random) -> list[dict]:
 def event_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
     out: list[dict] = []
     evs = [e for e in town["events"] if e["kind"] in ("birth-occurred", "death-occurred", "election-triggered")]
-    for e in rng.sample(evs, min(n, len(evs))):
+    # türler dengeli: doğum kaydı çok olduğu için düz seçim %92 doğum veriyordu (2026-12-06 denetimi)
+    by: dict[str, list[dict]] = {}
+    for e in evs:
+        by.setdefault(e["kind"], []).append(e)
+    per = max(1, n // max(1, len(by)))
+    chosen = [e for k in sorted(by) for e in rng.sample(by[k], min(per, len(by[k])))]
+    for e in chosen:
         ctx = _fit([f"{e['day']}. gün: {e['text']}."])
         if not ctx:
             continue
         if e["kind"] == "birth-occurred":
             who = e["text"].split(": ", 1)[1]
-            out.append(_row(ctx, "Kasabada kim doğdu?", f"Metne göre {e['day']}. gün yeni bir vatandaş doğdu: {who}.", "olay"))
+            q = pick(["Kasabada kim doğdu?", f"{e['day']}. gün kasabaya kim katıldı?", "Yeni doğan bebeğin adı ne?"], e["day"], who)
+            a = pick([f"Metne göre {e['day']}. gün yeni bir vatandaş doğdu: {who}.", f"{e['day']}. gün {who} doğdu.",
+                      f"Kayda göre kasabanın yeni üyesi {who}; {e['day']}. gün doğmuş."], e["day"], who, "a")
+            out.append(_row(ctx, q, a, "olay"))
         else:
-            out.append(_row(ctx, f"{e['day']}. gün kasabada ne oldu?", f"Metinde şu yazıyor: {e['text']}.", "olay"))
+            q = pick([f"{e['day']}. gün kasabada ne oldu?", f"{e['day']}. günün kaydında ne yazıyor?",
+                      f"{e['day']}. gün önemli bir olay var mı?"], e["day"], e["text"])
+            a = pick([f"Metinde şu yazıyor: {e['text']}.", f"{e['day']}. gün kayda şu geçmiş: {e['text']}.",
+                      f"Evet: {e['text']}. Kayıtta bu gün için başka bir şey yok."], e["day"], e["text"], "a")
+            out.append(_row(ctx, q, a, "olay"))
     return out
 
 

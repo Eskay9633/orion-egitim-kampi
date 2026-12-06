@@ -72,10 +72,10 @@ def test_kabul_newer_source_wins():
         a = r["turns"][0][1]
         if r["kind"] == "kabul-yeni":
             assert a.startswith("Haklısın")
-            new = int(re.search(r"artık (\d+) TL", a).group(1))
-            assert new != have
-            m = re.search(r"(\d+) çarpı (\d+), toplam (\d+) TL", r["turns"][1][1])
-            assert int(m.group(2)) == new and int(m.group(1)) * new == int(m.group(3))
+            new = int(re.findall(r"(\d+) TL", r["turns"][0][0])[-1])
+            assert new != have and f"{new} TL" in a
+            n = int(re.search(r"(\d+) (?:çarpı|×)", r["turns"][1][1]).group(1))
+            assert f"{n * new} TL" in r["turns"][1][1] and f"{n * have} TL" in r["turns"][1][1]
         else:
             assert f"{have} TL" in a and not a.startswith("Haklısın")
 

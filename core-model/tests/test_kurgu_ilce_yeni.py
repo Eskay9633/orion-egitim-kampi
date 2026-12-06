@@ -1,4 +1,5 @@
 """İlçenin yeni aileleri (2026-12-04): hava ve yol, ilçe ligi, iş ilanı, kooperatif kredisi."""
+import re
 import json
 import random
 from collections import Counter
@@ -73,7 +74,7 @@ def test_loans_are_simple_interest():
 
 def test_job_answers_match_record():
     for r in (r for r in ROWS if r["kind"] == "is-ilan" and "kaç kişi" in r["q"]):
-        n = int(r["a"].split()[0])
+        n = int(re.search(r"(\d+) (?:kişi|başvuru)", r["a"]).group(1))
         names = r["bilgi"].split("Başvuranlar: ")[1].split(". İşe")[0].split(", ")
         assert n == len(names)
     for r in (r for r in ROWS if r["kind"] in ("is-yok", "lig-yok")):

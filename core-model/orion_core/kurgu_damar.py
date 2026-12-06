@@ -17,6 +17,7 @@ import random
 from dataclasses import dataclass, field
 
 from .kurgu_asistan import _row
+from .kurgu_ifade import pick
 from .kurgu_soz import vary_row
 
 MAH = ["Yukarı Mahalle", "Çarşı", "Dere Mahallesi"]
@@ -128,6 +129,12 @@ def _ev(run: Run, kind: str) -> tuple[int, str] | None:
     return next(((d, t) for d, k, t in run.events if k == kind), None)
 
 
+def _da(w: str) -> str:
+    """"de/da" bağlacı: son ünlüye göre (Dere Mahallesi de, Çarşı da)"""
+    v = [c for c in w.lower() if c in "aıoueiöü"]
+    return "da" if v and v[-1] in "aıou" else "de"
+
+
 def _line(evs: list[tuple[int, str]]) -> str:
     return "; ".join(f"{d}. gün {t}" for d, t in evs)
 
@@ -150,16 +157,24 @@ def town_year_rows(town: str, item: str, run: Run, rain: list[int], seasons: lis
               "Zincir şöyle: yağış çekişi karşılamıyor, yeraltı suyu düşüyor. ") +
              f"{deep[0]}. gün Yukarı Mahalle kuyusunu derinleştirdi; bu çekişi artırdı, seviye herkes için daha hızlı indi. "
              f"Dere Mahallesi'nin kuyuları sığ, seviye {DRY_AT['Dere Mahallesi']:.0f}'nin altına inince kuruyor: "
-             f"bu {dk[0]}. gün oldu. Varlıklı mahalle derin kuyuyla kurtuldu, sığ kuyulu mahalle önce susuz kaldı.")
+             f"bu {dk[0]}. gün oldu. " + pick(["Varlıklı mahalle derin kuyuyla kurtuldu, sığ kuyulu mahalle önce susuz kaldı.",
+                                               "Yani tek bir sebep yok: yağışsızlık, derin kuyu ve sığ kuyular birlikte.",
+                                               "Kuyusu sığ olan, seviye düşünce ilk etkilenen olur."], town, dk[0]))
         out.append((ctx, [(q, a)], "damar-neden"))
     # gecikme: klinik vakası
     vk, kl = _ev(run, "vaka"), _ev(run, "kirli")
     if vk and kl:
         ctx = head + _line([kl, vk])
         q = g.choice(["Klinikteki vakalar ne zaman başladı, neden?", "Kliniğin alarm vermesinin sebebi ne?"])
-        a = (f"Vakalar {vk[0]}. gün başladı. Sebep birkaç gün öncesinde: {kl[0]}. gün kirlilik 30'u geçti; kuyular dibe "
-             f"yaklaşınca su kirleniyor, susuz kalan Dere Mahallesi bu suyu kullanıyor. Kirlilikle hastalık arasında "
-             f"{vk[0] - kl[0]} gün var; sonuç hemen değil, gecikmeli geldi.")
+        lag = vk[0] - kl[0]
+        a = pick([f"Vakalar {vk[0]}. gün başladı. Sebep birkaç gün öncesinde: {kl[0]}. gün kirlilik 30'u geçti; kuyular dibe "
+                  f"yaklaşınca su kirleniyor, susuz kalan Dere Mahallesi bu suyu kullanıyor. Kirlilikle hastalık arasında "
+                  f"{lag} gün var; sonuç hemen değil, gecikmeli geldi.",
+                  f"İlk vaka {vk[0]}. gün. Ama sebebe {lag} gün geriden bakmak gerekiyor: {kl[0]}. gün kirlilik 30'u aşmıştı. "
+                  "Kuyular dibe yaklaşınca su kirleniyor, Dere Mahallesi de susuz kaldığı için bu suyu kullanıyor.",
+                  f"Klinik {vk[0]}. gün alarm verdi; asıl olay {kl[0]}. gündeki kirlilik artışı. Arada {lag} gün var: kirli "
+                  "su içildikten birkaç gün sonra hastalık görünür. Sonuç gecikmeli geldiği için sebep gözden kaçabilir."],
+                 town, vk[0], kl[0])
         out.append((ctx, [(q, a)], "damar-gecikme"))
     # karşı olgu: karar olmasaydı
     mc = run.decision
@@ -188,8 +203,12 @@ def town_year_rows(town: str, item: str, run: Run, rain: list[int], seasons: lis
     if fy:
         ctx = head + _line([e for e in [deep, kuru["Dere Mahallesi"], fy] if e]) + f". Ürün: {item}."
         q = g.choice([f"Pazarda {item} neden pahalandı?", f"Pazarda {item} fiyatı neden arttı?"])
-        a = (f"Kuraklık tarlayı vurdu, sonuç pazara gecikmeli yansıdı: {fy[1]}. Yani bugünkü fiyat, {PRICE_LAG} gün önceki "
-             f"su seviyesinin sonucu. Yağış gelip seviye toparlansa bile fiyat ancak {PRICE_LAG} gün sonra düşmeye başlar.")
+        a = pick([f"Kuraklık tarlayı vurdu, sonuç pazara gecikmeli yansıdı: {fy[1]}. Yani bugünkü fiyat, {PRICE_LAG} gün önceki "
+                  f"su seviyesinin sonucu. Yağış gelip seviye toparlansa bile fiyat ancak {PRICE_LAG} gün sonra düşmeye başlar.",
+                  f"Sebep tarlada, pazarda değil: kuraklıkta {item} az yetişti, bu {PRICE_LAG} gün sonra pazara yansıdı ({fy[1]}). "
+                  f"Su toparlansa da fiyatın inmesi yine {PRICE_LAG} gün kadar gecikir.",
+                  f"Kayda göre: {fy[1]}. Bu artış bugünün değil, {PRICE_LAG} gün önceki su sıkıntısının sonucu; hasat "
+                  "azalınca tezgâha gelen ürün de azaldı."], town, item, fy[0])
         out.append((ctx, [(q, a)], "damar-fiyat"))
     # sıra: hangi mahalle önce
     order = sorted(((v[0], m) for m, v in kuru.items() if v), key=lambda x: x[0])
@@ -197,7 +216,12 @@ def town_year_rows(town: str, item: str, run: Run, rain: list[int], seasons: lis
         ctx = head + _line([v for _, m in order for v in [kuru[m]]])
         q = "Hangi mahalle önce susuz kaldı, sıra nasıldı, aralarında kaç gün var?"
         parts = [f"{m} {d}. gün" for d, m in order]
-        a = "Sıra: " + ", ".join(parts) + f". İlk ikisi arasında {order[1][0] - order[0][0]} gün var."
+        gap = order[1][0] - order[0][0]
+        a = pick(["Sıra: " + ", ".join(parts) + f". İlk ikisi arasında {gap} gün var.",
+                  f"Önce {order[0][1]} ({order[0][0]}. gün), sonra {order[1][1]} ({order[1][0]}. gün); arada {gap} gün."
+                  + (f" Ardından {order[2][1]} {order[2][0]}. gün." if len(order) > 2 else ""),
+                  f"İlk {order[0][1]} susuz kaldı, {order[0][0]}. gün. {gap} gün sonra {order[1][1]} {_da(order[1][1])} kurudu."
+                  + (f" Son olarak {order[2][1]}, {order[2][0]}. gün." if len(order) > 2 else "")], town, order[0][0])
         never = [m for m in MAH if not kuru[m]]
         if never:
             a += " " + " ve ".join(never) + " bu yıl hiç susuz kalmadı."
@@ -213,9 +237,13 @@ def town_year_rows(town: str, item: str, run: Run, rain: list[int], seasons: lis
         chain = "; ".join(f"{p[0]} ({d + k + 1}. gün): \"{c}\"" for k, (p, c) in enumerate(zip(names, claims)))
         ctx = head + f"Göç kaydı: {d}. güne kadar Dere Mahallesi'nden {n} aile taşındı (mahallede {FAMILIES} aile). Söylenti: {chain}."
         q = f"{names[2][0]} diyor ki Dere Mahallesi'nin yarısı boşalmış. Doğru mu, bu nereden çıktı?"
-        a = (f"Zinciri geriye izleyelim: {names[0][0]} \"{claims[0]}\" dedi, {names[1][0]} bunu \"{claims[1]}\" diye aktardı, "
-             f"{names[2][0]} de \"yarısı boşalmış\" dedi. Her aktarımda büyümüş. Kayıtta {n} aile var; {FAMILIES} ailenin yarısı "
-             f"{FAMILIES // 2} eder. Söylenti abartılı; doğrusu {n} aile.")
+        a = pick([f"Zinciri geriye izleyelim: {names[0][0]} \"{claims[0]}\" dedi, {names[1][0]} bunu \"{claims[1]}\" diye aktardı, "
+                  f"{names[2][0]} de \"yarısı boşalmış\" dedi. Her aktarımda büyümüş. Kayıtta {n} aile var; {FAMILIES} ailenin yarısı "
+                  f"{FAMILIES // 2} eder. Söylenti abartılı; doğrusu {n} aile.",
+                  f"Doğru değil. Göç kaydında {n} aile yazıyor; yarısı olsa {FAMILIES // 2} aile olurdu. İlk söyleyen {names[0][0]}: "
+                  f"\"{claims[0]}\"; {names[1][0]} \"{claims[1]}\" demiş, sonunda \"yarısı\" olmuş.",
+                  f"Kayıt {n} aile diyor, mahallede {FAMILIES} aile var; yani yarısı değil. Söylenti üç ağızdan geçerken "
+                  f"büyümüş: {names[0][0]} → {names[1][0]} → {names[2][0]}. En güvenilir kaynak göç kaydı."], town, d, n)
         out.append((ctx, [(q, a)], "damar-soylenti"))
     return [(c, t, k, g.choice([x[1] for x in ages]) if ages else None) for c, t, k in out]
 

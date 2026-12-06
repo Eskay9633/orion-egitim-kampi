@@ -27,6 +27,7 @@ import random
 from datetime import date, timedelta
 
 from .kurgu_asistan import _row, fact_line
+from .kurgu_ifade import pick
 from .kurgu_ilce import _sfx, _town
 
 MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
@@ -403,7 +404,12 @@ def odev_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
                   first + "İpucu: " + hint + " Sen ne buluyorsun?")]
         if v["wrong"]:
             turns.append((f"{_say(wrong, v['topic'])} mi?", "Tam değil. " + check + " Bir daha dene."))
-        turns.append((f"{_say(ans, v['topic'])} mi?", rng.choice(["Aferin, doğru buldun! ", "Evet, çok güzel buldun! "]) + expl))
+        k = (r["day"], v["topic"], v["a"], v["b"], v["grade"])
+        praise = pick(["Aferin, doğru buldun! ", "Evet, çok güzel buldun! ", "Doğru! Kendin buldun, harika. ",
+                       "Evet, tam isabet. ", "Bravo, doğru cevap. "], *k)
+        close = pick(["", " Bir dahaki soruda da böyle adım adım gidersin.", " Emin olmak için tersten de bakabilirsin.",
+                      " Gördün mü, ipucuyla kendin çözdün."], *k, "c")
+        turns.append((f"{_say(ans, v['topic'])} mi?", praise + expl + close))
         out.append(_row(ctx, turns, f"odev-{v['topic']}"))
     return [x for x in out if x]
 
@@ -422,30 +428,57 @@ def acil_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
         if w == "elektrik":
             ctx = f"{t['name']} kasabasında elektrik kesintisi bildirildi. {amb}"
             q = rng.choice(["Elektrikler kesildi, ne yapayım?", "Evde elektrik gitti, ne yapmalıyım?"])
-            a = ("Sakin ol, kesintiler çoğu zaman kısa sürer. 1) Buzdolabının kapağını gereksiz açma. 2) Mum yerine fener "
-                 "kullan. 3) Hassas cihazların fişini çek; elektrik gelince ani yükselme zarar verebilir. Uzun sürerse "
-                 "elektrik arıza hattı 186'yı ara.")
+            a = pick(["Sakin ol, kesintiler çoğu zaman kısa sürer. 1) Buzdolabının kapağını gereksiz açma. 2) Mum yerine fener "
+                      "kullan. 3) Hassas cihazların fişini çek; elektrik gelince ani yükselme zarar verebilir. Uzun sürerse "
+                      "elektrik arıza hattı 186'yı ara.",
+                      f"{t['name']} için kesinti bildirilmiş, yalnız sende değil. Bu arada: fener kullan, mum yakma; buzdolabını "
+                      "açıp kapama ki soğuk kalsın; hassas cihazların fişini çek, elektrik gelince ani yükselme zarar verebilir. "
+                      "Kesinti uzarsa 186 arıza hattını ara.",
+                      "Önce fişleri çek: elektrik geri gelince ani yükselme cihazlara zarar verebilir. Işık için mum değil fener "
+                      "kullan, buzdolabının kapağını mümkün olduğunca açma. Uzun sürerse 186'yı arayıp arızayı sorabilirsin."],
+                     r["day"], t["name"], w)
         elif w == "gaz":
             ctx = amb
             q = rng.choice(["Evde gaz kokusu var!", "Mutfakta gaz kokusu alıyorum, ne yapayım?"])
-            a = ("Hemen: 1) Elektrik düğmelerine, çakmağa ve telefonu evin içinde kullanmaya dokunma. 2) Pencereleri aç. "
-                 "3) Gaz vanasını kapat ve evden çık. Dışarıdan doğal gaz acil hattı 187'yi, biri fenalaştıysa 112'yi ara.")
+            a = pick(["Hemen: 1) Elektrik düğmelerine, çakmağa ve telefonu evin içinde kullanmaya dokunma. 2) Pencereleri aç. "
+                      "3) Gaz vanasını kapat ve evden çık. Dışarıdan doğal gaz acil hattı 187'yi, biri fenalaştıysa 112'yi ara.",
+                      "Işık düğmesine, çakmağa dokunma; telefonla içeride konuşma, kıvılcım tehlikeli. Pencereleri aç, gaz "
+                      "vanasını kapat ve dışarı çık. Dışarıdan 187 doğal gaz acil hattını ara; fenalaşan varsa 112'yi.",
+                      f"Hiçbir elektrik düğmesine dokunmadan pencereleri aç, vanayı kapat, evden çık. Dışarı çıkınca 187'yi ara. "
+                      f"Baş dönmesi ya da bayılma varsa 112: ambulans {t['name']}'a yaklaşık {mins} dakikada gelir."],
+                     r["day"], t["name"], w)
         elif w == "yangin":
             ctx = amb
             q = rng.choice(["Mutfakta yangın çıktı!", "Ocaktaki yağ alev aldı, ne yapayım?"])
-            a = ("Hemen 112'yi ara. Yağ yangınına asla su dökme: ocağı kapat, tencerenin kapağını kapat ya da ıslak bir bez "
-                 "ört. Alev büyüyorsa uğraşma, herkesi dışarı çıkar ve kapıyı kapat.")
+            a = pick(["Hemen 112'yi ara. Yağ yangınına asla su dökme: ocağı kapat, tencerenin kapağını kapat ya da ıslak bir bez "
+                      "ört. Alev büyüyorsa uğraşma, herkesi dışarı çıkar ve kapıyı kapat.",
+                      "Su dökme, yağ yangınında alev büyür! Ocağı kapat, tencereye kapağını ya da ıslak bir bezi ört. Alev "
+                      "sönmüyorsa herkesi dışarı çıkar, kapıyı kapat ve 112'yi ara.",
+                      "112'yi ara ve şunu yap: ocağı kapat, tencerenin üstünü kapakla ya da ıslak bezle ört; asla su dökme. "
+                      "Alev yayılırsa söndürmeye çalışma, evdekileri dışarı çıkar, çıkarken kapıyı kapat."],
+                     r["day"], t["name"], w)
         elif w == "dusme":
             ctx = amb
             who = f"Komşumuz {v['elder']}" if v.get("elder") else rng.choice(["Annem", "Babam", "Dedem"])
             q = f"{who} düştü, kalkamıyor. Ne yapayım?"
-            a = (f"Zorla kaldırmaya çalışma. 112'yi ara; ambulans yaklaşık {mins} dakikada gelir. Bu sırada üstünü ört, "
-                 "bilinci açık mı bak ve konuşmaya devam et. Kanama varsa temiz bir bezle bastır.")
+            a = pick([f"Zorla kaldırmaya çalışma. 112'yi ara; ambulans yaklaşık {mins} dakikada gelir. Bu sırada üstünü ört, "
+                      "bilinci açık mı bak ve konuşmaya devam et. Kanama varsa temiz bir bezle bastır.",
+                      f"Kaldırmaya uğraşma, kırık olabilir. 112'yi ara; hastane {center['name']} merkezde, ambulans {t['name']}'a "
+                      f"yaklaşık {mins} dakikada gelir. Beklerken üstünü ört, konuş, bilinci açık mı izle; kanama varsa temiz "
+                      "bezle bastır.",
+                      f"112'yi ara, ambulans yaklaşık {mins} dakika sürer. O gelene kadar kişiyi yerinden kaldırma; üşümesin diye "
+                      "üstünü ört, onunla konuşmayı sürdür. Kanayan yer varsa temiz bir bezle bastırarak tut."],
+                     r["day"], t["name"], w, who)
         else:
             ctx = f"İlçe duyurusu: {t['name']} kasabasında sel uyarısı. {amb}"
             q = rng.choice(["Sokağa su doldu, ne yapalım?", "Sel geliyor galiba, ne yapmalıyız?"])
-            a = ("Bodrum ve zemin kattan uzak durun, üst kata çıkın. Su prizlere yaklaşıyorsa sigortayı kapatın. Suyun içinden "
-                 "araçla ya da yürüyerek geçmeyin. Mahsur kalırsanız 112'yi arayın.")
+            a = pick(["Bodrum ve zemin kattan uzak durun, üst kata çıkın. Su prizlere yaklaşıyorsa sigortayı kapatın. Suyun içinden "
+                      "araçla ya da yürüyerek geçmeyin. Mahsur kalırsanız 112'yi arayın.",
+                      f"{t['name']} için sel uyarısı var. Üst kata çıkın, bodrumdan uzak durun. Su prizlere yaklaşırsa "
+                      "sigortayı indirin. Akan suya ne yürüyerek ne araçla girin; mahsur kalırsanız 112.",
+                      "Üst kata çıkın, bodrum ve zemin katta kalmayın. Elektrik çarpmasın diye su prizlere yaklaşınca sigortayı "
+                      "kapatın. Sel suyundan geçmeye çalışmayın, araçla bile. Mahsur kalırsanız 112'yi arayın."],
+                     r["day"], t["name"], w)
         out.append(_row(ctx, [(q, a)], f"acil-{w}"))
     return [x for x in out if x]
 
