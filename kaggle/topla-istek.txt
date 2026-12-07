@@ -6,3 +6,4 @@ Sun Nov 22 20:06:56 UTC 2026
 2026-11-30T11:46:28Z v12 sonucu toplansın (zamanlanmış koşu 03:27'den beri gelmedi)
 2026-12-01T03:41:20Z v13 durumu/sonucu (06:40 raporu)
 2026-12-01T07:40:44Z v13 sonucu (10:40 raporu)
+2026-12-07T00:50:40Z v15 (Oturum 1) sonucu toplansın
