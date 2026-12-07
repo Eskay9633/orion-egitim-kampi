@@ -59,6 +59,31 @@ UNIT = {"kg": "kilo", "adet": "tane", "litre": "litre", "paket": "paket"}
 POSS = {"kg": "kilosu", "adet": "tanesi", "litre": "litresi", "paket": "paketi"}
 
 
+def _a2(name: str) -> tuple[str, bool]:
+    vowels = "aeıioöuü"
+    low = name.replace("I", "ı").replace("İ", "i").lower()
+    last_v = next((c for c in reversed(low) if c in vowels), "e")
+    return ("a" if last_v in "aıou" else "e"), low[-1]
+
+
+def _dat(name: str) -> str:
+    """Yönelme eki: Şafak'a, Ilıcak'a, Ayşe'ye"""
+    a, end = _a2(name)
+    return f"{name}'{'y' if end in 'aeıioöuü' else ''}{a}"
+
+
+def _abl(name: str) -> str:
+    """Ayrılma eki: Şafak'tan, Karabulak'tan, Bursa'dan, Kocabaş'tan"""
+    a, end = _a2(name)
+    return f"{name}'{'t' if end in 'fstkçşhp' else 'd'}{a}n"
+
+
+def _loc(name: str) -> str:
+    """Bulunma eki: Şafak'ta, Bursa'da"""
+    a, end = _a2(name)
+    return f"{name}'{'t' if end in 'fstkçşhp' else 'd'}{a}"
+
+
 def _v(row, age, g, p=0.5):
     return vary_row(row, age, g, p)
 
@@ -253,13 +278,32 @@ def uzlasma_aile(d: dict, g: random.Random) -> dict | None:
 
 # ------------------------------------------------------------------ ticaret
 
+ITEMS = [("domates", "kg", 18, 45), ("peynir", "kg", 150, 260), ("zeytinyağı", "litre", 220, 380), ("yumurta", "adet", 4, 9),
+         ("elma", "kg", 15, 40), ("bal", "kg", 300, 520), ("un", "paket", 60, 120), ("süt", "litre", 25, 45),
+         ("patates", "kg", 10, 28), ("fındık", "kg", 280, 450), ("odun", "paket", 90, 180), ("pirinç", "kg", 45, 90)]
+
+
+def _synth_pazar(d: dict, g: random.Random) -> dict | None:
+    """İlçe dışa aktarımında pazar kaydı yoksa (yeni ilçe sürümü) kurgu fiyat listesi; fiyatlar satırın Bilgi'sinde yazılı."""
+    towns = _towns(d)
+    if len(towns) < 2:
+        return None
+    item, unit, lo, hi = g.choice(ITEMS)
+    base = g.randint(lo, hi)
+    day = g.randint(2, 360)
+    return {"type": "pazar", "day": day, "item": item, "unit": unit,
+            "prices": [{"town": t["name"], "price": max(1, base + g.randint(-(base // 4), base // 4))} for t in towns]}
+
+
 def ticaret_rows_one(d: dict, g: random.Random) -> dict | None:
     ps = _prices(d)
     towns = {t["name"]: t for t in _towns(d)}
     center = next((n for n, t in towns.items() if t.get("center")), None)
-    if not ps or not center:
+    if not center:
         return None
-    e = g.choice(ps)
+    e = g.choice(ps) if ps and g.random() < 0.5 else _synth_pazar(d, g)
+    if not e:
+        return None
     pr = {p["town"]: int(p["price"]) for p in e["prices"]}
     if center not in pr:
         return None
@@ -274,7 +318,10 @@ def ticaret_rows_one(d: dict, g: random.Random) -> dict | None:
     ctx = (f"{date_of(int(e['day']))} pazar fiyatları: {item} {POSS.get(e['unit'], e['unit'])} {center} pazarında {pc} TL, {x} "
            f"pazarında {px} TL. {center} ile {x} arası otobüs gidiş-dönüş {fare2} TL.")
     here, there = q_n * pc, q_n * px + fare2
-    q1 = f"{center} merkezde oturuyorum, {q_n} {unit} {item} alacağım. {x} pazarına gitmeye değer mi?"
+    q1 = g.choice([f"{center} merkezde oturuyorum, {q_n} {unit} {item} alacağım. {x} pazarına gitmeye değer mi?",
+                   f"{q_n} {unit} {item} lazım. {_abl(center)} mı alayım, {_dat(x)} mı gideyim?",
+                   f"{x} pazarı daha mı hesaplı? {q_n} {unit} {item} alacağım, {_loc(center)} oturuyorum.",
+                   f"Annem {q_n} {unit} {item} istedi. {_dat(x)} gidip almak mı daha ucuz, {_loc(center)} almak mı?"])
     if there < here:
         a1 = pick([f"Değer. Burada alırsan {here} TL ödersin; orada malın {q_n * px} TL, yolla birlikte {there} TL. Gidersen {here - there} TL kazanırsın.",
                    f"Evet: {x} pazarında yol dahil {there} TL, burada {here} TL. Gitmek bu durumda {here - there} TL daha ucuz."], x, item, q_n)
@@ -289,6 +336,12 @@ def ticaret_rows_one(d: dict, g: random.Random) -> dict | None:
         q2 = g.choice([f"En az kaç {unit} alırsam gitmek kârlı olur?", "En az ne kadar alırsam yol parası çıkar?"])
         a2 = pick([f"Her {unit} {pc - px} TL ucuz; yol {fare2} TL. {fare2} ÷ {pc - px} sonucunu aşmak gerekir: en az {need} {unit} alırsan kârlı olur.",
                    f"{unit.capitalize()} başına fark {pc - px} TL. Yol parasını çıkarmak için {need} {unit} ve üstü almalısın."], x, item, pc, px)
+        turns.append((q2, a2))
+    elif g.random() < 0.6:
+        cheap = min(pr, key=lambda t: pr[t])
+        q2 = g.choice([f"Peki {item} en ucuz hangi pazarda?", f"Listede {item} nerede en ucuz?"])
+        a2 = pick([f"Listeye göre en ucuz {cheap} pazarı: {POSS.get(e['unit'], e['unit'])} {pr[cheap]} TL.",
+                   f"{cheap}; orada {POSS.get(e['unit'], e['unit'])} {pr[cheap]} TL. Yol parasını da hesaba katmak gerekir."], cheap, item)
         turns.append((q2, a2))
     return _row(ctx, turns, "ticaret-nereden")
 
@@ -403,7 +456,59 @@ def ozduzelt_one(d: dict, g: random.Random) -> dict | None:
 # ------------------------------------------------------------------ yerinde
 
 HEDGE = ["{q} biliyor musun?", "{q} bilir misin acaba?", "Haberin var mı, {q}", "Bilmiyorsundur belki ama {q}",
-         "Sana sorsam bilir misin: {q}", "{q} bir fikrin var mı?"]
+         "Sana sorsam bilir misin: {q}", "{q} bir fikrin var mı?", "Belki bilmezsin, {q}", "Emin değilim sen bilir misin, {q}",
+         "Zor bir soru olabilir: {q}", "Bunu bilmen zor ama {q}", "Aklıma takıldı, {q}", "Kimse bilmiyor galiba, {q}"]
+
+
+def _yerinde_more(log: list, g: random.Random) -> list:
+    """Yeni ilçe kayıtları (yol, iş ilanı, lig, kredi, göç, meclis): cevap Bilgi'de yazılı."""
+    by = {}
+    for e in log:
+        by.setdefault(e.get("type"), []).append(e)
+    o = []
+    if by.get("yol"):
+        e = g.choice(by["yol"])
+        o.append((f"Yol durumu, {date_of(int(e['day']))}: {e['town']} yolu {e['cause']} yüzünden kapalı ({e['amount']} {'cm kar' if e['cause'] == 'kar' else 'mm yağış'}).",
+                  g.choice([f"{e['town']} yolu açık mı", f"{_dat(e['town'])} bugün gidilebilir mi"]),
+                  pick([f"Kayda göre {e['town']} yolu {e['cause']} yüzünden kapalı; o yoldan gitmeyi şimdilik erteleyin.",
+                        f"Kapalı: {date_of(int(e['day']))} yol durumunda {e['town']} yolu {e['cause']} nedeniyle kapanmış."], e['town'], e['day'])))
+    if by.get("ilan"):
+        e = g.choice(by["ilan"])
+        o.append((f"İş ilanı ({e['town']}): {e['job']}, aylık {_tl(int(e['salary']))} TL, haftada {e['hours']} saat; işe alınan {e['hired']}.",
+                  g.choice([f"{_loc(e['town'])}ki {e['job']} ilanında maaş ne kadar", f"{e['job']} işine kim alındı"]),
+                  pick([f"İlanda yazıyor: aylık {_tl(int(e['salary']))} TL, haftada {e['hours']} saat. İşe {e['hired']} alındı.",
+                        f"{e['hired']} işe alındı; maaş aylık {_tl(int(e['salary']))} TL, çalışma haftada {e['hours']} saat."], e['job'], e['town'])))
+    if by.get("lig"):
+        e = g.choice(by["lig"])
+        tb = e.get("table") or []
+        if tb:
+            t = tb[0]
+            o.append((f"Lig tablosu, {e['round']}. hafta: lider {t['town']} {t['p']} puan ({t['g']} galibiyet, {t['b']} beraberlik, {t['m']} mağlubiyet).",
+                      g.choice(["ligde lider kim", "lig tablosunda ilk sırada kim var"]),
+                      pick([f"{e['round']}. hafta sonunda lider {t['town']}, {t['p']} puanla.",
+                            f"Tabloya göre {t['town']} önde: {t['p']} puan, {t['g']} galibiyet."], t['town'], e['round'])))
+    if by.get("kredi"):
+        e = g.choice(by["kredi"])
+        o.append((f"Kredi kaydı: {e['who']} ({e['town']}), {e['purpose']} için {_tl(int(e['amount']))} TL, {e['months']} ay; aylık taksit {_tl(int(e['installment']))} TL, toplam geri ödeme {_tl(int(e['total']))} TL.",
+                  g.choice([f"{gen(e['who'])} aylık taksiti ne kadar", f"{e['who']} toplam ne kadar geri ödeyecek"]),
+                  pick([f"Kayda göre aylık taksit {_tl(int(e['installment']))} TL; {e['months']} ayda toplam {_tl(int(e['total']))} TL ödenecek.",
+                        f"Toplam geri ödeme {_tl(int(e['total']))} TL, ayda {_tl(int(e['installment']))} TL taksitle."], e['who'])))
+    if by.get("goc"):
+        e = g.choice(by["goc"])
+        o.append((f"Göç kaydı ({date_of(int(e['day']))}): {e['who']} ({e['job']}) {_abl(e['from'])} {_dat(e['to'])} taşındı.",
+                  g.choice([f"{e['who']} nereye taşındı", f"{e['who']} nereden geldi"]),
+                  pick([f"Kayıtta var: {e['who']} {_abl(e['from'])} {_dat(e['to'])} taşınmış; mesleği {e['job']}.",
+                        f"{_abl(e['from'])} {_dat(e['to'])} taşındı."], e['who'])))
+    if by.get("meclis"):
+        e = g.choice(by["meclis"])
+        pp = e.get("proposals") or []
+        if pp:
+            p = g.choice(pp)
+            o.append((f"Meclis gündemi ({date_of(int(e['day']))}): bütçe {_tl(int(e['budget']))} TL; {p['town']} {p['project']} önerdi.",
+                      g.choice([f"{p['town']} mecliste ne önerdi", "meclis bütçesi ne kadardı"]),
+                      pick([f"Gündemde yazıyor: {p['town']} {p['project']} önerdi; bütçe {_tl(int(e['budget']))} TL.",
+                            f"{gen(p['town'])} önerisi {p['project']}. Bütçe {_tl(int(e['budget']))} TL."], p['town'], e['day'])))
+    return o
 
 
 def yerinde_one(d: dict, g: random.Random) -> dict | None:
@@ -433,6 +538,7 @@ def yerinde_one(d: dict, g: random.Random) -> dict | None:
                      f"{p['town']} pazarında {e['item']} kaç para",
                      pick([f"Evet, biliyorum; bu bilgi de listede var: {e['item']} {POSS.get(e['unit'], e['unit'])} {p['price']} TL; bu fiyat {date_of(int(e['day']))} listesinden.",
                            f"{p['price']} TL; bu fiyat {p['town']} pazar listesinde yazıyor."], p['town'], e['item'], e['day'])))
+    opts += _yerinde_more(log, g)
     if not opts:
         return None
     ctx, q, a = g.choice(opts)

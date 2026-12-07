@@ -39,6 +39,7 @@ from .kurgu_uzunhafiza import uzunhafiza_rows
 from .kurgu_takvim import takvim_rows
 from .kurgu_damar import damar_rows
 from .kurgu_olaylar import olay_rows
+from .kurgu_oku import oku_rows
 from .kurgu_ifade import gen, pick
 
 SOURCE = "kurgu-kasaba"
@@ -682,6 +683,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += takvim_rows(d, rng)  # resmî tatiller, bayramlar (takvim bilgisiyle), özel günler, mevsim işleri
             rows += olay_rows(d, rng)  # Kasaba 2.6: zincir, uzlaşma, ticaret, dönem, öz düzeltme, yerinde, zayıf ajan görevi
             rows += damar_rows(d, rng)  # su: neden zinciri, gecikmeli sonuç, karşı olgu, fiyat dalgası, söylenti zinciri
+    rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
     return rows
 
 
