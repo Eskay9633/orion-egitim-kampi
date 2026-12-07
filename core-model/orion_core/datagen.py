@@ -866,6 +866,7 @@ PLANS = {
     "ad.check": ["limits.read", "ad.measure", "card.render"],
     "ad.budget": ["budget.compute", "card.render"],
     "order.prepare": ["order.parse", "sum.compute", "card.render"],
+    "news.digest": ["index.read", "story.merge", "card.render"],
     "design.colors": ["color.parse", "contrast.compute", "card.render"],
     "research.watch": ["duty.save", "card.render"],
     "repo.watch": ["duty.save", "card.render"],
@@ -1477,7 +1478,7 @@ ROLES = ["kaynakları doğrulayan titiz araştırmacı", "kod örneklerini incel
 AGENT_TR = [("Sophia", "sophia", "'ya"), ("Jack", "jack", "'e"), ("Emma", "emma", "'ya"), ("Chloe", "chloe", "'ye"),
             ("Luna", "luna", "'ya"), ("Mike", "mike", "'a"), ("David", "david", "'e"), ("Maya", "maya", "'ya"), ("Grace", "grace", "'e"),
             ("EkBot", "ekbot", "'a"), ("Leo", "leo", "'ya"), ("Nora", "nora", "'ya"), ("Iris", "iris", "'e"), ("Zoe", "zoe", "'ye"),
-            ("Lexi", "lexi", "'ya")]
+            ("Lexi", "lexi", "'ya"), ("Vera", "vera", "'ya")]
 # Değerlendirme setleri SHA ile bağlı (test_datagen_tur18): örnek üreticiler 2026-12-03 öncesi listeyi çeker, yoksa Lexi'nin
 # eklenmesi rastgele çekilişleri kaydırıp sınav setini değiştirir. Lexi eğitimde Tur 26 ailesinden öğrenilir.
 _AGENT_TR_GEN = AGENT_TR[:14]
@@ -1987,7 +1988,7 @@ GRAMMAR = {
 GRAMMAR_FRAC = 0.75
 
 
-AGENT_NAMES = ["Mike", "Sophia", "Emma", "Zoe", "Luna", "David", "Jack", "Chloe", "Grace", "Maya", "EkBot", "Leo", "Nora", "Iris", "Orion", "Lexi"]
+AGENT_NAMES = ["Mike", "Sophia", "Emma", "Zoe", "Luna", "David", "Jack", "Chloe", "Grace", "Maya", "EkBot", "Leo", "Nora", "Iris", "Orion", "Lexi", "Vera"]
 _AGENT_NAMES_GEN = AGENT_NAMES[:15]  # bkz. _AGENT_TR_GEN
 
 
@@ -2651,10 +2652,12 @@ T26_AGENT_CMDS = {
     "leo": ["code.run", "code.repo"], "nora": ["work.check"], "iris": ["work.check"],
     # Lexi (2026-12-03): dil ve belge uzmanı; çeviri Emma'dan Lexi'ye geçti
     "lexi": ["text.translate", "file.summarize"],  # not/hafıza Emma'nın, web okuma Sophia'nın (çakışma yok)
+    # Vera (2026-12-07): editör; dizinden dergi sayısı (_t26_news)
+    "vera": ["news.digest"],
 }
 T26_NAMES = {"zoe": "Zoe", "emma": "Emma", "mike": "Mike", "sophia": "Sophia", "luna": "Luna", "david": "David", "jack": "Jack",
              "chloe": "Chloe", "grace": "Grace", "maya": "Maya", "ekbot": "EK BOT", "leo": "Leo", "nora": "Nora", "iris": "Iris",
-             "lexi": "Lexi"}
+             "lexi": "Lexi", "vera": "Vera"}
 # Zoe: kişiye göre gelen kutusu, kişi yönetimi, cevap; mesaj görgüsü soruları iş değildir (ask)
 T26_ZOE_INBOX_C = ["{C} ne yazmış", "{C} bana ne demiş", "{C} en son ne yazdı bakar mısın", "{C} mesaj attı mı", "{C} yazdı mı bana",
                    "{C} ne demiş bir bak"]
@@ -2707,6 +2710,8 @@ T26_NEG = {
     "nora": ["bir bilginin doğru olduğundan nasıl emin olurum", "test yazmak zaman kaybı mı"],
     "iris": ["iyi bir inceleme nasıl yazılır", "eleştiriyi kişisel almamak için ne yapmalı"],
     # Lexi: dil bilgisi ve dil öğrenme soruları iş değildir (ask); çeviri isteği değil
+    "vera": ["Galatasaray kaç kez şampiyon oldu", "F1'de DRS ne işe yarar", "anime ile manga farkı ne",
+             "gram altın neden yükselir", "iyi bir haber kaynağı nasıl anlaşılır", "manşet ne demek"],
     "lexi": ["present perfect ne zaman kullanılır", "İngilizcede a ile an farkı ne", "Türkçede ünlü uyumu nedir",
             "İngilizce öğrenmeye nereden başlamalı", "phrasal verb ne demek", "günde kaç kelime ezberlemek mantıklı",
             "Türkçede -de ekinin ayrı yazıldığı durumlar hangileri", "do ile make farkı ne", "aksan nasıl düzelir",
@@ -2804,7 +2809,7 @@ def _t26_lexi(rng):
 # isteği bu komut değildir; "sipariş ver" karşı örnekleri T26_NEG'de ask olarak durur.
 # Yalnız eğitim ailelerinden gelen komutlar: değerlendirme şablonlarında (TEMPLATES) yok, sınav setleri değişmesin diye.
 # Bir sonraki sınav turunda TEMPLATES'e taşınır.
-TRAIN_ONLY_CMDS = {"order.prepare"}
+TRAIN_ONLY_CMDS = {"order.prepare", "news.digest"}
 T26_ORDER_ITEMS = [("elma", "kg", "kilosu", (20, 60)), ("domates", "kg", "kilosu", (15, 45)), ("ekmek", "", "tanesi", (8, 20)),
                    ("süt", "lt", "litresi", (25, 45)), ("yumurta", "", "tanesi", (4, 9)), ("peynir", "kg", "kilosu", (180, 420)),
                    ("pirinç", "kg", "kilosu", (45, 90)), ("çay", "paket", "paketi", (90, 220)), ("deterjan", "", "tanesi", (120, 300)),
@@ -2838,6 +2843,24 @@ def _t26_order(rng):
     return "order.prepare", rng.choice(T26_ORDER_TR).replace("{X}", x), args
 
 
+# Vera › Dergi (2026-12-07): bütün sayı ya da tek bölüm; "internette ara" Sophia'da kalır (web.search)
+T26_NEWS_ALL = ["bugünün dergisi", "dergiyi göster", "bugünün dergisini aç", "manşetler ne", "gündemde ne var", "günün manşeti ne",
+                "bugün dergide neler var", "dergimi getir", "sabah sayısını göster"]
+T26_NEWS_SEC = [("Galatasaray", "galatasaray"), ("GS", "galatasaray"), ("Cimbom", "galatasaray"), ("F1", "f1"),
+                ("Formula 1", "f1"), ("anime", "anime"), ("yapay zeka", "yapay-zeka"), ("bilim", "bilim"), ("sanat", "sanat"),
+                ("piyasa", "ekonomi"), ("altın", "ekonomi"), ("dizi", "film-dizi"), ("film", "film-dizi"), ("spor", "spor")]
+T26_NEWS_SEC_TR = ["{S} haberleri", "{S} haberleri ne var", "bugünkü {S} haberleri", "{S} gelişmeleri neler", "{S} haberlerini göster"]
+
+
+def _t26_news(rng):
+    if rng.random() < 0.4:
+        args = {} if rng.random() < 0.8 else {"n": rng.choice([3, 5])}
+        tr = rng.choice(T26_NEWS_ALL) + (f", {args['n']} seçim" if args else "")
+        return "news.digest", tr, args
+    word, _ = rng.choice(T26_NEWS_SEC)
+    return "news.digest", rng.choice(T26_NEWS_SEC_TR).replace("{S}", word), {"topic": word.lower()}
+
+
 def _gap_tur26(rng):
     # Şablonlardan biri şemanın izin vermediği bir değer üretebilir (ör. agent.hire helps=zoe): şemaya uyan çıkana dek
     for _ in range(20):
@@ -2852,6 +2875,8 @@ def _gap_tur26(rng):
 
 def _gap_tur26_once(rng):
     r = rng.random()
+    if r > 0.97:  # seyrek yeni komutlar (yalnız eğitim): Vera'nın dergisi ve Chloe'nin sipariş taslağı, ajan seçmeden
+        return _t26_news(rng) if rng.random() < 0.5 else _t26_order(rng)
     agent = "zoe" if r < 0.30 else "emma" if r < 0.55 else "mike" if r < 0.70 else rng.choice(
         [a for a in T26_AGENT_CMDS if a not in ("zoe", "emma", "mike")])
     # Üçte biri karşı örnek: ajanın alanında soru (iş değil); bazen ajana seslenerek
@@ -2865,6 +2890,8 @@ def _gap_tur26_once(rng):
         return _t26_lexi(rng)
     if agent == "chloe" and rng.random() < 0.5:
         return _t26_order(rng)
+    if agent == "vera":
+        return _t26_news(rng)
     # Öncelikli üçlüde yarısı yeni söyleyiş aileleri, yarısı ajanın kendi komut şablonları
     if agent in ("zoe", "emma", "mike") and rng.random() < 0.5:
         cmd, tr, args = {"zoe": _t26_zoe, "emma": _t26_emma, "mike": _t26_mike}[agent](rng)

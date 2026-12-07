@@ -1044,6 +1044,26 @@
         }
       }
     },
+    "news.digest": {
+      "agent": "vera",
+      "doc": "Vera'nın dergisi: telefondaki arama dizinine son 48 saatte giren sayfalardan sahibin ilgi alanlarına göre bir sayı derler. Aynı olayı anlatan başlıklar birleşir, Galatasaray önce gelir, her seçimin gerekçesi yazılır. Haberi Vera yazmaz: başlık, kaynak ve bağlantı sayfadan gelir. İnternete çıkmaz (dizin Wi-Fi taramasıyla dolar). topic: tek bölüm (galatasaray, f1, anime, ekonomi, yapay-zeka, bilim, sanat, film-dizi, spor, haber).",
+      "needs_net": false,
+      "effect": "read",
+      "args": {
+        "topic": {
+          "type": "string",
+          "required": false,
+          "minLen": 2,
+          "maxLen": 40
+        },
+        "n": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 12
+        }
+      }
+    },
     "help": {
       "agent": "mike",
       "doc": "Yapılabilecek işleri listeler.",
@@ -1067,7 +1087,8 @@
     "leo",
     "nora",
     "iris",
-    "lexi"
+    "lexi",
+    "vera"
   ],
   "statuses": [
     "ok",

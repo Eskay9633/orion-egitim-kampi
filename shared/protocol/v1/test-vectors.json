@@ -472,6 +472,17 @@
    "input": "{\"v\": 1, \"id\": \"wb4\", \"cmd\": \"web.read\", \"args\": {\"learn\": true}}",
    "ok": false,
    "err_code": "E_ARG_MISSING"
+  },
+  {
+   "name": "dergi geçerli",
+   "input": "{\"v\": 1, \"id\": \"n1\", \"cmd\": \"news.digest\", \"args\": {\"topic\": \"anime\", \"n\": 3}}",
+   "ok": true
+  },
+  {
+   "name": "dergi sayı sınır dışı",
+   "input": "{\"v\": 1, \"id\": \"n2\", \"cmd\": \"news.digest\", \"args\": {\"n\": 40}}",
+   "ok": false,
+   "err_code": "E_ARG_RANGE"
   }
  ],
  "responses": [
