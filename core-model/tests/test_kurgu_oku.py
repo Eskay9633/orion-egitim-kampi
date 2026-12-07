@@ -40,3 +40,24 @@ def test_oku_deterministic_and_not_in_exam():
     assert a == b
     items = build(base + a, 50, random.Random(0))
     assert not any(it["tur"].endswith("-oku") for it in items)
+
+
+def test_turizm_sure_variants_differ_and_are_read():
+    """Oturum 1→2 setinde turizm-sure 9 satırdı (rotalar sabit): grup türü hızı değiştirir, cevap hesapla tutar."""
+    import random
+    from orion_core import kurgu_k2
+    from orion_core.kurgu_oku import oku_rows
+    town = {"regions": [{"id": "r1", "name": "Kızılkaya", "rules": ["Av yasak."]}],
+            "turizm": [{"region": "r1", "type": "tur", "month": m, "day": d, "adults": a, "students": 0, "children": 0,
+                        "route": {"name": "Şelale yolu", "km": 12, "pace": 4, "note": "yürüyüş"}, "hours": 3}
+                       for m, d, a in [(3, 1, 2), (4, 5, 3), (5, 9, 4), (6, 2, 5), (7, 7, 6), (8, 8, 7)]]}
+    rows = [r for r in kurgu_k2.turizm_rows(town, random.Random(1)) if r["kind"] == "turizm-sure"]
+    texts = {r["bilgi"] for r in rows}
+    assert len(texts) >= 3, texts
+    for r in rows:
+        km, pace = re.search(r"rotası (\d+(?:,\d+)?) km; .*? (\d+(?:,\d+)?) km ilerler", r["bilgi"]).groups()
+        h = float(km.replace(",", ".")) / float(pace.replace(",", "."))
+        got = float(re.search(r"[=≈] (\d+(?:,\d+)?) saat", r["a"]).group(1).replace(",", "."))
+        assert abs(h - got) <= 0.05, (r["bilgi"], r["a"])
+    oku = [o for o in oku_rows([dict(r) for r in rows] * 4) if o["kind"] == "turizm-oku"]
+    assert oku and all("km" in o["turns"][0][1] for o in oku)

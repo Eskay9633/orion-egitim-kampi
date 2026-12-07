@@ -13,6 +13,7 @@ Kişisel veri yok (kasabalılar kurgu); Orion adı kasabada Arin. Lisans orion-k
 from __future__ import annotations
 
 import random
+import zlib
 import re
 
 from .knowledge_line import MAX_LINE, PREFIX
@@ -193,6 +194,30 @@ def arsiv_rows(town: dict, rng: random.Random, n: int = 20) -> list[dict]:
 
 # ------------------------------------------------------------------ yeni bölgeler + turist rehberi
 
+# Oturum 1→2 setinde turizm-sure yalnız 9 satırdı: rotalar sabit, aynı satır tekrar elenir. Yürüyüş rotasında grubun türü
+# hızı değiştirir (2026-12-07); tür satırın kendi olgularından seçilir, ortak rastgele akış tüketilmez.
+GROUPS = [("çocuklu bir aile", 0.7), ("yaşlı bir grup", 0.6), ("sporcu bir grup", 1.3), ("okul gezisi", 0.8), ("fotoğrafçı grubu", 0.5)]
+
+
+def _num(v: float) -> str:
+    return (str(int(v)) if float(v).is_integer() else f"{v:.1f}").replace(".", ",")
+
+
+def _sure_variant(reg: dict, r: dict, x: dict) -> dict | None:
+    if r.get("note") == "araçla" or not r.get("pace") or not r.get("km"):
+        return None
+    g = random.Random(zlib.crc32(f"{reg['name']}|{r['name']}|{x.get('month')}|{x.get('day')}|{x.get('adults')}".encode("utf-8")))
+    who, f = g.choice(GROUPS)
+    pace = round(r["pace"] * f, 1)
+    if pace <= 0:
+        return None
+    h = r["km"] / pace
+    hr = round(h, 1)
+    eq = "=" if abs(h - hr) < 1e-9 else "≈"
+    return _row(f"{reg['name']} — {r['name']} rotası {_num(r['km'])} km; {who} saatte ortalama {_num(pace)} km ilerler.",
+                "Bu rota kaç saat sürer?", f"{_num(r['km'])} ÷ {_num(pace)} {eq} {_num(hr)} saat.", "turizm-sure")
+
+
 def turizm_rows(town: dict, rng: random.Random, n: int = 40) -> list[dict]:
     regions = {r["id"]: r for r in (town.get("regions") or [])}
     log = town.get("turizm") or []
@@ -210,6 +235,9 @@ def turizm_rows(town: dict, rng: random.Random, n: int = 40) -> list[dict]:
         move = "araçla saatte" if r["note"] == "araçla" else "saatte ortalama"
         out.append(_row(f"{reg['name']} — {r['name']} rotası {r['km']} km; grup {move} {r['pace']} km ilerler.",
                         "Bu rota kaç saat sürer?", f"{r['km']} ÷ {r['pace']} {'=' if abs(r['km'] / r['pace'] - x['hours']) < 1e-9 else '≈'} {str(x['hours']).replace('.', ',')} saat.", "turizm-sure"))
+        v = _sure_variant(reg, r, x)
+        if v:
+            out.append(v)
         if x.get("ticket"):
             t = x["ticket"]
             n_ = x["adults"] + x["students"] + x["children"]

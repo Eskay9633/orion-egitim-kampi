@@ -65,11 +65,12 @@ def _siparis(r: dict, g: random.Random) -> dict | None:
 
 
 def _turizm(r: dict, g: random.Random) -> dict | None:
-    m = re.search(r"rotası (\d+(?:,\d+)?) km; grup .*?(\d+(?:,\d+)?) km ilerler", r["bilgi"])
+    m = re.search(r"rotası (\d+(?:,\d+)?) km; (grup|[^;]+?) (?:araçla )?saatte (?:ortalama )?(\d+(?:,\d+)?) km ilerler", r["bilgi"])
     if not m:
         return None
-    q1 = g.choice(["Rota kaç km, grup saatte kaç km gidiyor?", "Metinde mesafe ve hız ne yazıyor?"])
-    return _two(r, q1, f"Rota {m.group(1)} km; grup saatte {m.group(2)} km gidiyor.")
+    who = "grup" if m.group(2) == "grup" else m.group(2)
+    q1 = g.choice([f"Rota kaç km, {who} saatte kaç km gidiyor?", "Metinde mesafe ve hız ne yazıyor?"])
+    return _two(r, q1, f"Rota {m.group(1)} km; {who} saatte {m.group(3)} km gidiyor.")
 
 
 def _kutuphane(r: dict, g: random.Random) -> dict | None:
