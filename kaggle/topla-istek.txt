@@ -7,3 +7,4 @@ Sun Nov 22 20:06:56 UTC 2026
 2026-12-01T03:41:20Z v13 durumu/sonucu (06:40 raporu)
 2026-12-01T07:40:44Z v13 sonucu (10:40 raporu)
 2026-12-07T00:50:40Z v15 (Oturum 1) sonucu toplansın
+2026-12-07T01:22:47Z v15 (Oturum 1) sonucu yeniden
