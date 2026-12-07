@@ -1,2 +1,3 @@
 1796577042
 # 2026-12-06T17:10:42Z sahibin isteği: kuyrukta 6 sa bekleyen 1/4 oturumu iptal edip yeniden başlat (T4 isteği yok; veri diyalog-kurgu 16:39 UTC, Kasaba 2.6 dahil)
+2026-12-07 13:4x UTC: Oturum 2 (sahibin onayı; O1 karnesi + kurgu_oku/ticaret/yerinde düzeltmesi + uzun koşu 47757945718 bitti, set sınandı) — T4
