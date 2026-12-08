@@ -334,8 +334,12 @@ def ticaret_rows_one(d: dict, g: random.Random) -> dict | None:
     if px < pc:
         need = fare2 // (pc - px) + 1
         q2 = g.choice([f"En az kaç {unit} alırsam gitmek kârlı olur?", "En az ne kadar alırsam yol parası çıkar?"])
-        a2 = pick([f"Her {unit} {pc - px} TL ucuz; yol {fare2} TL. {fare2} ÷ {pc - px} sonucunu aşmak gerekir: en az {need} {unit} alırsan kârlı olur.",
-                   f"{unit.capitalize()} başına fark {pc - px} TL. Yol parasını çıkarmak için {need} {unit} ve üstü almalısın."], x, item, pc, px)
+        # 2026-12-09 (Oturum 3 karnesi: farkı "1 TL", "4 TL" uyduruyordu): çıkarma ve bölme açık yazılır
+        dv = f"{fare2 / (pc - px):.1f}".replace(".", ",").replace(",0", "")
+        a2 = pick([f"Her {unit} {pc} − {px} = {pc - px} TL ucuz; yol {fare2} TL. {fare2} ÷ {pc - px} = {dv}; bunu aşmak gerekir: "
+                   f"en az {need} {unit} alırsan kârlı olur.",
+                   f"{unit.capitalize()} başına fark {pc} − {px} = {pc - px} TL. {fare2} ÷ {pc - px} = {dv}: yol parasını çıkarmak için "
+                   f"{need} {unit} ve üstü almalısın."], x, item, pc, px)
         turns.append((q2, a2))
     elif g.random() < 0.6:
         cheap = min(pr, key=lambda t: pr[t])

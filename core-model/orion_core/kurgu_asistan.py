@@ -407,6 +407,16 @@ class Jar:
         return self.box[i]
 
 
+def _tally(oks: list[str], bads: list[str]) -> str:
+    """Oturum sonu sayımı kelimeleriyle (2026-12-09, Oturum 3 karnesi: "3 doğru, 2 yanlış" sayısını geçmişten çıkaramıyordu)."""
+    parts = []
+    if oks:
+        parts.append("doğrular " + ", ".join(f"'{w}'" for w in oks))
+    if bads:
+        parts.append("yanlışlar " + ", ".join(f"'{w}'" for w in bads))
+    return "; ".join(parts) + f" → {len(oks)} doğru, {len(bads)} yanlış."
+
+
 def _p_ok(word: str, box: int) -> float:
     base = 0.35 + (zlib.crc32(word.encode()) % 40) / 100  # kelimenin zorluğu: 0.35–0.74
     return min(0.95, base + 0.12 * (box - 1))
@@ -442,6 +452,8 @@ def kavanoz_rows(recs: list[dict], rng: random.Random) -> list[dict]:
         turns: list[tuple[str, str]] = []
         q = rng.choice(["Kelime çalışalım.", "Kavanozdan sor.", "Bugünkü kelimeleri soralım."])
         right = wrong = 0
+        oks: list[str] = []
+        bads: list[str] = []
         for k, i in enumerate(items):
             w, means = ws[i]
             b = jar.box[i]
@@ -458,6 +470,7 @@ def kavanoz_rows(recs: list[dict], rng: random.Random) -> list[dict]:
             if (len(said) < 3 or rng.random() < 0.3) and said[-1] not in ".?":  # kısa cevap cümle içinde (süzgeç 3 harften kısayı atar)
                 said = rng.choice([f"Sanırım {said}.", f"{_cap(said)} mi?", f"Bence {said}."])
             nb = jar.mark(i, day, ok)
+            (oks if ok else bads).append(w)
             if ok:
                 right += 1
                 head = "Doğru!" if raw == means[0] else f"Doğru, o da olur; en yaygın anlamı '{means[0]}'."
@@ -467,7 +480,7 @@ def kavanoz_rows(recs: list[dict], rng: random.Random) -> list[dict]:
                 head = f"Olmadı: '{w}', '{means[0]}' demek."
                 tail = "Kavanozun başına, 1. kutuya döndü; yarın yine soracağım."
             nxt = (f" Sıradaki: {prompt(items[k + 1])}" if k + 1 < len(items)
-                   else f" Bugünlük bitti: {right} doğru, {wrong} yanlış." + (" Yanlışları yarın yeniden soracağım." if wrong else ""))
+                   else " Bugünlük bitti: " + _tally(oks, bads) + (" Yanlışları yarın yeniden soracağım." if wrong else ""))
             turns.append((said, f"{head} {tail}{nxt}"))
         out.append(_row(ctx, turns, f"kavanoz-{lang}"))
     return [x for x in out if x]

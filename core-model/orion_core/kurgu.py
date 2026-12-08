@@ -16,6 +16,7 @@ import argparse
 import gzip
 import json
 import random
+import math
 import re
 from collections import Counter
 from pathlib import Path
@@ -455,7 +456,7 @@ def project_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
         ctx = _fit([f"Proje: {p['title']} ({p['client']} için).{who}", f"Durum: {b['reason']}"])
         if not ctx or "Durum:" not in ctx:
             continue
-        out.append(_row(ctx, _KIND_Q[b["kind"]], f"Karar: {b['decision']}. Gerekçe: {b['reason']}", "yonetim-engel"))
+        out.append(_row(ctx, _KIND_Q[b["kind"]], f"Karar: {b['decision']}. Gerekçe: {b['reason']}" + _delay_math(b), "yonetim-engel"))
     for d in [x for x in log if x["type"] == "delivery"]:
         p = plans.get(d["projectId"])
         if not p:
@@ -619,6 +620,22 @@ def wrong_context_rows(rows: list[dict], rng: random.Random, frac: float) -> lis
             continue
         out.append({**r, "bilgi": other["bilgi"], "a": no_answer(asked, other["bilgi"], rng), "kind": "yanlis-metin"})
     return out
+
+
+def _delay_math(b: dict) -> str:
+    """Erteleme gününün hesabı (simülasyondaki kural: ⌈kalan iş ÷ 2 − kalan süre⌉ + 1). 2026-12-09, Oturum 3 karnesi:
+    gün sayısını tutturamıyordu. Kural tutmazsa (eski kayıt) hesap yazılmaz."""
+    m = re.search(r"teslim (\d+) gün ertelendi", b.get("decision", ""))
+    r = re.search(r"Kalan iş (-?\d+(?:\.\d+)?) gün, kalan süre (-?\d+) gün", b.get("reason", ""))
+    if not m or not r:
+        return ""
+    left, days, extra = float(r.group(1)), int(r.group(2)), int(m.group(1))
+    need = left / 2
+    if math.ceil(need - days) + 1 != extra:
+        return ""
+    f = lambda v: f"{v:g}".replace(".", ",")
+    return (f" Hesap: {f(left)} gün iş ÷ günde 2 = {f(need)} gün; {f(need)} − ({days}) = {f(need - days)}, yukarı yuvarla "
+            f"{math.ceil(need - days)}, +1 gün pay = {extra} gün.")
 
 
 def town_rows(town: dict, rng: random.Random, texts: dict | None = None) -> list[dict]:

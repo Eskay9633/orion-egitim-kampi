@@ -131,3 +131,38 @@ def test_library_suggestion_states_today_and_school_reopens_on_monday():
     assert seen
     src = (Path(__file__).parents[1] / "orion_core" / "kurgu_yasam.py").read_text()
     assert 'Ödünç süresi {LOAN_DAYS} gün. Bugün {date_of(day)}.' in src
+
+
+def test_oturum3_answers_carry_their_arithmetic():
+    """2026-12-09, Oturum 3 karnesi: sınav tek soru sorar; hesap asıl cevabın içinde açık durur ve doğrudur."""
+    from orion_core.kurgu import _delay_math
+    from orion_core.kurgu_asistan import _tally
+    from orion_core.kurgu_yasam import day_span
+    assert day_span(66, 71) == "11 − 6 = 5 gün"  # 6 Mart → 11 Mart (2024)
+    assert day_span(58, 64).endswith("= 6 gün") and "Şubat sonuna" in day_span(58, 64)
+    assert _tally(["call", "take"], ["send"]).endswith("→ 2 doğru, 1 yanlış.")
+    assert _delay_math({"decision": "teslim 4 gün ertelendi (B)", "reason": "Kalan iş 1.5 gün, kalan süre -2 gün; ekip"}).endswith(
+        "+1 gün pay = 4 gün.")
+    assert _delay_math({"decision": "teslim 9 gün ertelendi", "reason": "Kalan iş 4 gün, kalan süre 0 gün"}) == ""
+    t = json.loads((DATA / "kasaba2-ornek.json").read_text())
+    rows = [r for r in kurgu_k2.k2_rows(t, random.Random(1)) if r["kind"] in ("siparis-toplam", "siparis-onay")]
+    assert rows
+    for r in rows:
+        for m in re.finditer(r"(\d+(?: [×+] \d+)+) = (\d+)", r["a"]):
+            assert eval(m.group(1).replace("×", "*")) == int(m.group(2)), r["a"]
+        assert " × " in r["a"] and "kargo 0 TL" not in r["a"]
+
+
+def test_zoe_busy_share_is_balanced():
+    """Takvimde dolu saate gelen davet/teyit payı ~%11'den yükseltildi (seçim kaydın kendi alanlarından)."""
+    from orion_core.kurgu_zoe import _balance
+    rec = {"contact": {"first": "Ayla"}, "day": 3, "busy": {"0": [{"hm": "20:00", "what": "toplantı"}], "1": []},
+           "items": [{"from": "kisi", "k": "davet", "v": {"off": 0, "hm": "18:00"}}]}
+    hits = 0
+    for day in range(200):
+        r = _balance(dict(rec, day=day))
+        assert r["items"][0]["v"]["hm"] in ("18:00", "20:00")
+        assert rec["items"][0]["v"]["hm"] == "18:00"  # asıl kayıt değişmez
+        hits += r["items"][0]["v"]["hm"] == "20:00"
+    assert 90 <= hits <= 160, hits
+    assert _balance(dict(rec, day=5)) == _balance(dict(rec, day=5))

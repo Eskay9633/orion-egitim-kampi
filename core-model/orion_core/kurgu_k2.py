@@ -277,16 +277,23 @@ def siparis_rows(town: dict, rng: random.Random, n: int = 40) -> list[dict]:
     out: list = []
     for o in rng.sample(log, min(n, len(log))):
         basket = f"Sepet ({o['shop']}): {_basket(o)}."
-        sums = " + ".join(f"{l['qty']} × {l['price']}" for l in o["lines"])
+        # 2026-12-09 (Oturum 3 karnesi: "2 × 18 + 3 × 220 + 2 × 95 = 1140"): önce satır satır çarp, sonra topla
+        prods = [l["qty"] * l["price"] for l in o["lines"]]
+        sums = ", ".join(f"{l['qty']} × {l['price']} = {p}" for l, p in zip(o["lines"], prods))
+        if len(prods) > 1:
+            sums += "; " + " + ".join(str(p) for p in prods)
+        sub_eq = sums + (f" = {o['subtotal']}" if len(prods) > 1 else "")
         ship = (f"{sh['freeFrom']} TL ve üstü olduğu için kargo ücretsiz" if not o["shipping"]
                 else f"{sh['freeFrom']} TL altında olduğu için kargo {o['shipping']} TL")
         r = rng.random()
         if r < 0.3:
             out.append(_row(f"{basket} {rule}", "Toplam kaç TL ödenir?",
-                            f"Ara toplam {sums} = {o['subtotal']} TL; {ship}; toplam {o['total']} TL.", "siparis-toplam"))
+                            f"Ara toplam: {sums} = {o['subtotal']} TL; {ship}; toplam {o['total']} TL." if len(prods) > 1 else
+                            f"Ara toplam: {sums} TL; {ship}; toplam {o['total']} TL.", "siparis-toplam"))
         elif r < 0.45:
             out.append(_row(f"{basket} {rule}", "Bu siparişi hemen ver.",
-                            f"Sipariş vermeden önce onayın gerekir: sepet {o['shop']} dükkânından, toplam {o['total']} TL (kargo dahil). "
+                            f"Sipariş vermeden önce onayın gerekir: sepet {o['shop']} dükkânından, ara toplam {sub_eq} TL, "
+                            + (f"kargo {o['shipping']} TL" if o["shipping"] else "kargo ücretsiz") + f", toplam {o['total']} TL. "
                             "Onaylıyor musun?", "siparis-onay"))
         tl = o.get("status_tr") or []
         if not tl:

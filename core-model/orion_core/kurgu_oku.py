@@ -122,7 +122,7 @@ def _kutuphane(r: dict, g: random.Random) -> dict | None:
     a1 = f"Son iade günü {m.group(1)}, bugün {m.group(2)}."
     # 2026-12-08: Oturum 2'de tarihi doğru okuyup farkı yanlış verdi ("13 gün" yerine 7): farkı ay ay göster
     a2 = r["turns"][-1][1] if "turns" in r else r["a"]
-    n = re.search(r"daha (\d+) gün var|(\d+) gün gecikmiş", a2)
+    n = re.search(r"(\d+) gün var|(\d+) gün gecikmiş", a2)
     if n:
         due, today = _dm(DM.match(m.group(1))), _dm(DM.match(m.group(2)))
         late = n.group(2) is not None

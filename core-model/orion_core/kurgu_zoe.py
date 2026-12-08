@@ -187,10 +187,34 @@ def bilgi(rec: dict) -> str:
     return f"Zoe › WhatsApp: {who} yazdı. {st}. Takvim: {_cal(rec['busy'])}."
 
 
+BUSY_SHARE = 0.65
+
+
+def _balance(rec: dict) -> dict:
+    """Davet/teyit saatinin yarısı takvimde dolu bir saate denk gelsin. 2026-12-09, Oturum 3 karnesi: simülasyonda saat
+    %89 boştu, model takvime bakmadan hep "uygunum" demeyi öğrenmişti (Zoe 3 oturumdur 0). Seçim kaydın kendi
+    alanlarından tohumlanır; ortak rastgele akış tüketilmez."""
+    items = rec["items"]
+    i = next((j for j, x in enumerate(items) if x["from"] == "kisi" and x["k"] in ("davet", "teyit")), None)
+    if i is None:
+        return rec
+    v = items[i]["v"]
+    off = str(v.get("off", 0)) if items[i]["k"] == "davet" else "0"
+    busy = [b["hm"] for b in rec["busy"].get(off, [])]
+    if not busy or v["hm"] in busy:
+        return rec
+    seed = zlib.crc32(f"{rec['contact']['first']}|{rec['day']}|{v['hm']}".encode())
+    if (seed % 1000) / 1000 >= (BUSY_SHARE - 0.11) / 0.89:  # doğal %11 doluya eklenerek ~%50
+        return rec
+    nv = dict(v, hm=busy[seed % len(busy)])
+    return dict(rec, items=items[:i] + [dict(items[i], v=nv)] + items[i + 1:])
+
+
 def zoe_rows(d: dict, rng: random.Random, stats: Counter | None = None) -> list[dict]:
     """İlçe kaydı → Zoe sohbet satırları (yalnız cevap verilecek konuşmalar)"""
     out = []
     for rec in d.get("mesaj") or []:
+        rec = _balance(rec)
         karar, why = decide(rec)
         if stats is not None:
             stats[f"{karar}:{why or 'cevap'}"] += 1

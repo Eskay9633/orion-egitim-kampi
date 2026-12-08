@@ -50,6 +50,18 @@ def date_of(day: int) -> str:
     return f"{d.day} {MONTHS[d.month - 1]}"
 
 
+def day_span(a: int, b: int) -> str:
+    """a. günden b. güne kaç gün (a < b), hesabıyla: "11 − 6 = 5 gün" ya da "Şubat sonuna 3 gün, Mart'ta 3 gün: 3 + 3 = 6 gün"
+    (2026-12-09, Oturum 3 karnesi: tarihleri doğru okuyup farkı uyduruyordu)."""
+    x, y = date(2024, 1, 1) + timedelta(days=a - 1), date(2024, 1, 1) + timedelta(days=b - 1)
+    if (x.year, x.month) == (y.year, y.month):
+        return f"{y.day} − {x.day} = {b - a} gün"
+    first = (date(x.year + (x.month == 12), x.month % 12 + 1, 1) - x).days - 1
+    if first + y.day == b - a:  # yalnız komşu aylar; daha uzunsa yalnız sonuç
+        return f"{MONTHS[x.month - 1]} sonuna {first} gün, {MONTHS[y.month - 1]} içinde {y.day} gün: {first} + {y.day} = {b - a} gün"
+    return f"{b - a} gün"
+
+
 def wd_of(day: int) -> str:
     return WD[(day - 1) % 7]
 
@@ -498,11 +510,11 @@ def kutuphane_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
             ctx = f"Ödünç kitap: {v['title']}; son iade günü {date_of(due)}. Bugün {date_of(day)}."
             q = rng.choice(["Kitabı ne zamana kadar iade etmem gerek?", "Kütüphane kitabını bugün götürüyorum, gecikti mi?"])
             if day > due:
-                a = f"Son gün {date_of(due)} idi; {day - due} gün gecikmiş. Bugün götürmen iyi olur."
+                a = f"Son gün {date_of(due)} idi, bugün {date_of(day)}: {day_span(due, day)} gecikmiş. Bugün götürmen iyi olur."
             elif day == due:
                 a = "Bugün son gün; bugün götürürsen gecikme olmaz."
             else:
-                a = f"Gecikme yok: son gün {date_of(due)}, daha {due - day} gün var."
+                a = f"Gecikme yok: son gün {date_of(due)}, bugün {date_of(day)}; {day_span(day, due)} var."
             out.append(_row(ctx, [(q, a)], "kutuphane-iade"))
         elif v["op"] == "varmi":
             hit = next((b for b in v["books"] if b["title"] == v["title"]), None)
@@ -529,7 +541,8 @@ def kutuphane_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
             q = rng.choice(["Okuyacak bir kitap önerir misin?", "Kütüphaneden ne alayım, bir öneri ver.", "Canım kitap okumak istiyor, ne önerirsin?"])
             if rec:
                 a = (f"Sevdiğin türden {rec['title']} ({rec['author']}, {rec['genre']}) rafta ve henüz okumadın. Ödünç "
-                     f"alırsan {LOAN_DAYS} gün içinde iade etmen gerekiyor, son gün {date_of(day + LOAN_DAYS)}.")
+                     f"alırsan {LOAN_DAYS} gün içinde iade etmen gerekiyor: bugün {date_of(day)} + {LOAN_DAYS} gün = son gün "
+                     f"{date_of(day + LOAN_DAYS)}.")
             else:
                 a = (f"Şu an rafta sevdiğin türlerden ({', '.join(likes)}) okumadığın bir kitap görünmüyor. Farklı bir tür "
                      "denemek istersen raftakilerden birini seçebilirsin; ya da birkaç gün sonra yeniden bakalım.")

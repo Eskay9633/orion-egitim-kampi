@@ -346,7 +346,9 @@ def hava_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
         elif r < 0.8:
             a, b = rng.sample(shown, 2)
             diff = a["max"] - b["max"]
-            a_ = (f"{a['max']} − {b['max']} = {diff}: " + (f"{a['town']} {diff} derece daha sıcak." if diff > 0 else
+            # 2026-12-09 (Oturum 3 karnesi: sayıları yanlış kasabadan alıyordu): cevap önce iki sayıyı okur
+            a_ = (f"Raporda {a['town']} en yüksek {a['max']} °C, {b['town']} en yüksek {b['max']} °C. "
+                  f"{a['max']} − {b['max']} = {diff}: " + (f"{a['town']} {diff} derece daha sıcak." if diff > 0 else
                   f"{b['town']} {-diff} derece daha sıcak." if diff < 0 else "en yüksek sıcaklıklar aynı."))
             out.append(_row(ctx, f"Gündüz {a['town']} mı daha sıcak, {b['town']} mı; fark kaç derece?", a_, "hava-gun"))
         else:
@@ -416,7 +418,8 @@ def lig_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
         elif r < 0.6:
             row = rng.choice(x["table"])
             ctx = _fit([rule, f"{x['season']}. sezon, {x['round']}. hafta sonunda:", f"{row['town']} {row['g']} galibiyet, {row['b']} beraberlik, {row['m']} yenilgi."])
-            a_ = f"{row['g']} × {L['win']} + {row['b']} × {L['draw']} = {row['p']} puan."
+            a_ = (f"{row['town']}: {row['g']} galibiyet, {row['b']} beraberlik. "
+                  f"{row['g']} × {L['win']} + {row['b']} × {L['draw']} = {row['p']} puan.")
             out.append(_row(ctx, f"{row['town']} kaç puanda?", a_, "lig-puan"))
         elif r < 0.9:
             tbl = x["table"]
