@@ -243,10 +243,11 @@ def relation_rows(town: dict, rng: random.Random) -> list[dict]:
                       "Sıralamada hangisi daha eski: ilk satır mı, son satır mı?"], *k)
             ans = pick([f"Günlere bakalım: ilki {d1}. gün, sonuncusu {d2}. gün. {d1} sayısı {d2} sayısından küçük; "
                         f"yani önce olan ilki: {x1['who']} {x1['act']}.",
-                        f"İlki önce olmuş: {d1}. gün, sonuncusu ise {d2}. gün. Yani {x1['who']} {x1['act']}; bu {d2 - d1} gün önce.",
+                        f"İlki önce olmuş: {d1}. gün, sonuncusu ise {d2}. gün. Yani {x1['who']} {x1['act']}; "
+                        f"bu {d2} − {d1} = {d2 - d1} gün önce.",
                         f"Gün numaralarını karşılaştırırız: {d1} < {d2}. Bu yüzden ilk satırdaki olay daha eski "
-                        f"({x1['who']} {x1['act']}), sonuncusu {d2 - d1} gün sonra.",
-                        f"İlk satır. {d1}. gün, {d2}. günden önce gelir; aradaki fark {d2 - d1} gün."], *k, "a")
+                        f"({x1['who']} {x1['act']}), sonuncusu {d2} − {d1} = {d2 - d1} gün sonra.",
+                        f"İlk satır. {d1}. gün, {d2}. günden önce gelir; aradaki fark {d2} − {d1} = {d2 - d1} gün."], *k, "a")
             out.append(_row(ctx, q, ans, "zaman-sira"))
     return out
 

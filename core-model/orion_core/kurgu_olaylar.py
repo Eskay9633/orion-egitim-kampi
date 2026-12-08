@@ -359,8 +359,10 @@ def _fmt(dt: date) -> str:
 def donem_okul(d: dict, g: random.Random) -> dict | None:
     year = g.choice([2024, 2025, 2026])
     start = date(year, 9, g.choice([8, 9, 11, 15]))
+    start += timedelta(days=(7 - start.weekday()) % 7)  # 2026-12-08: ders yılı pazartesi başlar (tatil pazartesi–cuma)
     mid1 = start + timedelta(days=g.choice([63, 70, 77]))
     mid2 = mid1 + timedelta(days=4)
+    reopen = mid2 + timedelta(days=3)  # cuma biter, okul pazartesi açılır ("30 Kasım cumartesi açılıyor" yanlıştı)
     karne = date(year + 1, 1, g.choice([16, 17, 19, 23]))
     today = start + timedelta(days=g.randint(5, 120))
     if today >= karne:
@@ -377,7 +379,7 @@ def donem_okul(d: dict, g: random.Random) -> dict | None:
         a2 = f"Ara tatil {_fmt(mid1)} başlıyor; bugünden {(mid1 - today).days} gün sonra. Tatil {(mid2 - mid1).days + 1} gün sürüyor."
     elif today <= mid2:
         q2 = "Ara tatil bitti mi?"
-        a2 = f"Hayır, şu an ara tatildeyiz; {_fmt(mid2)} son gün. Okul {_fmt(mid2 + timedelta(days=1))} açılıyor."
+        a2 = f"Hayır, şu an ara tatildeyiz; {_fmt(mid2)} son gün. Okul {_fmt(reopen)} pazartesi açılıyor."
     else:
         q2 = "Ara tatil geçti mi?"
         a2 = f"Evet, ara tatil {_fmt(mid1)}–{_fmt(mid2)} arasındaydı, geçti. Sıradaki durak karne: {_fmt(karne)}."

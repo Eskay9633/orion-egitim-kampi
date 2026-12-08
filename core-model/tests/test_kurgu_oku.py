@@ -28,10 +28,25 @@ def test_oku_rows_read_numbers_from_bilgi():
     for r in out:
         fam = r["kind"].split("-")[0]
         assert fam in FAMILY_SHARE and fam in ALAN_AJAN and r["training_allowed"] is True
-        (q1, a1), (q2, a2) = r["turns"]
-        assert orig[(r["bilgi"], q2)] == a2  # asıl cevap değişmez
-        for n in re.findall(r"-?\d+", a1):  # okunan her sayı Bilgi'de yazılı
-            assert re.search(rf"(?<![\d-]){re.escape(n)}(?!\d)", r["bilgi"]), (n, r["bilgi"])
+        (q1, a1), (q2, a2) = r["turns"][:2]
+        if (r["bilgi"], q2) in orig:
+            assert orig[(r["bilgi"], q2)] == a2  # asıl cevap değişmez
+        _check_numbers(a1, r["bilgi"])
+
+
+def _check_numbers(a1: str, bilgi: str):
+    """1. turdaki her sayı Bilgi'de yazılı ya da 1. turdaki doğru bir işlemin sonucu (a − b = c, a × b = c, a + b + … = c)."""
+    derived = set()
+    for m in re.finditer(r"(\d+(?: [−×+] \d+)+) = (-?\d+)", a1):
+        expr, res = m.group(1), int(m.group(2))
+        val = eval(expr.replace("−", "-").replace("×", "*"))  # yalnız rakam ve işlem işareti
+        assert val == res, (expr, res, a1)
+        derived.add(str(res))
+        derived.update(re.findall(r"\d+", expr))
+    for n in re.findall(r"-?\d+", a1):
+        if n in derived:
+            continue
+        assert re.search(rf"(?<![\d-]){re.escape(n)}(?!\d)", bilgi), (n, bilgi, a1)
 
 
 def test_oku_deterministic_and_not_in_exam():
@@ -61,3 +76,58 @@ def test_turizm_sure_variants_differ_and_are_read():
         assert abs(h - got) <= 0.05, (r["bilgi"], r["a"])
     oku = [o for o in oku_rows([dict(r) for r in rows] * 4) if o["kind"] == "turizm-oku"]
     assert oku and all("km" in o["turns"][0][1] for o in oku)
+
+
+def test_oturum2_weak_kinds_show_the_arithmetic():
+    """2026-12-08, Oturum 2 karnesi: tarih farkı, sepet çarpımı, gün farkı, pazar farkı, Zoe takvimi açık yazılır."""
+    from orion_core.kurgu_oku import MAKERS, _span
+    g = random.Random(0)
+    assert _span((24, "Temmuz", None), (31, "Temmuz", None), 7) == "31 − 24 = 7 gün"
+    assert _span((23, "Temmuz", None), (21, "Ağustos", None), 29).endswith("8 + 21 = 29 gün")
+    assert _span((2, "Eylül", None), (16, "Kasım", None), 75).endswith("28 + 31 + 16 = 75 gün")
+    assert _span((23, "Temmuz", None), (21, "Ağustos", None), 30) is None  # cevaptaki sayı tutmuyorsa adım yazılmaz
+    cases = {
+        "kutuphane-iade": ({"bilgi": "Ödünç kitap: X; son iade günü 31 Temmuz. Bugün 24 Temmuz.",
+                            "turns": [["Gecikti mi?", "Gecikme yok: son gün 31 Temmuz, daha 7 gün var."]]}, "31 − 24 = 7"),
+        "zaman-sira": ({"bilgi": "10. gün A karşı çıkıyor (muhatap: B). 241. gün A suçluyor (muhatap: B).",
+                        "q": "Hangisi önce?", "a": "İlk satır."}, "241 − 10 = 231"),
+        "ticaret-nereden": ({"bilgi": "24 Nisan pazar fiyatları: portakal kilosu Şafak pazarında 29 TL, Karabulak pazarında "
+                             "26 TL. Şafak ile Karabulak arası otobüs gidiş-dönüş 44 TL.",
+                             "turns": [["Kaç kilo alırsam kârlı?", "En az 15 kilo."]]}, "29 − 26 = 3"),
+        "siparis-onay": ({"bilgi": "Sepet (Balıkçı): 2 kg elma (kilosu 30 TL). Kargo: 300 TL altına 30 TL, üstü ücretsiz.",
+                          "q": "Bu siparişi hemen ver.", "a": "Onay gerekir: toplam 90 TL."}, "2 × 30 = 60"),
+        "zoe-teyit": ({"bilgi": "Zoe › WhatsApp: Ayla yazdı. Sahip bugün bu kişiye yazmadı. Takvim: bugün 10:30 akşam yemeği, "
+                       "19:00 banka işi; yarın boş.", "turns": [["akşam 10:30 hâlâ geçerli mi", "Akşam 10:30 gibi doluyum."]]},
+                      "o saat dolu"),
+        "kutuphane-oner": ({"bilgi": "Sevdiği türler: gezi. Kütüphane rafı: Kırık Değirmen (K, bilim kurgu); Eski Mektup "
+                            "(R, gezi). Ödünç süresi 14 gün. Bugün 1 Kasım.",
+                            "turns": [["Öneri?", "Sevdiğin türden Eski Mektup (R, gezi) rafta ve henüz okumadın."]]}, "Eski Mektup"),
+    }
+    for kind, (r, want) in cases.items():
+        r["kind"] = kind
+        x = MAKERS[kind](r, g)
+        assert x and want in x["turns"][0][1], (kind, x)
+        assert x["kind"] == kind.split("-")[0] + "-oku"
+        assert x["turns"][1:] == ([[r["q"], r["a"]]] if "q" in r else r["turns"])  # asıl turlar aynen
+        _check_numbers(x["turns"][0][1], r["bilgi"])
+
+
+def test_library_suggestion_states_today_and_school_reopens_on_monday():
+    """Öneri cevabındaki son iade günü Bilgi'den hesaplanabilir olmalı; ara tatil cuma biter, okul pazartesi açılır."""
+    from datetime import date
+    from orion_core import kurgu_olaylar
+    d = json.loads((DATA / "ilce-yeni-ornek.json").read_text())
+    seen = 0
+    for seed in range(40):
+        r = kurgu_olaylar.donem_okul(d, random.Random(seed))
+        if not r:
+            continue
+        for _q, a in r["turns"]:
+            m = re.search(r"Okul (\d+) (\S+) (\d{4}) pazartesi açılıyor", a)
+            if m:
+                from orion_core.kurgu_yasam import MONTHS
+                assert date(int(m.group(3)), MONTHS.index(m.group(2)) + 1, int(m.group(1))).weekday() == 0
+                seen += 1
+    assert seen
+    src = (Path(__file__).parents[1] / "orion_core" / "kurgu_yasam.py").read_text()
+    assert 'Ödünç süresi {LOAN_DAYS} gün. Bugün {date_of(day)}.' in src

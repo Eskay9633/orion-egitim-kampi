@@ -523,8 +523,9 @@ def kutuphane_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
             rec = took or (cand[0] if cand else None)
             show = ([rec] if rec else []) + [b for b in v["books"] if b is not rec and b["genre"] not in likes][:3]
             rng.shuffle(show)
+            # 2026-12-08: "Bugün" yazılı; yoksa cevaptaki son iade günü Bilgi'den hesaplanamıyordu
             ctx = (f"Sevdiği türler: {', '.join(likes)}. " + (f"Okudukları: {', '.join(read)}. " if read else "") +
-                   "Kütüphane rafı: " + "; ".join(_book(b) for b in show) + f". Ödünç süresi {LOAN_DAYS} gün.")
+                   "Kütüphane rafı: " + "; ".join(_book(b) for b in show) + f". Ödünç süresi {LOAN_DAYS} gün. Bugün {date_of(day)}.")
             q = rng.choice(["Okuyacak bir kitap önerir misin?", "Kütüphaneden ne alayım, bir öneri ver.", "Canım kitap okumak istiyor, ne önerirsin?"])
             if rec:
                 a = (f"Sevdiğin türden {rec['title']} ({rec['author']}, {rec['genre']}) rafta ve henüz okumadın. Ödünç "
