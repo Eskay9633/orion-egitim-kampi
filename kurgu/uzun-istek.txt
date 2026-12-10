@@ -10,3 +10,4 @@
 2026-12-07 05:39 UTC: Oturum 1 → 2 arası düzeltme: önce oku (kurgu_oku), ticaret/yerinde çeşitlemesi; Oturum 1 karnesinin çarpanı
 1796697930 uzun koşu: Oturum 2 karnesi düzeltmesi (2797529)
 1796765571 uzun koşu: Oturum 3 karnesi düzeltmesi (Jarvis 8f8a2aa)
+1796944169 uzun koşu: Oturum 3 modelinin 120 soruluk öz sınav karnesi (köprü + motor ailelerine çarpan; Jarvis e7bd57a)
