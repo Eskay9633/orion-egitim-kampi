@@ -47,6 +47,7 @@ jobs:
           node-version: '20'
       - name: Kurulum
         run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
           pip install -r core-model/requirements.txt
           (cd simulasyon && npm ci --silent && npx esbuild scripts/export-ilce.ts --bundle --platform=node --format=esm --outfile=/tmp/ilce.mjs --log-level=error)
       - name: Test
