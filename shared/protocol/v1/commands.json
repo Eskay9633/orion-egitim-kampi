@@ -979,7 +979,7 @@
     },
     "web.search": {
       "agent": "sophia",
-      "doc": "Sophia internette arar: Türkçe Vikipedi araması ve bağımsız arama motoru Marginalia (anahtarsız), sahibin Brave anahtarı varsa Brave. Sonuçlar başlık, kısa açıklama ve adresle döner; read=true ise ilk uygun sonuç da okunur. Kaynak her zaman yazılır.",
+      "doc": "Sophia internette arar: Türkçe Vikipedi araması ve bağımsız arama motoru Marginalia (anahtarsız), sahibin Brave anahtarı varsa Brave. Sonuçlar başlık, kısa açıklama ve adresle döner; read=true ise ilk uygun sonuç da okunur. Kaynak her zaman yazılır. engine verilirse (google, bing, duckduckgo, brave, yandex) o motorun sonuç sayfası sahibin tarayıcısında açılır; Orion motorun sayfasını kendisi kazımaz. Sorgudan telefon, e-posta, kimlik, IBAN ve kart numarası çıkarılır.",
       "needs_net": true,
       "effect": "read",
       "args": {
@@ -998,6 +998,17 @@
         },
         "read": {
           "type": "bool",
+          "required": false
+        },
+        "engine": {
+          "type": "enum",
+          "values": [
+            "google",
+            "bing",
+            "duckduckgo",
+            "brave",
+            "yandex"
+          ],
           "required": false
         }
       }

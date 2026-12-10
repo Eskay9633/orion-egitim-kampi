@@ -48,6 +48,12 @@ ALAN_AJAN = {
     "matematik": "chloe", "yarisma": "lexi", "tv": "lexi", "arsiv": "lexi", "turizm": "sophia", "adliye": "mike",
     # Kasaba 2.6 (2026-12-06)
     "zincir": "chloe", "ticaret": "chloe", "ozduzelt": "chloe", "uzlasma": "mike", "donem": "emma", "yerinde": "sophia",
+    # 2026-12-10: Kasaba Ağı (arama) Sophia'nın, Kasaba Taşları Jack'in (oyun atölyesi), Büyük Yarışma Lexi'nin (yarışma)
+    "ag": "sophia", "tas": "jack", "buyuk": "lexi",
+    "deprem": "emma", "takim": "mike", "hataavi": "sophia", "yillar": "chloe", "sehir": "emma",
+    # Ajan ofisleri: her ajan kendi ofisinin işiyle (kurgu_ofis.py)
+    **{f"ofis-{a}": a for a in ("chloe", "luna", "maya", "grace", "emma", "david", "mike", "leo", "nora", "iris", "jack", "zoe",
+                                 "vera", "lexi", "ekbot", "sophia")},
     "iliski": "emma", "zaman": "chloe", "yanlis": "sophia", "sahne": "lexi", "kisi": "emma", "baglam": "lexi", "olay": "lexi",
 }
 DEFAULT_AJAN = "emma"

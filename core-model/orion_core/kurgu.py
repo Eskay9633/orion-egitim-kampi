@@ -41,6 +41,11 @@ from .kurgu_takvim import takvim_rows
 from .kurgu_damar import damar_rows
 from .kurgu_olaylar import olay_rows
 from .kurgu_oku import oku_rows
+from .kurgu_ag import ag_rows
+from .kurgu_tas import tas_rows
+from .kurgu_buyuk import buyuk_rows
+from .kurgu_ofis import ofis_rows
+from .kurgu_kasaba3 import kasaba3_rows
 from .kurgu_ifade import gen, pick
 
 SOURCE = "kurgu-kasaba"
@@ -74,7 +79,12 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # 2026-12-06: Kasaba 2.6 (kurgu_olaylar.py; Kaggle döngüsü 1. oturum arası): olay zinciri, uzlaşma, kasabalar
                 # arası ticaret, dönem takvimi, öz düzeltme, Bilgi varken "bilmiyorum" dememe (borsa-gorev/atolye-gorev
                 # kendi ailelerinin payına girer)
-                "zincir": 0.04, "uzlasma": 0.03, "ticaret": 0.03, "donem": 0.03, "ozduzelt": 0.03, "yerinde": 0.04}
+                "zincir": 0.04, "uzlasma": 0.03, "ticaret": 0.03, "donem": 0.03, "ozduzelt": 0.03, "yerinde": 0.04,
+                # 2026-12-10 (sahibin isteği "hepsini yap"): Kasaba Ağı ve arama motoruyla arama (kurgu_ag.py), Kasaba Taşları
+                # (kurgu_tas.py, çözücüyle doğrulanan ipucu), Büyük Yarışma 20 soru (kurgu_buyuk.py)
+                "ag": 0.05, "tas": 0.03, "buyuk": 0.03,
+                # ajan ofisleri (kurgu_ofis.py) ve Kasaba 3 (kurgu_kasaba3.py): deprem, takım, hata avı, lig, yıllar, şehir
+                "ofis": 0.06, "deprem": 0.02, "takim": 0.02, "hataavi": 0.02, "yillar": 0.02, "sehir": 0.03}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -701,6 +711,12 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += takvim_rows(d, rng)  # resmî tatiller, bayramlar (takvim bilgisiyle), özel günler, mevsim işleri
             rows += olay_rows(d, rng)  # Kasaba 2.6: zincir, uzlaşma, ticaret, dönem, öz düzeltme, yerinde, zayıf ajan görevi
             rows += damar_rows(d, rng)  # su: neden zinciri, gecikmeli sonuç, karşı olgu, fiyat dalgası, söylenti zinciri
+            # 2026-12-10: kendi tohumlarıyla (ortak akışı tüketmez): ağ, taş oyunu, büyük yarışma
+            rows += ag_rows(d)  # Kasaba Ağı: sorgu kurma, sonuç okuma, çelişki, reklam, tuzak, yok
+            rows += tas_rows(d)  # Kasaba Taşları: çözücüyle doğrulanan ipucu, tehlike, yardım, sayım, kural
+            rows += buyuk_rows(d)  # Büyük Yarışma: soru, hakem, puan tablosu, ödül
+            rows += ofis_rows(d)  # ajan ofisleri: kasabalının işi, ajanın kendi motoruyla hesabı
+            rows += kasaba3_rows(d)  # deprem tatbikatı, takım görevi, hata avı, oyun ligi, yıllar, şehir
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
     return rows
 

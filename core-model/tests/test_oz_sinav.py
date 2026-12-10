@@ -47,7 +47,7 @@ def test_every_family_has_an_agent():
     from pathlib import Path
     ids = {a["id"] for a in json.loads((Path(__file__).resolve().parents[2] / "shared/self/ajanlar.json").read_text())["agents"]}
     assert set(oz_sinav.ALAN_AJAN.values()) <= ids
-    assert set(FAMILY_SHARE) <= set(oz_sinav.ALAN_AJAN) | {"arsiv", "tv", "yarisma", "turizm"}
+    assert set(FAMILY_SHARE) <= set(oz_sinav.ALAN_AJAN) | {"arsiv", "tv", "yarisma", "turizm", "ofis"}  # ofis: ofis-<ajan> ile ajan ajan eşlenir
 
 
 def test_select_weights_move_family_cap():

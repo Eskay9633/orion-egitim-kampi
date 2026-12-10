@@ -14,7 +14,8 @@ from pathlib import Path
 from . import datagen
 from .massive import EVAL_FILES, EXTRA_TRAIN_FILES, SHARED, TRAIN_FILE, norm_key
 
-REPO_SETS = ("handwritten-eval.jsonl", "blind-eval.jsonl", "ajan-sinavi.jsonl", "ajan-sinavi-2.jsonl", "ajan-sinavi-3.jsonl", "ajan-sinavi-4.jsonl", "plan-eval.jsonl")
+REPO_SETS = ("handwritten-eval.jsonl", "blind-eval.jsonl", "ajan-sinavi.jsonl", "ajan-sinavi-2.jsonl", "ajan-sinavi-3.jsonl", "ajan-sinavi-4.jsonl", "plan-eval.jsonl",
+             "ajan-motor-sinavi.jsonl")
 NEAR = 0.8
 
 
@@ -31,7 +32,7 @@ def eval_sets(ext_dir: Path | None) -> dict[str, list[str]]:
     for name in REPO_SETS:
         p = SHARED / "core-model" / name
         if p.exists():
-            out[name.removesuffix(".jsonl")] = [r["src"] for r in _read(p)]
+            out[name.removesuffix(".jsonl")] = [r["src"] for r in _read(p) if r.get("src")]
     if ext_dir:
         for key, name in EVAL_FILES.items():
             if (ext_dir / name).exists():
