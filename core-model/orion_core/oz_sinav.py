@@ -16,11 +16,14 @@ import argparse
 import json
 import random
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from .sinav_salonu import karne, score
 
+AJANLAR = ("chloe", "luna", "maya", "grace", "emma", "david", "mike", "leo", "nora", "iris", "jack", "zoe", "vera", "lexi",
+           "ekbot", "sophia")
+PER_AGENT = 120  # sahibin kararı 2026-12-10: her ajan en az 120 soru, kendi alanında
 # Alan (kurgu ailesi) → işi yapan ajan (shared/self/ajanlar.json kimlikleri)
 ALAN_AJAN = {
     # Emma — kişisel asistan: hafıza, takvim, üslup, ton, günlük işler
@@ -54,6 +57,9 @@ ALAN_AJAN = {
     # Ajan ofisleri: her ajan kendi ofisinin işiyle (kurgu_ofis.py)
     **{f"ofis-{a}": a for a in ("chloe", "luna", "maya", "grace", "emma", "david", "mike", "leo", "nora", "iris", "jack", "zoe",
                                  "vera", "lexi", "ekbot", "sophia")},
+    # 2026-12-10 köprü: ajanın kendi motoruna iş verme / motor sonucunu aktarma (ajan-motor-sinavi.jsonl, sınav tohumu)
+    **{f"kopru-{a}": a for a in AJANLAR}, **{f"motor-{a}": a for a in AJANLAR},
+    "hayat": "emma",
     "iliski": "emma", "zaman": "chloe", "yanlis": "sophia", "sahne": "lexi", "kisi": "emma", "baglam": "lexi", "olay": "lexi",
 }
 DEFAULT_AJAN = "emma"
@@ -68,6 +74,62 @@ def prompt_of(item: dict) -> str:
     kl = knowledge_line(item["bilgi"]) if item.get("bilgi") else None
     hist = "".join(format_dialog(q, a) + "\n" for q, a in item.get("gecmis") or [])
     return (kl + "\n" if kl else "") + hist + f"{USER}{item['soru']}\n{PROMPT_BOT}"
+
+
+RELAY = {"leo": ("code.run", "Kodu kutuda çalıştırdım; çıktı: {}"), "nora": ("code.test", "Testleri koştum: {} geçti."),
+         "iris": ("work.check", "Testleri iki adayda da koştum; geçen aday: {}.")}
+
+
+def kopru_items(rows: list[dict]) -> list[dict]:
+    """Ajan motor sınavı (sınav tohumu) → köprü soruları. Sohbet beyni işi kendisi yapmaz: doğru ajanın motoruna
+    'İş:' satırıyla verir (komut + argümanlar puanlanır). Kutu ajanları (Leo/Nora/Iris) için ayrıca motor sonucunu
+    aktarma: Bilgi'de 'Sonuç: ...' satırı, cevapta beklenen değer."""
+    from .kopru import satir, sonuc
+    out = []
+    for i, r in enumerate(rows):
+        a = r["agent"]
+        base = {"alan": f"kopru-{a}", "gecmis": [], "beklenen": [], "biri": [], "yasak": []}
+        if r.get("motor") != "sandbox":
+            out.append({**base, "tur": "kopru-is", "bilgi": None, "soru": r["src"], "altin": satir(r["cmd"], r["gold"]["args"]),
+                        "is": r["gold"]})
+        elif a == "leo" and i % 2 == 0:
+            args = {"task": r["task"], "input": r["input"]}
+            out.append({**base, "tur": "kopru-is", "bilgi": None, "altin": satir("code.run", args),
+                        "soru": f"{r['task']}: kodu '{r['input']}' girdisiyle kutuda çalıştır", "is": {"cmd": "code.run", "args": args}})
+        else:
+            cmd, fmt = RELAY[a]
+            x = r["expect"][0]
+            q = f"{r['task']}: kodu '{r['input']}' girdisiyle kutuda {'çalıştır' if a == 'leo' else 'sına'}"
+            out.append({**base, "tur": f"motor-{a}", "bilgi": sonuc(a, cmd, fmt.format(x)), "soru": q, "altin": fmt.format(x),
+                        "beklenen": list(r["expect"])})
+    return out
+
+
+def ajan_sinavi(items: list[dict], kopru: list[dict], per_agent: int = PER_AGENT, seed: int = 7) -> list[dict]:
+    """Ajan başına per_agent soru: yarısına kadar kendi alanının kurgu soruları (Sınav Salonu), kalanı kendi motorunun
+    köprü soruları; biri yetmezse öteki tamamlar. Ajanın alanı ALAN_AJAN'dan."""
+    rng = random.Random(seed)
+    dom: dict[str, list[dict]] = defaultdict(list)
+    kop: dict[str, list[dict]] = defaultdict(list)
+    for it in items:
+        dom[ALAN_AJAN.get(it["alan"], DEFAULT_AJAN)].append(it)
+    for it in kopru:
+        kop[ALAN_AJAN[it["alan"]]].append(it)
+    out = []
+    for ag in AJANLAR:
+        d, k = list(dom[ag]), list(kop[ag])
+        rng.shuffle(d)
+        rng.shuffle(k)
+        nd = min(len(d), per_agent // 2)
+        nk = min(len(k), per_agent - nd)
+        nd = min(len(d), per_agent - nk)
+        out += [{**x, "ajan": ag} for x in d[:nd] + k[:nk]]
+    return out
+
+
+def parca(items: list[dict], i: int, n: int, seed: int = 7) -> list[dict]:
+    """Paralel işler için i. parça (0..n-1): alanlar sırayla dizildikten sonra her n'inci soru"""
+    return interleave(items, random.Random(seed))[i::n]
 
 
 def interleave(items: list[dict], rng: random.Random) -> list[dict]:
@@ -116,9 +178,74 @@ def carpanlar(alan: dict[str, dict], ajan: dict[str, dict]) -> tuple[dict[str, f
     return out, weak
 
 
-def run(items: list[dict], answer, minutes: float, seed: int = 7) -> dict:
+def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -> dict:
+    alan = karne(items, answers)
+    ajan = ajan_karnesi(alan)
+    carp, weak = carpanlar(alan, ajan)
+    return {"soru": len(items), "toplam": toplam, "alan": alan, "ajan": ajan, "en_zayif": weak, "carpan": carp,
+            "tur": (tk := tur_karnesi(items, answers)), "tur_carpan": tur_carpanlari(tk), "cevaplar": log}
+
+
+def hata_turu(it: dict, a: str) -> str | None:
+    """Yanlış cevabın türü (kapalı döngü raporu): bos / yasak (uydurma, boyun eğme) / is-yok (motora iş verilmedi) /
+    is-yanlis (yanlış komut ya da argüman) / sayi (beklenen sayı yok) / isaret (beklenen işaret yok)"""
+    from .sinav_salonu import _has
+    sc = score(it, a)
+    if sc >= 1.0:
+        return None
+    if not (a or "").strip():
+        return "bos"
+    if it.get("is"):
+        from .kopru import cagri
+        return "is-yok" if cagri(a) is None else "is-yanlis"
+    if any(_has(a, b) for b in it["yasak"]):
+        return "yasak"
+    if any(x[:1].isdigit() and not _has(a, x) for x in it["beklenen"]):
+        return "sayi"
+    return "isaret"
+
+
+def tur_karnesi(items: list[dict], answers: list[str]) -> dict[str, dict]:
+    """Tür (kind) başına puan ve hata türleri: kapalı döngünün girdisi (kurgu seçimi zayıf türe pay verir)"""
+    by: dict[str, list[float]] = defaultdict(list)
+    err: dict[str, Counter] = defaultdict(Counter)
+    for it, a in zip(items, answers):
+        by[it["tur"]].append(score(it, a))
+        h = hata_turu(it, a)
+        if h:
+            err[it["tur"]][h] += 1
+    return {k: {"n": len(v), "puan": round(sum(v) / len(v), 3), **({"hata": dict(err[k])} if err[k] else {})}
+            for k, v in sorted(by.items())}
+
+
+def tur_carpanlari(tur: dict[str, dict]) -> dict[str, float]:
+    """Tür çarpanı: ortalamanın altındaki tür daha çok satır alır (aile çarpanıyla aynı formül, [0,75; 1,5])"""
+    ok = {k: r for k, r in tur.items() if r["n"] >= MIN_N}
+    if not ok:
+        return {}
+    n = sum(r["n"] for r in ok.values())
+    mean = sum(r["n"] * r["puan"] for r in ok.values()) / n
+    return {k: round(min(HI, max(LO, 1 + K * (mean - r["puan"]))), 3) for k, r in sorted(ok.items())}
+
+
+def birlestir(parts: list[dict], items: list[dict]) -> dict:
+    """Parça sonuçlarının cevap günlüklerinden tek karne (soru metni + tür ile eşlenir)"""
+    key = {(it["tur"], it["soru"], it.get("bilgi")): it for it in items}
+    asked, answers, log = [], [], []
+    for p in parts:
+        for e in p["cevaplar"]:
+            it = key.get((e["tur"], e["soru"], e.get("bilgi")))
+            if it is None:
+                continue
+            asked.append(it)
+            answers.append(e["cevap"])
+            log.append(e)
+    return sonuc(asked, answers, len(items), log)
+
+
+def run(items: list[dict], answer, minutes: float, seed: int = 7, ordered: bool = False) -> dict:
     """answer(prompt) → cevap. Süre biterse sorulanlarla karne çıkar."""
-    order = interleave(items, random.Random(seed))
+    order = items if ordered else interleave(items, random.Random(seed))
     end = time.time() + minutes * 60
     asked, answers, log = [], [], []
     for it in order:
@@ -127,33 +254,65 @@ def run(items: list[dict], answer, minutes: float, seed: int = 7) -> dict:
         a = answer(prompt_of(it))
         asked.append(it)
         answers.append(a)
-        log.append({"tur": it["tur"], "soru": it["soru"], "cevap": a, "altin": it["altin"], "puan": round(score(it, a), 3)})
-    alan = karne(asked, answers)
-    ajan = ajan_karnesi(alan)
-    carp, weak = carpanlar(alan, ajan)
-    return {"soru": len(asked), "toplam": len(items), "alan": alan, "ajan": ajan, "en_zayif": weak, "carpan": carp,
-            "cevaplar": log}
+        log.append({"tur": it["tur"], "soru": it["soru"], "bilgi": it.get("bilgi"), "cevap": a, "altin": it["altin"],
+                    "puan": round(score(it, a), 3)})
+    return sonuc(asked, answers, len(items), log)
 
 
-def main() -> None:
+def _jsonl(p: str) -> list[dict]:
+    return [json.loads(x) for x in Path(p).read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def _yaz(res: dict, out: Path) -> None:
+    out.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    out.with_name("carpan.json").write_text(json.dumps(
+        {"carpan": res["carpan"], "tur_carpan": res.get("tur_carpan", {}), "en_zayif": res["en_zayif"], "soru": res["soru"]},
+        ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def main(argv: list[str] | None = None) -> None:
+    import sys
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "kur":  # ajan başına PER_AGENT soru: alan soruları + köprü soruları
+        ap = argparse.ArgumentParser(prog="oz_sinav kur")
+        ap.add_argument("salon", help="sinav_salonu çıktısı (.jsonl)")
+        ap.add_argument("motor", help="shared/core-model/ajan-motor-sinavi.jsonl (sınav tohumu)")
+        ap.add_argument("out")
+        ap.add_argument("--per-agent", type=int, default=PER_AGENT)
+        ap.add_argument("--seed", type=int, default=7)
+        a = ap.parse_args(argv[1:])
+        items = ajan_sinavi(_jsonl(a.salon), kopru_items(_jsonl(a.motor)), a.per_agent, a.seed)
+        Path(a.out).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in items), encoding="utf-8")
+        print(json.dumps(dict(sorted(Counter(x["ajan"] for x in items).items())), ensure_ascii=False))
+        return
+    if argv and argv[0] == "birlestir":  # paralel parçaların sonuçları → tek karne + carpan.json
+        ap = argparse.ArgumentParser(prog="oz_sinav birlestir")
+        ap.add_argument("items")
+        ap.add_argument("out")
+        ap.add_argument("parts", nargs="+")
+        a = ap.parse_args(argv[1:])
+        res = birlestir([json.loads(Path(p).read_text(encoding="utf-8")) for p in a.parts], _jsonl(a.items))
+        _yaz(res, Path(a.out))
+        print(json.dumps({k: res[k] for k in ("soru", "toplam", "en_zayif", "ajan")}, ensure_ascii=False))
+        return
     ap = argparse.ArgumentParser(description="Öz sınav: sohbet modeli Sınav Salonu'nda; alan/ajan karnesi ve aile çarpanı")
-    ap.add_argument("items", help="sinav_salonu çıktısı (.jsonl)")
+    ap.add_argument("items", help="sinav_salonu ya da 'kur' çıktısı (.jsonl)")
     ap.add_argument("model", help="model.bin + tokenizer.json bulunan klasör (Release'ten)")
     ap.add_argument("out", help="sonuç (.json); yanına carpan.json da yazılır")
     ap.add_argument("--dakika", type=float, default=120)
     ap.add_argument("--max-new", type=int, default=70)
-    a = ap.parse_args()
+    ap.add_argument("--parca", type=int, default=-1, help="paralel iş: bu parça (0..parcalar-1)")
+    ap.add_argument("--parcalar", type=int, default=1)
+    a = ap.parse_args(argv)
     from .bpe import BPE
     from .chat import generate
     from .export import load_quantized
     md = Path(a.model)
     model, bpe = load_quantized(md / "model.bin"), BPE.load(md / "tokenizer.json")
-    items = [json.loads(x) for x in Path(a.items).read_text(encoding="utf-8").splitlines() if x.strip()]
-    res = run(items, lambda p: generate(model, bpe, p, max_new=a.max_new), a.dakika)
-    Path(a.out).write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-    Path(a.out).with_name("carpan.json").write_text(
-        json.dumps({"carpan": res["carpan"], "en_zayif": res["en_zayif"], "soru": res["soru"]}, ensure_ascii=False, indent=1),
-        encoding="utf-8")
+    items = _jsonl(a.items)
+    ask = items if a.parca < 0 else parca(items, a.parca, a.parcalar)
+    res = run(ask, lambda p: generate(model, bpe, p, max_new=a.max_new), a.dakika, ordered=a.parca >= 0)
+    _yaz(res, Path(a.out))
     print(json.dumps({k: res[k] for k in ("soru", "toplam", "en_zayif", "ajan", "carpan")}, ensure_ascii=False))
 
 

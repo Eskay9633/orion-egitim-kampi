@@ -46,6 +46,9 @@ from .kurgu_tas import tas_rows
 from .kurgu_buyuk import buyuk_rows
 from .kurgu_ofis import ofis_rows
 from .kurgu_kasaba3 import kasaba3_rows
+from .kurgu_hayat import hayat_rows
+from .kurgu_kopru import kopru_rows
+from .kurgu_yazim import uygula as yazim_uygula
 from .kurgu_ifade import gen, pick
 
 SOURCE = "kurgu-kasaba"
@@ -84,7 +87,9 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # (kurgu_tas.py, çözücüyle doğrulanan ipucu), Büyük Yarışma 20 soru (kurgu_buyuk.py)
                 "ag": 0.05, "tas": 0.03, "buyuk": 0.03,
                 # ajan ofisleri (kurgu_ofis.py) ve Kasaba 3 (kurgu_kasaba3.py): deprem, takım, hata avı, lig, yıllar, şehir
-                "ofis": 0.06, "deprem": 0.02, "takim": 0.02, "hataavi": 0.02, "yillar": 0.02, "sehir": 0.03}
+                "ofis": 0.06, "deprem": 0.02, "takim": 0.02, "hataavi": 0.02, "yillar": 0.02, "sehir": 0.03,
+                # 2026-12-10 köprü (kurgu_kopru.py): motor-<ajan> cevabı telefonun gerçek motoru yazdı (motor hakemi)
+                "motor": 0.05, "kopru": 0.04, "hayat": 0.03}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -717,12 +722,16 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += buyuk_rows(d)  # Büyük Yarışma: soru, hakem, puan tablosu, ödül
             rows += ofis_rows(d)  # ajan ofisleri: kasabalının işi, ajanın kendi motoruyla hesabı
             rows += kasaba3_rows(d)  # deprem tatbikatı, takım görevi, hata avı, oyun ligi, yıllar, şehir
+            rows += hayat_rows(d)  # uzun hayat: taşınma, iş, spor aylar içinde değişir; en son not geçerli
+            rows += kopru_rows(d)  # köprü: motor sonucunu aktarma, işi motora verme ("İş:" satırı), takip sorusu
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
-    return rows
+    # 2026-12-10: gerçek kullanıcı yazımı (slm, nbr, Türkçe harfsiz klavye, harf kayması); yalnız kullanıcı turları
+    return yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")
 
 
 def select(rows: list[dict], limit: int, rng: random.Random,
-           weights: dict[str, float] | None = None) -> tuple[list[dict], Counter, Counter]:
+           weights: dict[str, float] | None = None,
+           kind_weights: dict[str, float] | None = None) -> tuple[list[dict], Counter, Counter]:
     """Aynı satır bir kez; karıştır; tür ve aile paylarıyla sınırla"""
     seen, uniq = set(), []
     for r in rows:
@@ -744,6 +753,10 @@ def select(rows: list[dict], limit: int, rng: random.Random,
         by_kind.setdefault(r["kind"], []).append(r)
     kinds = sorted(by_kind)
     rng.shuffle(kinds)
+    # 2026-12-10 kapalı döngü: öz sınavın TÜR çarpanı (carpan.json "tur_carpan"): modelin yanıldığı tür her turda
+    # daha çok satır alır (çarpan kadar kredi; 1 → eskisiyle birebir), tür sınırı da çarpanla büyür. [0,75; 1,5]
+    kw = {k: min(1.5, max(0.75, float(v))) for k, v in (kind_weights or {}).items()}
+    credit = dict.fromkeys(kinds, 0.0)
     kept, per, fam = [], Counter(), Counter()
     idx = dict.fromkeys(kinds, 0)
     while len(kept) < limit and kinds:
@@ -752,13 +765,21 @@ def select(rows: list[dict], limit: int, rng: random.Random,
             if len(kept) >= limit:
                 break
             f = k.split("-")[0]
-            if idx[k] >= len(by_kind[k]) or per[k] >= cap or fam[f] >= fam_cap.get(f, limit):
-                continue
-            kept.append(by_kind[k][idx[k]])
-            idx[k] += 1
-            per[k] += 1
-            fam[f] += 1
-            alive.append(k)
+            m = kw.get(k, 1.0)
+            credit[k] += m
+            took = False
+            while credit[k] >= 1 and len(kept) < limit:
+                if idx[k] >= len(by_kind[k]) or per[k] >= int(cap * m) or fam[f] >= fam_cap.get(f, limit):
+                    break
+                kept.append(by_kind[k][idx[k]])
+                idx[k] += 1
+                per[k] += 1
+                fam[f] += 1
+                credit[k] -= 1
+                took = True
+            if took or (credit[k] < 1 and idx[k] < len(by_kind[k]) and per[k] < int(cap * m)
+                        and fam[f] < fam_cap.get(f, limit)):
+                alive.append(k)
         kinds = alive
     rng.shuffle(kept)
     return kept, per, fam
@@ -766,7 +787,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
 
 def build(src: Path, out: Path | None, limit: int = 80000, seed: int = 11, texts_path: Path | None = None,
           ilce: Path | None = None, rows_in: list[Path] | None = None, rows_out: Path | None = None, rows_max: int = 0,
-          weights: dict[str, float] | None = None) -> dict:
+          weights: dict[str, float] | None = None, kind_weights: dict[str, float] | None = None) -> dict:
     """out=None: seçim yapılmaz (uzun koşuda ilçe ilçe havuza yazmak için rows_out ile kullanılır)."""
     rng = random.Random(seed)
     texts = load_texts(texts_path)
@@ -786,13 +807,14 @@ def build(src: Path, out: Path | None, limit: int = 80000, seed: int = 11, texts
     stats = {"uretilen": len(rows) - havuz, "havuzdan": havuz, "kasaba_kaynak": str(src), "kutuphane_eser": sorted(texts)}
     if out is None:
         return stats
-    kept, per, fam = select(rows, limit, rng, weights)
+    kept, per, fam = select(rows, limit, rng, weights, kind_weights)
     out.parent.mkdir(parents=True, exist_ok=True)
     with _open(out, "wt") as f:
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     from .cesitlilik import report
-    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "cesitlilik": report(kept), **stats, **({"oz_sinav_carpan": weights} if weights else {})}
+    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "cesitlilik": report(kept), **stats, **({"oz_sinav_carpan": weights} if weights else {}),
+            **({"oz_sinav_tur_carpan": kind_weights} if kind_weights else {})}
 
 
 def main(argv=None) -> None:
@@ -810,11 +832,12 @@ def main(argv=None) -> None:
     ap.add_argument("--rows-in", nargs="*", default=[], help="önceden üretilmiş havuz parçaları; seçime katılır")
     ap.add_argument("--weights", help="öz sınav carpan.json (aile → çarpan); yoksa paylar aynen")
     a = ap.parse_args(argv)
-    wts = None
+    wts = kwts = None
     if a.weights and Path(a.weights).exists():
-        wts = json.loads(Path(a.weights).read_text(encoding="utf-8")).get("carpan") or None
+        cj = json.loads(Path(a.weights).read_text(encoding="utf-8"))
+        wts, kwts = cj.get("carpan") or None, cj.get("tur_carpan") or None
     st = build(Path(a.src), None if a.out == "-" else Path(a.out), a.limit, a.seed, Path(a.kutuphane) if a.kutuphane else None,
-               Path(a.ilce) if a.ilce else None, [Path(x) for x in a.rows_in], Path(a.rows_out) if a.rows_out else None, a.rows_max, wts)
+               Path(a.ilce) if a.ilce else None, [Path(x) for x in a.rows_in], Path(a.rows_out) if a.rows_out else None, a.rows_max, wts, kwts)
     print(json.dumps({k: v for k, v in st.items() if k != "turler"}, ensure_ascii=False))
     if a.stats:
         Path(a.stats).write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")

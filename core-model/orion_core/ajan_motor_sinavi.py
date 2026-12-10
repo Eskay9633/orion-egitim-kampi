@@ -1,4 +1,4 @@
-"""Ajan Motor Sınavı: 16 ajana kendi alanından 100'er soru (2026-12-10; sahibin isteği: "agentlara özel her birine farklı
+"""Ajan Motor Sınavı: 16 ajana kendi alanından 120'şer soru (önce 100; sahibin kararı 2026-12-10: en az 120) (2026-12-10; sahibin isteği: "agentlara özel her birine farklı
 farklı kendi özelliklerinde 100 problem ... bunları çözerken kendi motorlarını kullanmaları lazım").
 
 Çıktı: shared/core-model/ajan-motor-sinavi.jsonl. Her satır:
@@ -21,7 +21,7 @@ import sys
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
-N = 100
+N = 120  # ajan başına soru (sahibin kararı 2026-12-10: en az 120)
 NOW_H, NOW_M = 12, 0  # FakeTools saati: 24 Ekim 2026 12:00 (cumartesi)
 
 
@@ -42,7 +42,7 @@ ITEMS = [("elma", "kg", 30), ("ekmek", "adet", 12), ("süt", "litre", 35), ("pey
 
 def chloe(g: random.Random):
     out = []
-    while len(out) < 50:
+    while len(out) < N // 2:
         a, b, c = g.randint(2, 60), g.randint(2, 40), g.randint(1, 99)
         form = g.randrange(4)
         if form == 0:
@@ -56,7 +56,7 @@ def chloe(g: random.Random):
             e, v = f"{a * b}-{c}", a * b - c
         src = g.choice([f"hesapla {e}", f"{e} kaç eder", f"{e} işleminin sonucu ne", f"şunu hesapla: {e}"])
         out.append(_item("chloe", src, "calc.eval", {"expr": e}, [f"= {v}"]))
-    while len(out) < 100:
+    while len(out) < N:
         lines = g.sample(ITEMS, g.randint(2, 3))
         qs = [g.randint(1, 5) for _ in lines]
         ship = g.choice([0, 30, 40, 50])
@@ -90,7 +90,7 @@ def contrast(a: str, b: str) -> str:
 
 def luna(g: random.Random):
     out = []
-    while len(out) < 100:
+    while len(out) < N:
         fg, bg = (f"#{g.randrange(256 ** 3):06X}" for _ in range(2))
         if fg == bg:
             continue
@@ -104,7 +104,7 @@ def luna(g: random.Random):
 
 def maya(g: random.Random):
     out = []
-    while len(out) < 70:
+    while len(out) < N * 7 // 10:
         cpc = g.choice([1, 2, 4, 5, 8, 10])
         clicks = g.randint(1, 40) * 100
         budget = clicks * cpc
@@ -122,7 +122,7 @@ def maya(g: random.Random):
         out.append(_item("maya", src, "ad.budget", args, exp))
     prod = ["kahve", "ayakkabı", "kitap", "kurs", "çanta", "bisiklet"]
     extra = "Kasabanın en sevilen dükkânından, özenle seçilmiş ürünler ve hızlı teslimat seni bekliyor"
-    while len(out) < 100:  # Google açıklama sınırı 90 karakter: uzun metin düzeltilir, kısa metin uygun
+    while len(out) < N:  # Google açıklama sınırı 90 karakter: uzun metin düzeltilir, kısa metin uygun
         p_ = g.choice(prod)
         long = g.random() < 0.5
         text = f"{p_.capitalize()} kampanyası başladı" + (f": {extra}, bu hafta sonuna kadar indirimli fiyatlarla." if long else ", hemen gel.")
@@ -137,7 +137,7 @@ def maya(g: random.Random):
 def grace(g: random.Random):
     out = []
     words = ["kahve", "çay", "pansiyon", "fırın", "kırtasiye", "bisiklet", "çiçek", "kitap"]
-    while len(out) < 100:
+    while len(out) < N:
         kw = g.choice(words)
         host = f"{kw.replace('ç', 'c').replace('ı', 'i')}{g.randint(1, 999)}.com"
         title = g.choice([kw.capitalize(), f"{kw.capitalize()} | En taze {kw} burada, kasabanın en iyi {kw} dükkânı"])
@@ -157,7 +157,7 @@ COINS = [("bitcoin", "BTC"), ("ethereum", "ETH"), ("solana", "SOL"), ("ripple", 
 
 def ekbot(g: random.Random):
     out = []
-    while len(out) < 60:
+    while len(out) < N * 6 // 10:
         name, sym = g.choice(COINS)
         price = g.randint(1, 99) * 1000 if sym in ("BTC", "ETH") else g.randint(1, 900)
         d = g.choice(["altına", "üstüne"])
@@ -165,7 +165,7 @@ def ekbot(g: random.Random):
         src = g.choice([f"{name} {price} doların {d} {verb} haber ver", f"{name} {price} dolar {'altına inince' if d == 'altına' else 'üstüne çıkınca'} bildir"])
         args = {"coin": name, "price": price, "direction": "below" if d == "altına" else "above", "currency": "usd"}
         out.append(_item("ekbot", src, "market.alert", args, [f"{tr_int(price)} $"]))
-    while len(out) < 100:
+    while len(out) < N:
         name, sym = g.choice(COINS)
         p = g.randint(2, 4000) * 1000
         src = g.choice([f"{name} kaç lira", f"{name} fiyatı ne", f"{name} şu an ne kadar"])
@@ -179,7 +179,7 @@ def ekbot(g: random.Random):
 def emma(g: random.Random):
     out = []
     jobs = ["ilaç", "çamaşır", "su iç", "anneyi ara", "faturayı öde", "toplantı", "dişçi", "kargo"]
-    while len(out) < 100:
+    while len(out) < N:
         k = len(out) % 5
         job = g.choice(jobs)
         if k == 0:
@@ -216,12 +216,15 @@ NAMES = ["Ayşe", "Mehmet", "Elif", "Mustafa", "Zeynep", "Hasan", "Fatma", "Emre
 def zoe(g: random.Random):
     out = []
     texts = ["Akşam geliyor musun?", "Yarın toplantı kaçta?", "Kargo geldi mi?", "Bana döner misin?", "Fatura ödendi mi?"]
-    while len(out) < 100:
+    while len(out) < N:
         k = g.randint(1, 4)
         who = g.sample(NAMES, k)
         msgs = [{"contact": w, "text": g.choice(texts), "hours_ago": g.randint(1, 30), "from_me": False} for w in who]
         msgs += [{"contact": g.choice([n for n in NAMES if n not in who]), "text": "Tamam, görüşürüz.", "hours_ago": 3, "from_me": True}]
-        src = g.choice(["cevap bekleyen mesajlar", "kimler cevap bekliyor", "bekleyen mesajlarım var mı", "cevap bekleyen mesajları göster"])
+        src = g.choice(["cevap bekleyen mesajlar", "kimler cevap bekliyor", "bekleyen mesajlarım var mı", "cevap bekleyen mesajları göster",
+                        "kime cevap vermedim", "cevapsız kalan mesajlar hangileri", "bana yazıp da cevap bekleyenler kim",
+                        "mesajlarda bekleyen var mı", "kimlere dönmem lazım", "cevap vermediğim kişiler", "bekleyen yazışmaları göster",
+                        "kim benden cevap bekliyor", "dönüş yapmadığım mesajlar", "mesaj kutumda bekleyen kim var"])
         out.append(_item("zoe", src, "msg.inbox", {"waiting": True}, [f"{k} kişi cevap bekliyor"] + who, {"msgs": msgs}))
     return out
 
@@ -230,16 +233,22 @@ def zoe(g: random.Random):
 
 TOPICS = [("deprem çantası", "Deprem çantasında neler olmalı", "afad.gov.tr"), ("ekşi maya", "Ekşi maya nasıl yapılır", "yemek.com"),
           ("kara delik", "Kara delik nedir", "tr.wikipedia.org"), ("domates fidesi", "Domates fidesi dikimi", "tarim.gov.tr"),
-          ("pil ömrü", "Telefon pil ömrünü uzatmanın yolları", "teknoloji.com"), ("kedi aşısı", "Kedi aşı takvimi", "veteriner.org")]
+          ("pil ömrü", "Telefon pil ömrünü uzatmanın yolları", "teknoloji.com"), ("kedi aşısı", "Kedi aşı takvimi", "veteriner.org"),
+          ("zeytinyağı saklama", "Zeytinyağı nasıl saklanır", "tarim.gov.tr"), ("bisiklet bakımı", "Bisiklet bakımı adım adım", "bisiklet.org"),
+          ("güneş paneli", "Evde güneş paneli kurulumu", "enerji.gov.tr"), ("kış lastiği", "Kış lastiği ne zaman takılır", "trafik.gov.tr"),
+          ("ekmek mayası", "Ev ekmeği için maya oranı", "yemek.com"), ("balkon bahçesi", "Balkonda sebze yetiştirme", "tarim.gov.tr"),
+          ("uyku düzeni", "Uyku düzeni için öneriler", "saglik.gov.tr"), ("su arıtma", "Ev tipi su arıtma çeşitleri", "teknoloji.com")]
 
 
 def sophia(g: random.Random):
     out = []
-    while len(out) < 100:
+    while len(out) < N:
         q, title, host = g.choice(TOPICS)
         title2 = f"{title} ({g.randint(2020, 2026)})"
         hits = [{"title": title2, "url": f"https://{host}/{g.randint(1, 999)}", "snippet": f"{q} hakkında", "source": "Brave"}]
-        src = g.choice([f"internette {q} ara", f"{q} internette ara", f"webde {q} ara", f"internetten {q} bak"])
+        src = g.choice([f"internette {q} ara", f"{q} internette ara", f"webde {q} ara", f"internetten {q} bak",
+                        f"{q} hakkında internette arama yap", f"internette {q} ile ilgili ne var", f"{q} diye internette arat",
+                        f"bana internetten {q} bul", f"webde {q} araştır", f"{q} için internette arama yap"])
         out.append(_item("sophia", src, "web.search", {"query": q, "n": 5}, [title2], {"hits": hits}))
     return out
 
@@ -253,13 +262,15 @@ NEWS = [("galatasaray", "Galatasaray deplasmanda kazandı", "aa.com.tr"), ("f1",
 
 def vera(g: random.Random):
     out = []
-    while len(out) < 100:
+    while len(out) < N:
         topic, title, host = g.choice(NEWS)
         t2 = f"{title}: {g.choice(['ayrıntılar', 'son durum', 'ilk açıklama', 'yorumlar'])} {g.randint(1, 99)}"
         docs = [{"url": f"https://{host}/h/{g.randint(1, 99999)}", "title": t2, "text": t2 + ". " + "haber metni " * 30,
                  "host": host, "topic": topic, "hours_ago": g.randint(1, 20)}]
         name = {"galatasaray": "Galatasaray", "f1": "F1", "ekonomi": "ekonomi", "bilim": "bilim", "anime": "anime"}[topic]
-        src = g.choice([f"{name} haberleri ne var", f"{name} haberlerini ver", f"{name} ile ilgili haberler"])
+        src = g.choice([f"{name} haberleri ne var", f"{name} haberlerini ver", f"{name} ile ilgili haberler", f"{name} haberlerini göster",
+                        f"{name} hakkında son haberler", f"bugün {name} haberleri neler", f"{name} gündeminde ne var",
+                        f"{name} haberlerine bak", f"{name} ile ilgili son durum ne", f"{name} haber özeti ver"])
         out.append(_item("vera", src, "news.digest", {"topic": topic}, [t2], {"docs": docs}))
     return out
 
@@ -270,7 +281,7 @@ def jack(g: random.Random):
     out = []
     owners = ["orion", "kasaba", "ekip", "atolye", "deneme"]
     repos = ["app", "site", "bot", "araclar", "veri"]
-    while len(out) < 100:
+    while len(out) < N:
         r = f"{g.choice(owners)}{g.randint(1, 99)}/{g.choice(repos)}"
         scope = g.choice(["ci", "summary", "security"])
         src = {"ci": g.choice([f"{r} CI durumuna bak", f"{r} deposunun derlemesi ne durumda"]),
@@ -293,42 +304,69 @@ def lexi(g: random.Random, root: Path):
     for p in order[70:100]:
         src = g.choice([f"türkçeye çevir: {p['en']}", f"şunu türkçeye çevir: {p['en']}"])
         out.append(_item("lexi", src, "text.translate", {"text": p["en"], "to": "tr"}, [p["tr"]]))
-    return out
+    # 2026-12-10: 100'ü aşan sorular sözlükten (tek kelime → ilk anlamı); kalıp defterinde 100 kalıp var
+    taken = {p["en"].strip().lower() for p in ph}  # kalıp defterinde olan kelimeyi kalıp cevaplar ("still" → "yine de")
+    words = [w for w in json.loads((root / "shared/language/sozluk.json").read_text(encoding="utf-8"))["en"]
+             if w["w"].strip().lower() not in taken]
+    g.shuffle(words)
+    for w in words:
+        if len(out) >= N:
+            break
+        src = g.choice([f"türkçeye çevir: {w['w']}", f"{w['w']} kelimesini türkçeye çevir"])
+        out.append(_item("lexi", src, "text.translate", {"text": w["w"], "to": "tr"}, [w["an"][0][0]]))
+    return out[:N]
 
 
 # ------------------------------------------------------------------ Mike ve David: ekip yönetimi, öz durum
 
+SKILLS = ["sabah rutini", "market listesi", "hafta sonu planı", "fatura takibi", "spor programı", "okul servisi", "ilaç saati",
+          "kitap kulübü", "bahçe sulama", "kira hatırlatma", "toplantı hazırlığı", "yolculuk çantası"]
+
+
 def mike(g: random.Random):
     out = []
-    while len(out) < 100:
+    while len(out) < N:
         k = len(out) % 3
         if k == 0:
             h = g.randint(6, 22)
-            src = g.choice([f"her gün saat {h} iş özeti gönder", f"iş özetini saat {h}'de aç", f"günlük iş özetini {h}:00'e kur"])
+            src = g.choice([f"her gün saat {h} iş özeti gönder", f"iş özetini saat {h}'de aç", f"günlük iş özetini {h}:00'e kur",
+                            f"iş özetini her gün {h}:00'de gönder", f"saat {h}'de günlük iş özeti istiyorum", f"iş özeti her gün saat {h}'de gelsin",
+                            f"günlük özeti saat {h}'e ayarla", f"her sabah değil saat {h}'de iş özeti at"])
             out.append(_item("mike", src, "work.digest", {"action": "on", "hour": h}, [f"{h}:00"]))
         elif k == 1:
-            src = g.choice(["iş özetini kapat", "günlük iş özetini durdur", "iş özeti gelmesin artık"])
+            src = g.choice(["iş özetini kapat", "günlük iş özetini durdur", "iş özeti gelmesin artık", "iş özetini iptal et",
+                            "günlük özet gönderme artık", "iş özeti bildirimini kapat", "günlük iş özetini kaldır", "iş özetini sustur"])
             out.append(_item("mike", src, "work.digest", {"action": "off"}, ['"removed":1'],
                              {"duties": [{"agent": "mike", "kind": "gunluk", "target": "ekip", "hour": g.randint(6, 22)}]}))
-        else:
-            src = g.choice(["becerilerini listele", "hangi becerilerin var", "kayıtlı becerileri göster"])
-            out.append(_item("mike", src, "skill.list", {}, ["beceri"]))
+        else:  # 2026-12-10: her soruda farklı beceri defteri; motor defterdekini okumalı
+            names = g.sample(SKILLS, g.randint(1, 4))
+            src = g.choice(["becerilerini listele", "hangi becerilerin var", "kayıtlı becerileri göster", "becerilerini say",
+                            "neler yapabiliyorsun, becerilerin ne", "beceri listesini göster", "öğrendiğin becerileri göster",
+                            "kayıtlı becerilerin neler", "beceri defterini aç"])
+            out.append(_item("mike", src, "skill.list", {}, names,
+                             {"skills": [{"ad": n, "aciklama": f"{n} adımları"} for n in names]}))
     return out
 
 
 def david(g: random.Random):
+    """David her soruda farklı bir öz durumla sınanır (sürüm, komut beyni etiketi): motor durumu okumalı, ezber değil"""
     out = []
-    while len(out) < 100:
+    while len(out) < N:
+        ver = f"0.{g.randint(8, 12)}.{g.randint(0, 60)}"
         if len(out) % 2:
-            src = g.choice(["ne durumdasın", "kendi durumunu anlat", "sürümün ne, beyinlerin ne durumda", "gelişim durumun nedir"])
-            out.append(_item("david", src, "self.status", {}, ["sürüm"]))
+            tag = f"komut-{g.randint(1, 999)}"
+            src = g.choice(["ne durumdasın", "kendi durumunu anlat", "sürümün ne, beyinlerin ne durumda", "gelişim durumun nedir",
+                            "hangi sürümdesin", "beyinlerinin durumu ne", "kendi durumunu göster", "sürüm ve beyin durumunu söyle",
+                            "şu an hangi sürüm yüklü", "gelişimin ne aşamada", "durum raporunu ver", "kendini kontrol et, durumun ne"])
+            out.append(_item("david", src, "self.status", {}, [f"Komut beyni: {tag}", f"Sürüm {ver}"],
+                             {"dev": {"lines": [f"Sürüm {ver}", f"Komut beyni: {tag}", f"Sohbet beyni: sohbet-{g.randint(1, 99)}"]}}))
         else:
-            src = g.choice(["kendini nasıl geliştirirsin", "zayıf yanların neler, nasıl gelişirsin", "kendine bir gelişim planı çıkar"])
-            out.append(_item("david", src, "self.advise", {}, ["zayıf"]))
+            src = g.choice(["kendini nasıl geliştirirsin", "zayıf yanların neler, nasıl gelişirsin", "kendine bir gelişim planı çıkar",
+                            "nasıl daha iyi olursun", "gelişmen için ne yapmalı", "eksiklerini ve çözümlerini söyle",
+                            "kendini geliştirmek için önerin ne", "zayıf noktalarını say", "daha iyi olmak için plan yap"])
+            out.append(_item("david", src, "self.advise", {}, [f"sürüm {ver}"], {"self": {"version": ver}}))
     return out
 
-
-# ------------------------------------------------------------------ Leo, Nora, Iris: kod kutusu
 
 def _prog(g: random.Random) -> tuple[str, str, str, str]:
     """(görev, kod, girdi, beklenen çıktı) — beklenen burada Python'la hesaplanır"""
@@ -358,10 +396,10 @@ def _prog(g: random.Random) -> tuple[str, str, str, str]:
 
 def code_team(g: random.Random):
     out = []
-    while len(out) < 100:  # Leo: kodu kutuda çalıştırır, çıktıyı okur
+    while len(out) < N:  # Leo: kodu kutuda çalıştırır, çıktıyı okur
         task, code, inp, exp = _prog(g)
         out.append({"agent": "leo", "motor": "sandbox", "task": task, "code": code, "input": inp, "expect": [exp]})
-    while len(out) < 200:  # Nora: testleri koşar, kaçı geçti
+    while len(out) < 2 * N:  # Nora: testleri koşar, kaçı geçti
         task, code, inp, exp = _prog(g)
         wrong = str(int(exp) + 1) if exp.isdigit() else exp + "x"
         cases = [(inp, exp, True)] + [(inp, wrong, False)] * g.randint(0, 2)
@@ -370,7 +408,7 @@ def code_team(g: random.Random):
         ok = sum(c[2] for c in cases)
         out.append({"agent": "nora", "motor": "sandbox", "task": task, "code": code, "input": inp, "tests": tests,
                     "expect": [f"{ok}/{len(cases)}"]})
-    while len(out) < 300:  # Iris: iki adaydan testleri geçeni seçer
+    while len(out) < 3 * N:  # Iris: iki adaydan testleri geçeni seçer
         task, code, inp, exp = _prog(g)
         broken = code.replace("return ", "return 1+", 1) if "reverse" not in code else code.replace("reverse()", "sort()")
         cands = [("A", code), ("B", broken)]
@@ -392,10 +430,28 @@ def _sim_broken(task: str, inp: str) -> str:
     return "?"
 
 
-def build(root: Path, seed: int = 2026_12_10) -> list[dict]:
+def _key(x: dict) -> str:
+    return json.dumps({k: x.get(k) for k in ("src", "task", "code", "input", "tests", "cands", "gold", "fix", "expect")},
+                      ensure_ascii=False, sort_keys=True)
+
+
+def build(root: Path, seed: int = 2026_12_10, n: int = 120) -> list[dict]:
+    """n: ajan başına soru (2026-12-10 sahibin kararı: en az 120). Aynı soru iki kez sayılmaz: her ajan için fazladan üretilip
+    tekrarlar atılır (ölçüm gücü: 120 soru 120 ayrı sınamadır)."""
+    global N
+    N = n * 3
     g = random.Random(seed)
-    out = (chloe(g) + luna(g) + maya(g) + grace(g) + ekbot(g) + emma(g) + zoe(g) + sophia(g) + vera(g) + jack(g) + lexi(g, root)
+    raw = (chloe(g) + luna(g) + maya(g) + grace(g) + ekbot(g) + emma(g) + zoe(g) + sophia(g) + vera(g) + jack(g) + lexi(g, root)
            + mike(g) + david(g) + code_team(g))
+    N = n
+    seen, per, out = set(), {}, []
+    for x in raw:
+        k = _key(x)
+        if k in seen or per.get(x["agent"], 0) >= n:
+            continue
+        seen.add(k)
+        per[x["agent"]] = per.get(x["agent"], 0) + 1
+        out.append(x)
     return out
 
 

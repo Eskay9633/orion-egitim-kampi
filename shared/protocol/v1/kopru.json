@@ -1,0 +1,108 @@
+{
+ "version": 1,
+ "sonuc_onek": "Sonuç: ",
+ "is_onek": "İş: ",
+ "max": 300,
+ "yasak": [
+  "ask"
+ ],
+ "doc": "Köprü (2026-12-10): komut beyni ile sohbet beyni arasındaki ortak dil. Kotlin bridge/Kopru.kt ve Python orion_core/kopru.py bu örneklerle sınanır.",
+ "sonuc": [
+  {
+   "agent": "chloe",
+   "cmd": "calc.eval",
+   "reply": "245 × 17 = 4.165",
+   "line": "Sonuç: Chloe › calc.eval: 245 × 17 = 4.165"
+  },
+  {
+   "agent": "ekbot",
+   "cmd": "market.crypto",
+   "reply": "Bitcoin 3.412.000 TL\n(son 24 saatte %2,1 yukarı)",
+   "line": "Sonuç: EK BOT › market.crypto: Bitcoin 3.412.000 TL (son 24 saatte %2,1 yukarı)"
+  },
+  {
+   "agent": "grace",
+   "cmd": "calendar.add",
+   "reply": "Cuma 10:00'a \"Diş randevusu\" eklendi.",
+   "line": "Sonuç: Grace › calendar.add: Cuma 10:00'a \"Diş randevusu\" eklendi."
+  },
+  {
+   "agent": "sophia",
+   "cmd": "web.search",
+   "reply": "Uzun cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni ",
+   "line": "Sonuç: Sophia › web.search: Uzun cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni cevap metni…"
+  }
+ ],
+ "cagri": [
+  {
+   "text": "Tamam, kuruyorum.\nİş: {\"cmd\":\"timer.start\",\"args\":{\"minutes\":10}}",
+   "call": {
+    "cmd": "timer.start",
+    "args": {
+     "minutes": 10
+    }
+   },
+   "temiz": "Tamam, kuruyorum."
+  },
+  {
+   "text": "İş: {\"cmd\":\"ask\",\"args\":{\"question\":\"x\"}}",
+   "call": null,
+   "temiz": ""
+  },
+  {
+   "text": "İş: {bozuk",
+   "call": null,
+   "temiz": "İş: {bozuk"
+  },
+  {
+   "text": "Sadece sohbet.",
+   "call": null,
+   "temiz": "Sadece sohbet."
+  },
+  {
+   "text": "  İş: {\"cmd\":\"calc.eval\",\"args\":{\"expr\":\"2+2\"}}  ",
+   "call": {
+    "cmd": "calc.eval",
+    "args": {
+     "expr": "2+2"
+    }
+   },
+   "temiz": ""
+  }
+ ],
+ "takip": [
+  {
+   "q": "Peki bunun yarısı ne?",
+   "takip": true
+  },
+  {
+   "q": "Bunu kim hesapladı",
+   "takip": true
+  },
+  {
+   "q": "Kaynağı ne?",
+   "takip": true
+  },
+  {
+   "q": "Yarın hava nasıl olacak, şemsiye alayım mı acaba bilmiyorum ki ne dersin sen",
+   "takip": false
+  },
+  {
+   "q": "neden öyle",
+   "takip": true
+  },
+  {
+   "q": "Bana bir şarkı öner",
+   "takip": false
+  }
+ ],
+ "satir": [
+  {
+   "cmd": "timer.start",
+   "args": {
+    "minutes": 10
+   },
+   "line": "İş: {\"cmd\":\"timer.start\",\"args\":{\"minutes\":10}}"
+  }
+ ]
+}

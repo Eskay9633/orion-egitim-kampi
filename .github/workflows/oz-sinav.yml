@@ -3,7 +3,9 @@ name: oz-sinav
 # Öz sınav (2026-12-05, sahibin isteği: "ajanlar Sınav Salonu'nda sınansın, en zayıfın alanı bir sonraki eğitimde
 # ağırlık alsın"). Kaggle BAŞLATMAZ; yalnız GitHub işi (CPU).
 #   1. Sınav ilçesi kurulur (tohum >= 9 000 000; eğitim ilçeleri 1 000 000'dan başlar, bu tohumlara hiç inmez)
-#   2. Kurgu satırları → Sınav Salonu soruları (tür başına 5; ~550 soru, 4 çekirdekte soru başına ~7 sn ≈ 65 dk)
+#   2. Kurgu satırları → Sınav Salonu soruları; 2026-12-10 (sahibin kararı): AJAN BAŞINA 120 soru (16 × 120 = 1920),
+#      yarısına kadar ajanın kendi alanı, kalanı kendi motorunun köprü soruları (ajan-motor-sinavi.jsonl: işi doğru
+#      motora 'İş:' satırıyla vermek, motor sonucunu aktarmak). Soru başına ~19 sn → 8 paralel parça (~75 dk).
 #   3. En yeni "sohbet-*" Release'indeki model (telefondakiyle aynı model.bin) cevaplar, süre bütçesiyle
 #   4. Alan ve ajan karnesi + aile çarpanı → "oz-sinav" Release'i (oz-sinav.json, carpan.json, sinav.jsonl)
 # kurgu-verisi yayın işi carpan.json'ı indirip seçimde aile sınırlarına uygular (kurgu.py --weights, [0,75; 1,5]).
@@ -28,11 +30,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  sinav:
+  hazirla:
     runs-on: ubuntu-latest
-    timeout-minutes: 230
+    timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
+    outputs:
+      tag: ${{ steps.model.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,44 +47,103 @@ jobs:
           node-version: '20'
       - name: Kurulum
         run: |
-          pip install --index-url https://download.pytorch.org/whl/cpu torch
           pip install -r core-model/requirements.txt
           (cd simulasyon && npm ci --silent && npx esbuild scripts/export-ilce.ts --bundle --platform=node --format=esm --outfile=/tmp/ilce.mjs --log-level=error)
       - name: Test
         working-directory: core-model
         run: python -m pytest -q tests/test_sinav_salonu.py tests/test_oz_sinav.py
-      - name: Sınav ilçesi ve sorular
+      - name: Sınav ilçesi ve sorular (ajan başına 120)
         working-directory: core-model
         run: |
           D=$((9000000 + ${{ github.run_number }}))
           node --max-old-space-size=4096 /tmp/ilce.mjs /tmp/k.jsonl /tmp/i.jsonl $D 1 1440
           python -m orion_core.kurgu /tmp/k.jsonl - --ilce /tmp/i.jsonl --rows-out /tmp/srows.jsonl.gz --seed $D
-          mkdir -p ../oz && python -m orion_core.sinav_salonu /tmp/srows.jsonl.gz ../oz/sinav.jsonl --per-kind 5 --seed $D
+          mkdir -p ../oz && python -m orion_core.sinav_salonu /tmp/srows.jsonl.gz /tmp/salon.jsonl --per-kind 8 --seed $D
+          python -m orion_core.oz_sinav kur /tmp/salon.jsonl ../shared/core-model/ajan-motor-sinavi.jsonl ../oz/sinav.jsonl --seed $D
       - name: Model
+        id: model
         run: |
           TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
                 -q '.[] | select(.tag_name|startswith("sohbet-")) | select([.assets[].name]|index("model.bin")) | [.published_at,.tag_name]|@tsv' \
                 | sort -r | head -1 | cut -f2)
           [ -n "$TAG" ] || { echo "::error::sohbet modeli bulunamadı"; exit 1; }
-          echo "model: $TAG"; echo "TAG=$TAG" >> $GITHUB_ENV
-          mkdir -p /tmp/m && gh release download "$TAG" -p model.bin -p tokenizer.json -D /tmp/m --clobber
-      - name: Sınav
+          echo "model: $TAG"; echo "tag=$TAG" >> $GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sinav
+          path: oz/sinav.jsonl
+          retention-days: 3
+
+  sinav:
+    needs: hazirla
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        parca: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.hazirla.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Kurulum
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -r core-model/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: sinav
+          path: oz
+      - name: Model
+        run: mkdir -p /tmp/m && gh release download "$TAG" -p model.bin -p tokenizer.json -D /tmp/m --clobber
+      - name: Sınav (parça ${{ matrix.parca }}/8)
         working-directory: core-model
         run: |
           DK="${{ github.event.inputs.dakika || '150' }}"
-          python -m orion_core.oz_sinav ../oz/sinav.jsonl /tmp/m ../oz/oz-sinav.json --dakika "$DK"
+          python -m orion_core.oz_sinav ../oz/sinav.jsonl /tmp/m ../oz/parca-${{ matrix.parca }}.json --dakika "$DK" \
+            --parca ${{ matrix.parca }} --parcalar 8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parca-${{ matrix.parca }}
+          path: oz/parca-${{ matrix.parca }}.json
+          retention-days: 3
+
+  karne:
+    needs: [hazirla, sinav]
+    if: ${{ !cancelled() && needs.hazirla.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.hazirla.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r core-model/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - name: Birleştir (gelen parçalarla; düşen parça karneyi durdurmaz)
+        working-directory: core-model
+        run: |
+          mkdir -p ../oz && cp ../art/sinav/sinav.jsonl ../oz/
+          python -m orion_core.oz_sinav birlestir ../oz/sinav.jsonl ../oz/oz-sinav.json ../art/parca-*/parca-*.json
           python3 - <<'EOF'
           import json, os
-          d = json.load(open("../oz/oz-sinav.json"))
-          d["model"] = os.environ["TAG"]
-          json.dump(d, open("../oz/oz-sinav.json", "w"), ensure_ascii=False, indent=1)
-          c = json.load(open("../oz/carpan.json")); c["model"] = os.environ["TAG"]
-          json.dump(c, open("../oz/carpan.json", "w"), ensure_ascii=False, indent=1)
+          for f in ("../oz/oz-sinav.json", "../oz/carpan.json"):
+              d = json.load(open(f)); d["model"] = os.environ["TAG"]
+              json.dump(d, open(f, "w"), ensure_ascii=False, indent=1)
           EOF
       - name: Yayınla
         run: |
           S=$(python3 -c "import json;d=json.load(open('oz/oz-sinav.json'));print(f\"{d['soru']}/{d['toplam']} soru, en zayıf: {d['en_zayif']}\")")
-          NOTES="Öz sınav (model $TAG): $S. Ajan karnesi ve aile çarpanı oz-sinav.json / carpan.json içinde; kurgu-verisi seçimde kullanır."
+          NOTES="Öz sınav (model $TAG): $S. Ajan başına 120 soru (kendi alanı + kendi motorunun köprü soruları). Ajan karnesi, tür karnesi (hata türleriyle) ve çarpanlar oz-sinav.json / carpan.json içinde; kurgu-verisi seçimde kullanır."
           gh release view oz-sinav >/dev/null 2>&1 || gh release create oz-sinav --prerelease --title "Öz sınav" --notes "$NOTES"
           gh release edit oz-sinav --notes "$NOTES"
           gh release upload oz-sinav oz/oz-sinav.json oz/carpan.json oz/sinav.jsonl --clobber

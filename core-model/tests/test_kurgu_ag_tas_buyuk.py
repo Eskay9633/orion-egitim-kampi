@@ -116,9 +116,9 @@ def test_buyuk_rows_and_exam_scoring():
 
 def test_ajan_motor_sinavi_file():
     items = motor_build(ROOT)
-    assert len(items) == 1600
+    assert len(items) == 1920  # 2026-12-10: ajan başına 120 (sahibin kararı)
     c = Counter(x["agent"] for x in items)
-    assert len(c) == 16 and set(c.values()) == {100}
+    assert len(c) == 16 and set(c.values()) == {120}
     agents = {a["id"] for a in json.loads((ROOT / "shared/self/ajanlar.json").read_text(encoding="utf-8"))["agents"]}
     assert set(c) == agents
     assert all(x["expect"] for x in items)

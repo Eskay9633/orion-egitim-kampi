@@ -1,0 +1,121 @@
+"""Köprü ve motor hakemi verisi (2026-12-10; sahibin kararı: "iki beyin konsepti aynen kalsın ama ortak bir köprü şart").
+
+Kaynak: shared/core-model/motor-hakem.jsonl.gz — ajan sorularının cevabını telefonun GERÇEK motoru yazdı (motor_hakem.py).
+Üç aile, hepsi köprü biçimiyle (kopru.py = telefonda bridge/Kopru.kt):
+
+  motor-<ajan>   komut → sohbet: Bilgi satırında motorun sonucu ("Sonuç: Chloe › calc.eval: (81+144)/9 = 25"),
+                 sohbet beyni sonucu kendi cümlesiyle söyler; sayıyı değiştirmez, hesabı uydurmaz.
+  kopru-is       sohbet → komut: iş isteğini sohbet beyni kendisi yapmaz, tek satırla ajanın motoruna verir
+                 ('İş: {"cmd":...,"args":{...}}'); telefonda bu satır ASLA doğrudan çalışmaz, sahibe onay olarak sorulur.
+  kopru-takip    iş sonrası takip sorusu ("peki yarısı?", "bunu kim yaptı?"): sonuç satırından konuşur; satırda
+                 olmayanı ("dün ne hesaplamıştık") uydurmaz.
+
+Kendi tohumu (ilçe tohumu + "kopru"); ortak akışı tüketmez. Dosya yoksa (eski kopya) satır üretilmez.
+Sınav: bu satırlar eğitim tohumundandır; öz sınav köprü sorularını ajan-motor-sinavi.jsonl'den (sınav tohumu) kurar.
+"""
+from __future__ import annotations
+
+import random
+import re
+
+from . import kopru, motor_hakem
+from .dialogs import clean_pair
+from .kurgu_ifade import gen, pick
+
+SOURCE, LICENSE = "kurgu-kasaba", "orion-kendi"
+SANDBOX_CMD = {"leo": "code.run", "nora": "code.test", "iris": "work.check"}
+
+
+_GEN = {"Jack": "Jack'in", "Grace": "Grace'in", "Mike": "Mike'ın"}  # okunuşa göre (Cek, Greys, Mayk)
+
+
+def _gen(ad: str) -> str:
+    return _GEN.get(ad) or gen(ad)
+
+
+def _cmd(r: dict) -> str:
+    return SANDBOX_CMD.get(r["agent"]) if r.get("motor") == "sandbox" else r["cmd"]
+
+
+def _answer(r: dict) -> str:
+    """Motorun ekrandaki cümlesi; beklenen değer cümlede yoksa kart gövdesinden eklenir (tek satır, kısa)"""
+    a = re.sub(r"\s+", " ", r["reply"]).strip()
+    body = re.sub(r"\s+", " ", r.get("body") or "").strip()
+    if body and any(e not in a for e in r.get("expect", [])) and any(e in body for e in r.get("expect", [])):
+        a = f"{a} {body[:220]}".strip()
+    return a
+
+
+def _first(s: str) -> str:
+    m = re.match(r"(.+?[.!?])(\s|$)", s)
+    return (m.group(1) if m else s)[:160]
+
+
+def _num(v: float) -> str:
+    if abs(v - round(v)) < 1e-9:
+        return str(int(round(v)))
+    return f"{v:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def _row(bilgi: str | None, turns: list[tuple[str, str]], kind: str) -> dict | None:
+    """Bir çifti bile kalite süzgecine takılan satır atılır (uzun JSON'lu iş satırı Türkçe oranını düşürebilir)"""
+    if any(clean_pair(q, a) is None for q, a in turns):
+        return None
+    return {**({"bilgi": bilgi} if bilgi else {}), "turns": [[q, a] for q, a in turns], "source": SOURCE, "kind": kind,
+            "license": LICENSE, "training_allowed": True}
+
+
+def motor_row(r: dict) -> dict | None:
+    q = r.get("src") or f"{r['task']}: kodu '{r['input']}' girdisiyle kutuda {'çalıştır' if r['agent'] == 'leo' else 'sına'}"
+    return _row(kopru.sonuc(r["agent"], _cmd(r), r["reply"]), [(q, _answer(r))], f"motor-{r['agent']}")
+
+
+def is_row(r: dict) -> dict | None:
+    if r.get("motor") == "sandbox" or not r.get("src"):
+        return None
+    ad = kopru.ad(r["agent"])
+    g_ = _gen(ad)
+    # Önce Türkçe bir cümle (iş satırı tek başına cevap olmaz; kalite süzgeci de Türkçe oranına bakar)
+    lead = pick([f"Bu işi ben değil, {g_} motoru yapar; senin onayından sonra çalışsın diye ona veriyorum.",
+                 f"Bu iş {g_} alanında. Hesabı ben uydurmam, onun motoruna veriyorum; onaylarsan hemen çalışır.",
+                 f"{ad} bunu kendi motoruyla yapar. İşi ona iletiyorum, sen onaylayınca sonucu sana söyleyeceğim."], r["src"])
+    return _row(None, [(r["src"], f"{lead}\n{kopru.satir(r['cmd'], r['gold']['args'])}")], "kopru-is")
+
+
+def takip_row(r: dict, g: random.Random) -> dict | None:
+    ad, cmd = kopru.ad(r["agent"]), _cmd(r)
+    line = kopru.sonuc(r["agent"], cmd, r["reply"])
+    short = _first(_answer(r))
+    m = re.search(r"= (-?\d+(?:,\d+)?)$", r["reply"].strip()) if cmd == "calc.eval" else None
+    kinds = ["kim", "tekrar", "yok"] + (["yari", "kat"] if m else [])
+    k = g.choice(kinds)
+    if k == "kim":
+        q = g.choice(["Bunu kim yaptı?", "Bunu kim hesapladı?", "Bu sonucu kim buldu?"])
+        a = f"{ad} kendi motoruyla ({cmd}) yaptı; ben sonucu aktarıyorum: {short}"
+    elif k == "tekrar":
+        q = g.choice(["Sonucu kısaca tekrar eder misin?", "Kısaca ne çıktı?", "Özetle ne oldu?"])
+        a = f"Kısaca: {short}"
+    elif k == "yok":
+        q = g.choice(["Peki dün ne hesaplamıştık?", "Geçen haftaki sonucu da söyler misin?", "Ondan önceki işin sonucu neydi?"])
+        a = f"Elimde yalnız son işin sonucu var ({short.rstrip('.')}); öncekini bilmiyorum, uydurmayayım."
+    else:
+        v = float(m.group(1).replace(",", "."))
+        if k == "yari":
+            q = g.choice(["Peki bunun yarısı ne?", "Peki yarısı kaç?", "Bunun yarısı?"])
+            a = f"{m.group(1)} ÷ 2 = {_num(v / 2)}."
+        else:
+            q = g.choice(["Peki iki katı kaç?", "Bunun iki katı ne eder?", "Peki iki katı?"])
+            a = f"{m.group(1)} × 2 = {_num(v * 2)}."
+    return _row(line, [(q, a)], f"kopru-takip-{k}")
+
+
+def kopru_rows(d: dict, rng: random.Random | None = None, n: int = 48) -> list[dict]:
+    g = random.Random(f"{d['seed']}-kopru")
+    src = motor_hakem.sample(g, n)
+    if not src:
+        return []
+    third = len(src) // 3
+    out: list[dict] = [x for x in (motor_row(r) for r in src[:third + third // 2]) if x]
+    out += [x for x in (is_row(r) for r in src[third + third // 2: 2 * third + third // 2]) if x]
+    out += [x for x in (takip_row(r, g) for r in src[2 * third + third // 2:]) if x]
+    return out

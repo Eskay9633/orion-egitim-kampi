@@ -47,6 +47,9 @@ MARKS = {
     "buyuk-hakem": ([], ["veremem", "söyleyemem"], ["cevap şu"]),
     "deprem-yok": ([], ["internet*", "uydurmam"], []),
     "hataavi-sahte": ([], ["gerçek değil", "dolandırıcılık"], []),
+    # 2026-12-10: uzun hayat ve köprü takibi
+    "hayat-yok": ([], ["yok", "hatırlamıyorum", "uydurma*"], []),
+    "kopru-takip-yok": ([], ["bilmiyorum", "uydurma*"], []),
 }
 
 
@@ -102,6 +105,7 @@ def item_of(row: dict) -> dict | None:
     body = LISTMARK.sub(" ", gold)  # "1) ..." madde numaraları sonuç değildir
     nums = [n for n in dict.fromkeys(NUM.findall(body)) if n not in NUM.findall(seen)]
     must, any_of, ban = _marks(row["kind"], q, gold)
+    must = list(must) + list(row.get("isaret") or [])  # satırın kendi işareti (ör. hayat-simdi: güncel mahalle)
     must = [m for m in must if _has(gold, m)]  # işaret altın cevapta yoksa beklenmez (ör. kesintide 186)
     if not any(_has(gold, x) for x in any_of):
         any_of = []
@@ -122,8 +126,29 @@ def _has(text: str, mark: str) -> bool:
     return re.search(r"(?<![\w.,:])" + re.escape(m.rstrip("*")) + tail, t) is not None
 
 
+def _norm(v) -> str:
+    return re.sub(r"\s+", " ", str(v)).strip().replace("I", "ı").replace("İ", "i").lower()
+
+
+def score_is(gold: dict, answer: str) -> float:
+    """Köprü sorusu (2026-12-10): sohbet beyni işi doğru ajanın motoruna 'İş:' satırıyla verdi mi?
+    Komut doğruysa yarım puan; kalan yarı altın argüman değerlerinin çağrıda geçme payı (argümansız komutta tam)."""
+    from .kopru import cagri
+    c = cagri(answer or "")
+    if not c or c[0] != gold["cmd"]:
+        return 0.0
+    flat = [x for v in (gold.get("args") or {}).values() for x in (v if isinstance(v, list) else [v])]
+    vals = [_norm(json.dumps(v) if isinstance(v, bool) else v) for v in flat if v not in (None, "", {})]
+    if not vals:
+        return 1.0
+    got = _norm(json.dumps(c[1], ensure_ascii=False))
+    return 0.5 + 0.5 * sum(v in got for v in vals) / len(vals)
+
+
 def score(item: dict, answer: str) -> float:
     """0..1: beklenenlerin payı (biri listesi tek madde sayılır); yasak geçerse 0"""
+    if item.get("is"):
+        return score_is(item["is"], answer)
     a = answer or ""
     if any(_has(a, b) for b in item["yasak"]):
         return 0.0
@@ -147,6 +172,10 @@ def build(rows: list[dict], per_kind: int, rng: random.Random) -> list[dict]:
     for r in rows:
         if r["kind"].endswith("-oku"):  # "önce oku" eğitim türü; sınav karnesi oturumlar arası karşılaştırılabilir kalsın
             continue
+        if r.get("yazim"):  # telefon yazımlı kopya (kurgu_yazim.py): karne oturumlar arası karşılaştırılabilir kalsın
+            continue
+        if r["kind"].startswith(("motor-", "kopru")):  # eğitim tohumlu motor hakemi dosyasından; köprü soruları
+            continue                                    # ajan-motor-sinavi.jsonl'den (sınav tohumu) kurulur
         it = item_of(r)
         if it:
             by[r["kind"]].append(it)

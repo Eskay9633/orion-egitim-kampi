@@ -96,7 +96,29 @@ EXTRA_LICENSES = {"apache-2.0", "mit", "cc-by-4.0", "cc-by-sa-3.0", "cc-by-sa-4.
                   "kamu-mali"}  # 2026-11-30: kamu malı edebi metin (kutuphane.py: Wikidata ölüm yılı + 70 yıl doğrulandı)
 
 
-def extra_dialogues(src: str, cache: Path) -> tuple[list[str], dict]:
+def zorluk(r: dict) -> int:
+    """Satırın zorluğu 1..3 (müfredat için; 2026-12-10): kurgu satırı kendi "zorluk"unu taşıyorsa o, yoksa
+    Bilgi satırı, çok tur, uzun cevap ve hesap/akıl yürütme türü birer puan"""
+    z = r.get("zorluk")
+    if isinstance(z, int) and 1 <= z <= 3:
+        return z
+    turns = r.get("turns") or [[r.get("q", ""), r.get("a", "")]]
+    fam = str(r.get("kind", "")).split("-")[0]
+    pts = (1 if r.get("bilgi") else 0) + (1 if len(turns) > 1 else 0) + (1 if len(str(turns[-1][1])) > 220 else 0) \
+        + (1 if fam in HARD_FAMILIES else 0)
+    return 1 if pts <= 1 else 2 if pts == 2 else 3
+
+
+HARD_FAMILIES = {"hesap", "damar", "zincir", "oyun", "atolye", "uzunhafiza", "hayat", "kopru", "motor", "buyuk", "tas",
+                 "ticaret", "ozduzelt", "uzlasma", "kandirma", "evren", "yillar"}
+
+
+def mufredat_on() -> bool:
+    """Zorluk basamağı (müfredat) yalnız ORION_MUFREDAT=1 ile; varsayılan KAPALI (eğitim akışı aynen kalır)"""
+    return os.environ.get("ORION_MUFREDAT") == "1"
+
+
+def extra_dialogues(src: str, cache: Path, zorluk_out: list[int] | None = None) -> tuple[list[str], dict]:
     """Ek diyalog dosyası (yol ya da URL; .jsonl ya da .jsonl.gz; translate_data çıktısı biçimi).
     Yalnız training_allowed=true VE izinli lisanslı satırlar alınır; her tur dialogs.clean_pair'den geçer
     (sınav soruları, başka model kimliği, Türkçe olmayan cevap atılır). Çok turlu satırlar ("turns") turlar
@@ -142,15 +164,20 @@ def extra_dialogues(src: str, cache: Path) -> tuple[list[str], dict]:
                 kl = knowledge_line(str(r["bilgi"]))
                 head = kl + "\n" if kl else ""
             texts.append(head + "\n".join(parts))
+            if zorluk_out is not None:
+                zorluk_out.append(zorluk(r))
             by_src[r.get("source", "?")] += 1
     return texts, {"ceviri_cift": len(texts), "kaynaklar": dict(by_src), "atilan": dict(drop), "dosya": src}
 
 
-def encode_to(path: Path, bpe: BPE, texts) -> int:
+def encode_to(path: Path, bpe: BPE, texts, marks: dict[int, int] | None = None) -> int:
+    """marks verilirse: anahtar = metin sırası, değer ← o metnin başladığı belirteç konumu (müfredat sınırları)"""
     n = 0
     with open(path, "wb") as f:
         buf: list[int] = []
-        for t in texts:
+        for j, t in enumerate(texts):
+            if marks is not None and j in marks:
+                marks[j] = n + len(buf)
             buf.append(BOS)
             buf.extend(bpe.encode(t))
             buf.append(EOS)
@@ -309,8 +336,9 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
     dialogs = persona_dialogues(60000, stats=persona_stats)
     open_texts, open_stats = open_dialogues(out / "hf-dialog") if open_data else ([], {})
     extra_texts, extra_stats = [], None
+    zl: list[int] | None = [] if mufredat_on() else None
     for i, src in enumerate([extra_dialogs] if isinstance(extra_dialogs, str) else (extra_dialogs or [])):
-        t_, s_ = extra_dialogues(src, out / ("extra" if i == 0 else f"extra{i}"))
+        t_, s_ = extra_dialogues(src, out / ("extra" if i == 0 else f"extra{i}"), zl)
         extra_texts += t_
         if extra_stats is None:
             extra_stats = s_
@@ -354,9 +382,25 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
     else:
         lm_stats = {k: lm[k] for k in ("docs", "chars", "train_tokens", "val_tokens")}
         lm_stats["hazir_veri"] = {k: lm.get(k) for k in ("olusturma", "corpus", "tokenizer_sha256")}
+    if zl is not None and extra_texts:
+        # Müfredat (ORION_MUFREDAT=1): ek diyaloglar kolaydan zora dizilir, en sona konur; sınırlar mufredat.json'a.
+        # Windows eğitimin ilk üçte birinde yalnız kolay, ikinci üçte birde orta, sonra hepsini örnekler.
+        order = sorted(range(len(extra_texts)), key=lambda j: zl[j])
+        head_ = dialogs + open_texts + open_texts + mkqa_texts
+        seq = head_ + [extra_texts[j] for j in order]
+        zs = [zl[j] for j in order]
+        idx = [len(head_) + next((k for k, z in enumerate(zs) if z > lv), len(zs)) for lv in (1, 2)]
+        marks = dict.fromkeys(idx, 0)
+        dialog_tokens = encode_to(out / "dialog.bin", bpe, seq, marks)
+        b = [marks[j] if j < len(seq) else dialog_tokens for j in idx]
+        (out / "mufredat.json").write_text(json.dumps({"bounds": b + [dialog_tokens],
+                                                       "zorluk": {str(z): zs.count(z) for z in (1, 2, 3)}}), encoding="utf-8")
+    else:
+        (out / "mufredat.json").unlink(missing_ok=True)
+        dialog_tokens = encode_to(out / "dialog.bin", bpe, dialogs + open_texts + open_texts + extra_texts + mkqa_texts)
     stats = {
         **lm_stats,
-        "dialog_tokens": encode_to(out / "dialog.bin", bpe, dialogs + open_texts + open_texts + extra_texts + mkqa_texts),
+        "dialog_tokens": dialog_tokens,
         "persona_dialogs": len(dialogs), "open_dialogs": open_stats,
         "persona_mix": {k: round(v, 4) for k, v in _dialogs.mix_shares(persona_stats).items()},
         "persona_categories": dict(sorted(persona_stats.items())),
@@ -418,6 +462,19 @@ class Windows:
         self.ctx = ctx
         self.rng = np.random.default_rng(seed)
         self.dialog_frac = dialog_frac
+        # Müfredat (2026-12-10, yalnız ORION_MUFREDAT=1 ve mufredat.json varsa): progress() 0..1 eğitimin neresinde
+        self.bounds = None
+        self.progress = lambda: 1.0
+        mf = data / "mufredat.json"
+        if mufredat_on() and mf.exists():
+            self.bounds = json.loads(mf.read_text(encoding="utf-8"))["bounds"]
+
+    def _dialog_end(self) -> int:
+        if not self.bounds:
+            return len(self.dialog)
+        p = self.progress()
+        end = self.bounds[0] if p < 1 / 3 else self.bounds[1] if p < 2 / 3 else len(self.dialog)
+        return max(min(end, len(self.dialog)), min(len(self.dialog), self.ctx + 2))
 
     def batch(self, n: int) -> tuple[torch.Tensor, torch.Tensor]:
         x, y, _ = self.batch_mask(n)
@@ -429,7 +486,7 @@ class Windows:
         for _ in range(n):
             is_d = self.rng.random() < self.dialog_frac
             src = self.dialog if is_d else self.train
-            i = int(self.rng.integers(0, len(src) - self.ctx - 1))
+            i = int(self.rng.integers(0, (self._dialog_end() if is_d else len(src)) - self.ctx - 1))
             xs.append(np.asarray(src[i:i + self.ctx + 1], dtype=np.int64))
             dm.append(is_d)
         t = torch.from_numpy(np.stack(xs))
@@ -569,6 +626,7 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
     print(f"ORION: sohbet modeli {model.n_params():,} parametre, cihaz {dev} {gpus}, optimizer {optim}"
           f"{', DataParallel ' + str(len(gpus)) + ' kart' if len(gpus) > 1 else ''}", flush=True)
     win = Windows(data, cfg.ctx, 1000 + step, dialog_frac)
+    win.progress = lambda: step / max(1, steps)  # müfredat açıksa (ORION_MUFREDAT=1) basamak; kapalıyken etkisiz
     t0 = time.time()
     log = open(out / "train.log", "a", encoding="utf-8")
 

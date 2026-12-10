@@ -47,7 +47,7 @@ def test_every_family_has_an_agent():
     from pathlib import Path
     ids = {a["id"] for a in json.loads((Path(__file__).resolve().parents[2] / "shared/self/ajanlar.json").read_text())["agents"]}
     assert set(oz_sinav.ALAN_AJAN.values()) <= ids
-    assert set(FAMILY_SHARE) <= set(oz_sinav.ALAN_AJAN) | {"arsiv", "tv", "yarisma", "turizm", "ofis"}  # ofis: ofis-<ajan> ile ajan ajan eşlenir
+    assert set(FAMILY_SHARE) <= set(oz_sinav.ALAN_AJAN) | {"arsiv", "tv", "yarisma", "turizm", "ofis", "motor", "kopru"}  # ofis: ofis-<ajan>; motor/kopru: kopru-<ajan> (sınav dosyasından)
 
 
 def test_select_weights_move_family_cap():
@@ -55,3 +55,53 @@ def test_select_weights_move_family_cap():
     _, _, f0 = select(rows, 20000, random.Random(1))
     _, _, f1 = select(rows, 20000, random.Random(1), {"kabul": 1.5, "takvim": 0.5})
     assert f1["kabul"] > f0["kabul"] and f1["takvim"] == int(20000 * FAMILY_SHARE["takvim"] * 0.75)
+
+
+# ------------------------------------------------------------------ 2026-12-10: ajan başına 120 soru, köprü, kapalı döngü
+
+def _motor_rows():
+    import json
+    from pathlib import Path
+    p = Path(__file__).resolve().parents[2] / "shared/core-model/ajan-motor-sinavi.jsonl"
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def test_agent_exam_has_120_per_agent_own_domain_and_own_engine():
+    kop = oz_sinav.kopru_items(_motor_rows())
+    dom = [{**it, "alan": a} for it in _items() for a in ("hesap", "takvim")]  # Chloe ve Emma'nın alanı
+    exam = oz_sinav.ajan_sinavi(dom, kop)
+    per = Counter(x["ajan"] for x in exam)
+    assert set(per) == set(oz_sinav.AJANLAR) and min(per.values()) >= oz_sinav.PER_AGENT
+    for x in exam:  # her soru sorulan ajanın kendi alanından ya da kendi motorundan
+        assert oz_sinav.ALAN_AJAN.get(x["alan"], oz_sinav.DEFAULT_AJAN) == x["ajan"]
+    is_items = [x for x in exam if x.get("is")]
+    assert is_items and all(x["altin"].startswith("İş: ") for x in is_items)
+    # altın cevap tam puan, boş cevap sıfır
+    from orion_core.sinav_salonu import score
+    assert all(score(x, "Ona veriyorum.\n" + x["altin"]) == 1.0 for x in is_items)
+    assert all(score(x, "Hesapladım, 42.") == 0.0 for x in is_items)
+    relay = [x for x in exam if x["tur"].startswith("motor-")]
+    assert relay and all(score(x, x["altin"]) == 1.0 and x["bilgi"].startswith("Sonuç: ") for x in relay)
+
+
+def test_shards_cover_exam_once_and_merge_equals_whole():
+    kop = oz_sinav.kopru_items(_motor_rows())[:200]
+    parts = [oz_sinav.parca(kop, i, 4) for i in range(4)]
+    assert sum(len(p) for p in parts) == len(kop)
+    assert {id(x) for p in parts for x in p} == {id(x) for x in kop}
+    ans = lambda p: ""  # noqa: E731
+    res = [oz_sinav.run(p, ans, 5, ordered=True) for p in parts]
+    whole = oz_sinav.birlestir(res, kop)
+    assert whole["soru"] == len(kop) and whole["toplam"] == len(kop)
+    assert all(r["hata"] for r in whole["tur"].values())  # boş cevap → hata türü "bos"
+
+
+def test_kind_weights_give_weak_kind_more_rows_and_default_is_unchanged():
+    rows = [{"kind": f"hesap-{i % 3}", "x": i} for i in range(3000)]
+    a, _, _ = select(rows, 600, random.Random(5))
+    b, _, _ = select(rows, 600, random.Random(5), kind_weights={})
+    assert a == b
+    _, per, _ = select(rows, 600, random.Random(5), kind_weights={"hesap-0": 1.5, "hesap-2": 0.75})
+    assert per["hesap-0"] > per["hesap-1"] > per["hesap-2"]
+    tc = oz_sinav.tur_carpanlari({"a": {"n": 10, "puan": 0.2}, "b": {"n": 10, "puan": 0.9}, "c": {"n": 2, "puan": 0.0}})
+    assert tc["a"] > 1 > tc["b"] and "c" not in tc
