@@ -52,7 +52,8 @@ def test_order_totals_are_arithmetic():
     for r in rows:
         sub = sum(int(q) * int(p) for q, p in re.findall(r"(\d+) [^,(]+?\((?:kilosu|tanesi|litresi|paketi) (\d+) TL\)", r["bilgi"]))
         ship = 0 if sub >= 300 else 30
-        assert r["a"].endswith(f"toplam {sub + ship} TL."), (r["bilgi"], r["a"])
+        tail = f"toplam {sub} + {ship} = {sub + ship} TL." if ship else f"toplam {sub} TL."
+        assert r["a"].endswith(tail), (r["bilgi"], r["a"])
 
 
 def test_archive_missing_day_is_not_invented():

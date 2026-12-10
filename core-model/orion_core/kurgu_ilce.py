@@ -515,13 +515,14 @@ def kredi_rows(d: dict, rng: random.Random, n: int = 8) -> list[dict]:
                       f"{x['who']} bu krediyi kapatınca toplam kaç lira ödemiş olur?"], *k)
             a = pick([f"{calc}; {_n(x['amount'])} + {_n(x['interest'])} = {_tl(x['total'])}.",
                       f"Önce faiz: {calc}. Anaparaya eklersek {_n(x['amount'])} + {_n(x['interest'])} = {_tl(x['total'])} öder.",
-                      f"Toplam {_tl(x['total'])}. Hesabı: {calc}; anapara {_n(x['amount'])} ile birlikte {_n(x['total'])} TL."], *k, "a")
+                      f"Toplam {_tl(x['total'])}. Hesabı: {calc}; anaparayla {_n(x['amount'])} + {_n(x['interest'])} = {_n(x['total'])} TL."], *k, "a")
             out.append(_row(ctx, q, a, "kredi-faiz"))
         else:
             q = pick(["Aylık taksit ne kadar?", "Her ay ne kadar ödeyecek?", f"{gen(x['who'])} aylık taksiti kaç lira?"], *k)
-            a = pick([f"{calc}; toplam {_tl(x['total'])}; {_n(x['total'])} ÷ {x['months']} ≈ {inst} TL.",
-                      f"Önce toplam borç: {calc}, anaparayla {_tl(x['total'])}. Bunu {x['months']} aya bölünce ayda yaklaşık {inst} TL.",
-                      f"Ayda yaklaşık {inst} TL. Çünkü {calc}; toplam {_n(x['total'])} TL, {x['months']} eşit taksit: "
+            a = pick([f"{calc}; toplam {_n(x['amount'])} + {_n(x['interest'])} = {_tl(x['total'])}; {_n(x['total'])} ÷ {x['months']} ≈ {inst} TL.",
+                      f"Önce toplam borç: {calc}, anaparayla {_n(x['amount'])} + {_n(x['interest'])} = {_tl(x['total'])}. Bunu {x['months']} aya "
+                      f"bölünce {_n(x['total'])} ÷ {x['months']} ≈ {inst} TL.",
+                      f"Ayda yaklaşık {inst} TL. Çünkü {calc}; toplam {_n(x['amount'])} + {_n(x['interest'])} = {_n(x['total'])} TL, {x['months']} eşit taksit: "
                       f"{_n(x['total'])} ÷ {x['months']} ≈ {inst}."], *k, "a")
             out.append(_row(ctx, q, a, "kredi-taksit"))
     return _keep(out)

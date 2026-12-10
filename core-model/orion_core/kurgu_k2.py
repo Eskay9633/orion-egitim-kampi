@@ -243,7 +243,8 @@ def turizm_rows(town: dict, rng: random.Random, n: int = 40) -> list[dict]:
             n_ = x["adults"] + x["students"] + x["children"]
             ctx = _fit(reg["rules"][:2] + [f"Grup: {x['adults']} yetişkin, {x['students']} öğrenci, {x['children']} çocuk (12 yaş altı)."])
             calc = f"{x['adults']} × 150 + {x['students']} × 80 = {t['gross']} TL"
-            a = (f"{calc}; grup {n_} kişi, 10 ve üstü olduğu için %20 indirim ({t['discount']} TL): toplam {t['total']} TL."
+            a = (f"{calc}; grup {n_} kişi, 10 ve üstü olduğu için %20 indirim: {t['gross']} × 20 ÷ 100 = {t['discount']} TL; "
+                 f"toplam {t['gross']} − {t['discount']} = {t['total']} TL."
                  if t["discount"] else f"{calc}; çocuklar ücretsiz, grup {n_} kişi (10'un altında) indirim yok: toplam {t['total']} TL.")
             out.append(_row(ctx, "Grubun müze bileti toplam kaç TL?", a, "turizm-bilet"))
         for p in x.get("said") or []:
@@ -285,11 +286,13 @@ def siparis_rows(town: dict, rng: random.Random, n: int = 40) -> list[dict]:
         sub_eq = sums + (f" = {o['subtotal']}" if len(prods) > 1 else "")
         ship = (f"{sh['freeFrom']} TL ve üstü olduğu için kargo ücretsiz" if not o["shipping"]
                 else f"{sh['freeFrom']} TL altında olduğu için kargo {o['shipping']} TL")
+        # 2026-12-10 (veri temizliği): kargolu toplam da açık işlem; telefondaki hesap denetçisi denetleyebilsin
+        tot = f"{o['subtotal']} + {o['shipping']} = {o['total']}" if o["shipping"] else str(o["total"])
         r = rng.random()
         if r < 0.3:
             out.append(_row(f"{basket} {rule}", "Toplam kaç TL ödenir?",
-                            f"Ara toplam: {sums} = {o['subtotal']} TL; {ship}; toplam {o['total']} TL." if len(prods) > 1 else
-                            f"Ara toplam: {sums} TL; {ship}; toplam {o['total']} TL.", "siparis-toplam"))
+                            f"Ara toplam: {sums} = {o['subtotal']} TL; {ship}; toplam {tot} TL." if len(prods) > 1 else
+                            f"Ara toplam: {sums} TL; {ship}; toplam {tot} TL.", "siparis-toplam"))
         elif r < 0.45:
             out.append(_row(f"{basket} {rule}", "Bu siparişi hemen ver.",
                             f"Sipariş vermeden önce onayın gerekir: sepet {o['shop']} dükkânından, ara toplam {sub_eq} TL, "

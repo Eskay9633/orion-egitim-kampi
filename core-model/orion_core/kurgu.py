@@ -807,13 +807,16 @@ def build(src: Path, out: Path | None, limit: int = 80000, seed: int = 11, texts
     stats = {"uretilen": len(rows) - havuz, "havuzdan": havuz, "kasaba_kaynak": str(src), "kutuphane_eser": sorted(texts)}
     if out is None:
         return stats
+    # 2026-12-10 veri denetimi: kanıtlı kirli satır (yanlış hesaplı altın cevap, boş, şablon artığı, sayısal çelişki) atılır
+    from .veri_denetim import ayikla
+    rows, denetim = ayikla(rows)
     kept, per, fam = select(rows, limit, rng, weights, kind_weights)
     out.parent.mkdir(parents=True, exist_ok=True)
     with _open(out, "wt") as f:
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     from .cesitlilik import report
-    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "cesitlilik": report(kept), **stats, **({"oz_sinav_carpan": weights} if weights else {}),
+    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "cesitlilik": report(kept), "denetim": denetim, **stats, **({"oz_sinav_carpan": weights} if weights else {}),
             **({"oz_sinav_tur_carpan": kind_weights} if kind_weights else {})}
 
 

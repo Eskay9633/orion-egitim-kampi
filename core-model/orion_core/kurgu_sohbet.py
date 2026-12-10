@@ -206,7 +206,8 @@ def para_sohbet(d: dict, rng: random.Random, n: int = 10) -> list[dict]:
         inst = f"{x['installment']:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".").removesuffix(",00")
         q = _o(rng, f"kooperatiften {x['purpose']} için {_tl(x['amount'])} kredi çekmeyi düşünüyorum, {x['months']} ay vadeli, aylık %{rate}. Taksit ne olur?")
         a = (f"Önce faizi bulalım: {_n(x['amount'])} × {rate} ÷ 100 × {x['months']} = {_tl(x['interest'])}. Bunu anaparaya "
-             f"eklersen toplam geri ödeme {_tl(x['total'])} olur; {x['months']} aya bölünce taksit ayda yaklaşık {inst} TL.")
+             f"eklersen toplam geri ödeme {_n(x['amount'])} + {_n(x['interest'])} = {_tl(x['total'])} olur; {x['months']} aya bölünce "
+             f"{_n(x['total'])} ÷ {x['months']} ≈ {inst} TL taksit.")
         turns = [(q, a)]
         if ads and rng.random() < 0.6:
             sal = rng.choice(ads)["salary"]
