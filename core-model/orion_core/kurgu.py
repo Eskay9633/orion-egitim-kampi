@@ -45,6 +45,7 @@ from .kurgu_ag import ag_rows
 from .kurgu_tas import tas_rows
 from .kurgu_buyuk import buyuk_rows
 from .kurgu_ofis import ofis_rows
+from .kurgu_problem import problem_rows
 from .kurgu_kasaba3 import kasaba3_rows
 from .kurgu_hayat import hayat_rows
 from .kurgu_kopru import kopru_rows
@@ -89,7 +90,10 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # ajan ofisleri (kurgu_ofis.py) ve Kasaba 3 (kurgu_kasaba3.py): deprem, takım, hata avı, lig, yıllar, şehir
                 "ofis": 0.06, "deprem": 0.02, "takim": 0.02, "hataavi": 0.02, "yillar": 0.02, "sehir": 0.03,
                 # 2026-12-10 köprü (kurgu_kopru.py): motor-<ajan> cevabı telefonun gerçek motoru yazdı (motor hakemi)
-                "motor": 0.05, "kopru": 0.04, "hayat": 0.03}
+                "motor": 0.05, "kopru": 0.04, "hayat": 0.03,
+                # 2026-12-11 problem çözme (kurgu_problem.py; sahibin isteği): ajan kendi alanında, kendi motoruyla plan,
+                # eksik bilgi, kısıtlı karar, hata bulma, motor sonucunu tartma; ortak: iki ajan motoru zincirleme
+                "problem": 0.06, "ortak": 0.03}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -724,6 +728,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += kasaba3_rows(d)  # deprem tatbikatı, takım görevi, hata avı, oyun ligi, yıllar, şehir
             rows += hayat_rows(d)  # uzun hayat: taşınma, iş, spor aylar içinde değişir; en son not geçerli
             rows += kopru_rows(d)  # köprü: motor sonucunu aktarma, işi motora verme ("İş:" satırı), takip sorusu
+            rows += problem_rows(d)  # problem çözme: ajan kendi motoruyla; ortak: iki ajan zincirleme
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
     # 2026-12-10: gerçek kullanıcı yazımı (slm, nbr, Türkçe harfsiz klavye, harf kayması); yalnız kullanıcı turları
     return yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")

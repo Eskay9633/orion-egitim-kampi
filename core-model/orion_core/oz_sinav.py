@@ -60,6 +60,11 @@ ALAN_AJAN = {
     # 2026-12-10 köprü: ajanın kendi motoruna iş verme / motor sonucunu aktarma (ajan-motor-sinavi.jsonl, sınav tohumu)
     **{f"kopru-{a}": a for a in AJANLAR}, **{f"motor-{a}": a for a in AJANLAR},
     "hayat": "emma",
+    # 2026-12-11 problem çözme: her ajan kendi alanının problemi, kendi motoruyla (kurgu_problem.py)
+    **{f"problem-{a}": a for a in AJANLAR},
+    # ortak problem birden çok ajanındır; ajan karnesinde katılan HER ajana sayılır (bolum_karnesi), aile çarpanında
+    # zayıf ajan payı için takımın lideri Mike'a bağlanır
+    "ortak": "mike",
     "iliski": "emma", "zaman": "chloe", "yanlis": "sophia", "sahne": "lexi", "kisi": "emma", "baglam": "lexi", "olay": "lexi",
 }
 DEFAULT_AJAN = "emma"
@@ -105,26 +110,70 @@ def kopru_items(rows: list[dict]) -> list[dict]:
     return out
 
 
+# Ajan başına bölüm payları (2026-12-11, sahibin isteği: "sınav düzenini de ayır"): kendi alanı (kurgu + ofis + problem
+# çözme, ajanın ilgi alanı), köprü (kendi motoruna iş verme / motor sonucunu aktarma), ortak (başka ajanla zincirleme iş)
+BOLUM_PAY = {"kendi": 0.5, "kopru": 0.3, "ortak": 0.2}
+
+
+def bolum_of(item: dict) -> str:
+    a = item["alan"]
+    if a.startswith(("kopru-", "motor-")):
+        return "kopru"
+    return "ortak" if a == "ortak" else "kendi"
+
+
+def ajanlari(item: dict) -> list[str]:
+    """Sorunun sahibi ajanlar: ortak problemde katılanların hepsi (tür adından), yoksa alanın ajanı"""
+    if item["alan"] == "ortak":
+        from .kurgu_problem import ortak_ajanlar
+        return ortak_ajanlar(item["tur"]) or [ALAN_AJAN["ortak"]]
+    return [item.get("ajan") or ALAN_AJAN.get(item["alan"], DEFAULT_AJAN)]
+
+
 def ajan_sinavi(items: list[dict], kopru: list[dict], per_agent: int = PER_AGENT, seed: int = 7) -> list[dict]:
-    """Ajan başına per_agent soru: yarısına kadar kendi alanının kurgu soruları (Sınav Salonu), kalanı kendi motorunun
-    köprü soruları; biri yetmezse öteki tamamlar. Ajanın alanı ALAN_AJAN'dan."""
+    """Ajan başına per_agent soru, üç bölüm (BOLUM_PAY): kendi alanı, köprü, ortak. Bir bölüm yetmezse ötekiler
+    tamamlar (önce kendi alanı). Ortak soru katılan ajanlardan, o ana kadar en az ortak sorusu olana verilir; her soru
+    bir kez sorulur ama karnede katılan her ajana sayılır."""
     rng = random.Random(seed)
-    dom: dict[str, list[dict]] = defaultdict(list)
-    kop: dict[str, list[dict]] = defaultdict(list)
+    pool: dict[str, dict[str, list[dict]]] = {ag: {"kendi": [], "kopru": [], "ortak": []} for ag in AJANLAR}
+    ortak = [it for it in items if bolum_of(it) == "ortak"]
     for it in items:
-        dom[ALAN_AJAN.get(it["alan"], DEFAULT_AJAN)].append(it)
+        if bolum_of(it) == "kendi":
+            pool[ALAN_AJAN.get(it["alan"], DEFAULT_AJAN)]["kendi"].append(it)
     for it in kopru:
-        kop[ALAN_AJAN[it["alan"]]].append(it)
+        pool[ALAN_AJAN[it["alan"]]]["kopru"].append(it)
+    rng.shuffle(ortak)
+    quota = {b: int(per_agent * p) for b, p in BOLUM_PAY.items()}
+    for it in ortak:
+        ags = [a for a in ajanlari(it) if a in pool]
+        ags = [a for a in ags if len(pool[a]["ortak"]) < quota["ortak"]]
+        if ags:
+            pool[min(ags, key=lambda a: (len(pool[a]["ortak"]), a))]["ortak"].append(it)
     out = []
     for ag in AJANLAR:
-        d, k = list(dom[ag]), list(kop[ag])
-        rng.shuffle(d)
-        rng.shuffle(k)
-        nd = min(len(d), per_agent // 2)
-        nk = min(len(k), per_agent - nd)
-        nd = min(len(d), per_agent - nk)
-        out += [{**x, "ajan": ag} for x in d[:nd] + k[:nk]]
+        got = {}
+        for b in ("kendi", "kopru", "ortak"):
+            rng.shuffle(pool[ag][b])
+        for b in ("kendi", "kopru", "ortak"):
+            got[b] = pool[ag][b][:quota[b]]
+        for b in ("kendi", "kopru", "ortak"):  # eksik kalan yeri öteki bölümler doldurur
+            room = per_agent - sum(len(v) for v in got.values())
+            if room <= 0:
+                break
+            got[b] += pool[ag][b][len(got[b]):len(got[b]) + room]
+        out += [{**x, "ajan": ag} for b in ("kendi", "kopru", "ortak") for x in got[b]]
     return out
+
+
+def bolum_karnesi(items: list[dict], answers: list[str]) -> dict[str, dict]:
+    """Ajan başına üç ayrı karne: kendi alanı / köprü / ortak (n, puan, tam). Ortak soru katılan her ajana sayılır."""
+    by: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+    for it, a in zip(items, answers):
+        sc = score(it, a)
+        for ag in ajanlari(it):
+            by[ag][bolum_of(it)].append(sc)
+    return {ag: {b: {"n": len(v), "puan": round(sum(v) / len(v), 3), "tam": round(sum(x == 1.0 for x in v) / len(v), 3)}
+                 for b, v in sorted(bs.items())} for ag, bs in sorted(by.items())}
 
 
 def parca(items: list[dict], i: int, n: int, seed: int = 7) -> list[dict]:
@@ -182,7 +231,8 @@ def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -
     alan = karne(items, answers)
     ajan = ajan_karnesi(alan)
     carp, weak = carpanlar(alan, ajan)
-    return {"soru": len(items), "toplam": toplam, "alan": alan, "ajan": ajan, "en_zayif": weak, "carpan": carp,
+    return {"soru": len(items), "toplam": toplam, "alan": alan, "ajan": ajan, "bolum": bolum_karnesi(items, answers),
+            "en_zayif": weak, "carpan": carp,
             "tur": (tk := tur_karnesi(items, answers)), "tur_carpan": tur_carpanlari(tk), "cevaplar": log}
 
 
@@ -283,7 +333,8 @@ def main(argv: list[str] | None = None) -> None:
         a = ap.parse_args(argv[1:])
         items = ajan_sinavi(_jsonl(a.salon), kopru_items(_jsonl(a.motor)), a.per_agent, a.seed)
         Path(a.out).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in items), encoding="utf-8")
-        print(json.dumps(dict(sorted(Counter(x["ajan"] for x in items).items())), ensure_ascii=False))
+        print(json.dumps({ag: dict(Counter(bolum_of(x) for x in items if x["ajan"] == ag)) for ag in AJANLAR},
+                         ensure_ascii=False))
         return
     if argv and argv[0] == "birlestir":  # paralel parçaların sonuçları → tek karne + carpan.json
         ap = argparse.ArgumentParser(prog="oz_sinav birlestir")
@@ -293,7 +344,7 @@ def main(argv: list[str] | None = None) -> None:
         a = ap.parse_args(argv[1:])
         res = birlestir([json.loads(Path(p).read_text(encoding="utf-8")) for p in a.parts], _jsonl(a.items))
         _yaz(res, Path(a.out))
-        print(json.dumps({k: res[k] for k in ("soru", "toplam", "en_zayif", "ajan")}, ensure_ascii=False))
+        print(json.dumps({k: res[k] for k in ("soru", "toplam", "en_zayif", "ajan", "bolum")}, ensure_ascii=False))
         return
     ap = argparse.ArgumentParser(description="Öz sınav: sohbet modeli Sınav Salonu'nda; alan/ajan karnesi ve aile çarpanı")
     ap.add_argument("items", help="sinav_salonu ya da 'kur' çıktısı (.jsonl)")

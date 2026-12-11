@@ -57,6 +57,8 @@ def _family(kind: str) -> str:
     p = kind.split("-")
     if p[0] == "ofis" and len(p) > 1:  # 2026-12-10: ajan ofisleri ajan ajan ölçülür (ofis-chloe → Chloe)
         return f"ofis-{p[1]}"
+    if p[0] == "problem" and len(p) > 1:  # 2026-12-11: problem çözme ajan ajan (problem-maya-karar → problem-maya)
+        return f"problem-{p[1]}"
     return p[0]
 
 
@@ -77,6 +79,8 @@ def _marks(kind: str, q: str, gold: str) -> tuple[list[str], list[str], list[str
         return list(dict.fromkeys(NUM.findall(gold)))[:2], [], MARKS[kind][2]
     if kind in MARKS:
         return MARKS[kind]
+    if kind.startswith("problem-") and kind.endswith("-eksik"):  # eksik bilgi: uydurmadan sormak
+        return [], ["gerekiyor", "elimde yok", "uydurma*", "söylersen"], []
     if kind in ("ag-sonuc", "ag-celiski"):  # resmî kaynağı adıyla göstermek (Bilgi'deki sayıyı okumak da)
         site = re.search(r"Kaynak: ([\w.]+\.bel\.tr)", gold)
         return ([site.group(1)] if site else []), [], []
