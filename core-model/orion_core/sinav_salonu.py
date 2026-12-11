@@ -57,8 +57,8 @@ def _family(kind: str) -> str:
     p = kind.split("-")
     if p[0] == "ofis" and len(p) > 1:  # 2026-12-10: ajan ofisleri ajan ajan ölçülür (ofis-chloe → Chloe)
         return f"ofis-{p[1]}"
-    if p[0] == "problem" and len(p) > 1:  # 2026-12-11: problem çözme ajan ajan (problem-maya-karar → problem-maya)
-        return f"problem-{p[1]}"
+    if p[0] in ("problem", "orgut") and len(p) > 1:  # 2026-12-11: problem çözme ajan ajan (problem-maya-karar → problem-maya)
+        return f"{p[0]}-{p[1]}"
     return p[0]
 
 

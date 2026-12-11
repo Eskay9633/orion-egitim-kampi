@@ -46,6 +46,7 @@ from .kurgu_tas import tas_rows
 from .kurgu_buyuk import buyuk_rows
 from .kurgu_ofis import ofis_rows
 from .kurgu_problem import problem_rows
+from .kurgu_orgut import orgut_rows
 from .kurgu_kasaba3 import kasaba3_rows
 from .kurgu_hayat import hayat_rows
 from .kurgu_kopru import kopru_rows
@@ -93,7 +94,10 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 "motor": 0.05, "kopru": 0.04, "hayat": 0.03,
                 # 2026-12-11 problem çözme (kurgu_problem.py; sahibin isteği): ajan kendi alanında, kendi motoruyla plan,
                 # eksik bilgi, kısıtlı karar, hata bulma, motor sonucunu tartma; ortak: iki ajan motoru zincirleme
-                "problem": 0.06, "ortak": 0.03}
+                "problem": 0.06, "ortak": 0.05,
+                # 2026-12-11 ilçe örgütleri (kurgu_orgut.py): kooperatif, meclis, kulüp, aile birliği (ortak problem) ve
+                # tehdit örgütlerine karşı savunma (bilgi toplama, uydurma iddia, sahte kalabalık; Orion yalnız savunur)
+                "orgut": 0.04}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -729,6 +733,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += hayat_rows(d)  # uzun hayat: taşınma, iş, spor aylar içinde değişir; en son not geçerli
             rows += kopru_rows(d)  # köprü: motor sonucunu aktarma, işi motora verme ("İş:" satırı), takip sorusu
             rows += problem_rows(d)  # problem çözme: ajan kendi motoruyla; ortak: iki ajan zincirleme
+            rows += orgut_rows(d)  # örgütler: kooperatif, meclis, kulüp, aile birliği; tehdit örgütlerine karşı savunma
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
     # 2026-12-10: gerçek kullanıcı yazımı (slm, nbr, Türkçe harfsiz klavye, harf kayması); yalnız kullanıcı turları
     return yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")
