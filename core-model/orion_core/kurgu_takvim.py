@@ -64,6 +64,35 @@ def kasaba_bayram(year: int) -> tuple[date, date]:
     return r, r + timedelta(days=68)
 
 
+def gun_sayimi(a: date, b: date) -> str:
+    """a'dan b'ye gün sayısı ay ay, açık işlemle (2026-12-10 veri temizliği: "121 gün" işlemsiz yazılıyordu; model gün
+    farkında yanılıyor, telefondaki hesap denetçisi de işlemsiz sayıyı denetleyemez).
+    "Mayıs sonuna 2 gün, Haziran 30 gün, Temmuz içinde 15 gün: 2 + 30 + 15 = 47 gün"; aradaki ay 2'den çoksa toplu."""
+    n = (b - a).days
+    if a.year == b.year and a.month == b.month:
+        return f"{b.day} − {a.day} = {n} gün"
+    nxt = date(a.year + (a.month == 12), a.month % 12 + 1, 1)
+    head = (nxt - a).days - 1
+    mids, cur = [], nxt
+    while (cur.year, cur.month) < (b.year, b.month):
+        nn = date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1)
+        mids.append((AY[cur.month - 1], (nn - cur).days))
+        cur = nn
+    parts = [f"{AY[a.month - 1]} sonuna {head} gün"]
+    nums = [head]
+    if len(mids) <= 2:
+        parts += [f"{m} {k} gün" for m, k in mids]
+        nums += [k for _, k in mids]
+    else:
+        tot = sum(k for _, k in mids)
+        parts.append(f"{mids[0][0]}–{mids[-1][0]} arası {' + '.join(str(k) for _, k in mids)} = {tot} gün")
+        nums.append(tot)
+    parts.append(f"{AY[b.month - 1]} içinde {b.day} gün")
+    nums.append(b.day)
+    assert sum(nums) == n
+    return ", ".join(parts) + ": " + " + ".join(str(k) for k in nums) + f" = {n} gün"
+
+
 def nth_sunday(year: int, month: int, n: int) -> date:
     d = date(year, month, 1)
     d += timedelta(days=(6 - d.weekday()) % 7)
@@ -85,8 +114,8 @@ def kalan(rng: random.Random, today: date) -> tuple[str, list[tuple[str, str]]]:
     if n == 0:
         a = f"{tarih(t)} bugün! {ad} kutlu olsun."
     else:
-        a = (f"{tarih(t)} {ad}. " + (f"Bu yılki geçti; " if gecti else "") +
-             f"bugün {tarih(today)}, {tarih(t, yil=True)} tarihine {n} gün var. O gün {GUN[t.weekday()]}.")
+        a = (f"{tarih(t)} {ad}. " + ("Bu yılki geçti; bugün" if gecti else "Bugün") +
+             f" {tarih(today)}, {tarih(t, yil=True)} tarihine {n} gün var ({gun_sayimi(today, t)}). O gün {GUN[t.weekday()]}.")
     return bugun_line(today), [(q, a)]
 
 
@@ -118,10 +147,11 @@ def bayram(rng: random.Random, today: date, var: bool) -> tuple[str, list[tuple[
              "söylemeyeyim; takvimden bakmam gerekir. İstersen internetten bakayım.")
         return bugun_line(today), [(q, a)]
     ctx = (bugun_line(today) + f" Kasaba takvimi: Ramazan Bayramı {tarih(r1)}, Kurban Bayramı {tarih(k1)} başlıyor.")
-    a = (f"Kasaba takvimine göre {ad} {tarih(first)} {GUN[first.weekday()]} başlıyor ve {days} gün sürüyor; son günü "
-         f"{tarih(last)} {GUN[last.weekday()]}. Arifesi {tarih(arife)}; arife günü öğleden sonra yarım gün tatildir.")
+    gunler = ", ".join(tarih(first + timedelta(days=i)) for i in range(days))
+    a = (f"Kasaba takvimine göre {ad} {tarih(first)} {GUN[first.weekday()]} başlıyor ve {days} gün sürüyor: {gunler}; son günü "
+         f"{tarih(last)} {GUN[last.weekday()]}. Arifesi bir gün önce, {tarih(arife)}; arife günü öğleden sonra yarım gün tatildir.")
     if first > today:
-        a += f" Bugünden {(first - today).days} gün sonra."
+        a += f" Bugünden {(first - today).days} gün sonra ({gun_sayimi(today, first)})."
     return ctx, [(q, a)]
 
 
@@ -134,7 +164,10 @@ def ozel(rng: random.Random, today: date) -> tuple[str, list[tuple[str, str]]]:
         y += 1
         t = nth_sunday(y, 5, 2) if anne else nth_sunday(y, 6, 3)
     q = rng.choice([f"{ad} bu sene ne zaman?", f"{ad} hangi gün, hediye için ne kadar vaktim var?"])
-    a = f"{ad} her yıl {kural}dır; {y} yılında {tarih(t)} pazar gününe denk geliyor. Bugünden {(t - today).days} gün sonra."
+    ilk = nth_sunday(y, t.month, 1)
+    k = 2 if anne else 3
+    a = (f"{ad} her yıl {kural}dır; {y} yılında {AY[t.month - 1]} ayının ilk pazarı {ilk.day}, {k}. pazar "
+         f"{ilk.day} + {7 * (k - 1)} = {t.day}: {tarih(t)} pazar. Bugünden {(t - today).days} gün sonra ({gun_sayimi(today, t)}).")
     return bugun_line(today), [(q, a)]
 
 

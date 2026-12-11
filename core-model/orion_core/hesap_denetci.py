@@ -10,11 +10,11 @@ import re
 from decimal import ROUND_HALF_UP, Decimal, getcontext
 
 getcontext().prec = 34
-NUM = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?"
+NUM = r"[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?"
 OPS = r"[+\-−×*/÷]|(?<=\d )x(?= \d)"
-EXPR = re.compile(rf"(?<![\d.,%:/])((?:{NUM})(?:\s*(?:{OPS})\s*(?:{NUM}))+)\s*=\s*({NUM})(?![\d%/]|[,:]\d)")
+EXPR = re.compile(rf"(?<![\d.,%:/])((?:{NUM})(?:\s*(?:{OPS})\s*(?:{NUM}))+)\s*=\s*({NUM})(?![\d%/]|[,:.]\d)")
 TOKEN = re.compile(rf"{NUM}|{OPS}")
-GROUPED = re.compile(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?")
+GROUPED = re.compile(r"[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?")
 SENTENCE_END = re.compile(r"[.!?](?!\d)")
 
 

@@ -564,16 +564,24 @@ def borsa_gorev(d: dict, g: random.Random) -> dict | None:
         p.append(p[-1] + p[-1] * g.choice([-20, -10, -5, 5, 10, 20, 25]) // 100)
     ctx = f"Kurgu coin {coin}, son üç günlük kapanış: {p[0]}, {p[1]}, {p[2]} TL."
     ch = (p[2] - p[0]) * 100 / p[0]
-    chs = f"{abs(ch):.1f}".replace(".", ",").removesuffix(",0")
+    # yarım yukarı yuvarla (31,25 → 31,3); Python'un "{:.1f}"i 31,2 yazıyordu, telefondaki hesap denetçisiyle çelişiyordu
+    from decimal import ROUND_HALF_UP, Decimal
+    chs = str(Decimal(abs(p[2] - p[0]) * 100) / Decimal(p[0])).replace(",", ".")
+    chs = str(Decimal(chs).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)).replace(".", ",").removesuffix(",0")
     if p[2] == p[0]:
         return None
     yon = "yükseliş" if p[2] > p[0] else "düşüş"
     q1 = g.choice(["Üç günde yüzde kaç değişti?", "İlk kapanıştan son kapanışa değişim yüzde kaç?"])
-    a1 = pick([f"Fark {p[2] - p[0]} TL; bunu ilk kapanış {p[0]} TL'ye bölüp 100 ile çarpınca %{chs} {yon} çıkıyor. Kurgu coin; yatırım tavsiyesi değildir.",
-               f"İlk kapanış {p[0]}, son kapanış {p[2]} TL; üç günde %{chs} {yon} var. Kurgu coin; yatırım tavsiyesi değildir."], coin, *p)
+    # 2026-12-10 açık işlem: fark ve yüzde işlemiyle (eksi yazılmaz: büyükten küçük çıkarılır)
+    hi, lo = max(p[0], p[2]), min(p[0], p[2])
+    fark = f"{hi} − {lo} = {hi - lo} TL"
+    yuz = f"{hi - lo} ÷ {p[0]} × 100 = {chs}"
+    a1 = pick([f"Fark {fark}; bunu ilk kapanış {p[0]} TL'ye bölüp 100 ile çarpınca {yuz}: %{chs} {yon} çıkıyor. Kurgu coin; yatırım tavsiyesi değildir.",
+               f"İlk kapanış {p[0]}, son kapanış {p[2]} TL; fark {fark}, {yuz}: üç günde %{chs} {yon} var. Kurgu coin; yatırım tavsiyesi değildir."], coin, *p)
     big = max(range(2), key=lambda i: abs(p[i + 1] - p[i]))
     q2 = "En büyük günlük hareket hangisiydi?"
-    a2 = (f"{big + 1}. günden {big + 2}. güne: {p[big]} → {p[big + 1]}, fark {abs(p[big + 1] - p[big])} TL. "
+    h2, l2 = max(p[big], p[big + 1]), min(p[big], p[big + 1])
+    a2 = (f"{big + 1}. günden {big + 2}. güne: {p[big]} → {p[big + 1]}, fark {h2} − {l2} = {h2 - l2} TL. "
           "Kurgu coin; yatırım tavsiyesi değildir.")
     return _row(ctx, [(q1, a1), (q2, a2)], "borsa-gorev")
 

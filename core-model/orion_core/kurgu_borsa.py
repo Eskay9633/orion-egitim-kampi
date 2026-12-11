@@ -11,6 +11,7 @@ eşleştirilir. Bu satırlar Orion'a ve EK BOT'a aynı dili öğretir; HİÇBİR
 from __future__ import annotations
 
 import random
+import re
 
 from .knowledge_line import MAX_LINE, PREFIX
 
@@ -113,7 +114,7 @@ def _ctx_q(q: dict) -> tuple[str | None, str, str]:
         ctx = _fit([f"{coin} saatlik: son {d['side']} seviyesi {d['level']}. ATR {d['atr']}.", f"Son mum: {_k(k)}."])
         if not ctx or "Son mum" not in ctx:
             return None, "", ""
-        return ctx, "Bu mum kırılım mı, likidite süpürmesi mi?", f"{SWEEP_TR[q['answer']].capitalize()}. {q['explain']} {NOTE}"
+        return ctx, "Bu mum kırılım mı, likidite süpürmesi mi?", f"{SWEEP_TR[q['answer']].capitalize()}. {_hesap_supurme(d)}{q['explain']} {NOTE}"
     if t == "rsi":
         ctx = f"{coin} saatlik RSI(14): {d['rsi']}."
         return ctx, "RSI ne söylüyor?", f"{RSI_TR[q['answer']].capitalize()}. {q['explain']} RSI tek başına sinyal değildir. {NOTE}"
@@ -127,10 +128,56 @@ def _ctx_q(q: dict) -> tuple[str | None, str, str]:
         ctx = _fit([f"{coin} emir defteri (fiyat×miktar).", _book(d["bids"], d["asks"])])
         if not ctx or "Alış:" not in ctx:
             return None, "", ""
-        return ctx, "Emir defteri hangi tarafı destekliyor?", f"{BOOK_TR[q['answer']].capitalize()}. {q['explain']} {NOTE}"
+        h = _hesap_defter(d)
+        ex = re.sub(r"^Alış değeri \d+, satış değeri \d+; dengesizlik \(alış−satış\)/toplam = -?[\d.]+\. ", "", q["explain"]) if h else q["explain"]
+        return ctx, "Emir defteri hangi tarafı destekliyor?", f"{BOOK_TR[q['answer']].capitalize()}. {h}{ex} {NOTE}"
     if t == "emir":
         return _order_row(coin, d["order"], d["bids"], d["asks"], d["result"])
     return None, "", ""
+
+
+def _dec(x: float, n: int = 6) -> str:
+    """Borsa sayısı: noktalı ondalık, gereksiz sıfırsız (simülasyonun yazdığı biçim)"""
+    t = f"{round(x, n):.{n}f}".rstrip("0").rstrip(".")
+    return t if t not in ("-0", "") else "0"
+
+
+def _hesap_defter(d: dict) -> str:
+    """2026-12-10 açık işlem: alış/satış değeri satır satır, sonra dengesizlik. Tutmayan adım yazılmaz."""
+    out = []
+    for name, side, val in (("alış", d["bids"], d["bidValue"]), ("satış", d["asks"], d["askValue"])):
+        prods = [round(b["price"] * b["qty"]) for b in side]
+        if sum(prods) == val:
+            terms = " + ".join(f"{_dec(b['price'])}×{b['qty']}" for b in side)
+            out.append(f"{name} {terms} ≈ {' + '.join(map(str, prods))} = {val}")
+    bv, av = d["bidValue"], d["askValue"]
+    if bv + av and round((bv - av) / (bv + av), 3) == round(float(d["imbalance"]), 3):
+        out.append(f"({bv} − {av}) / ({bv} + {av}) = {bv - av} / {bv + av} ≈ {_dec(d['imbalance'], 3)}")
+    return ("Hesap: " + "; ".join(out) + ". ") if out else ""
+
+
+def _hesap_supurme(d: dict) -> str:
+    k, lv, atr = d["candle"], d["level"], d["atr"]
+    if d.get("depth") is None or not atr:
+        return ""
+    x = (k["h"] - lv) if d["side"] == "tepe" else (lv - k["l"])
+    a, b = (k["h"], lv) if d["side"] == "tepe" else (lv, k["l"])
+    nd = max(len(str(v).split(".")[1]) if "." in str(v) else 0 for v in (a, b))
+    xs = _dec(x, nd)
+    r = float(xs) / atr
+    dep = float(d["depth"])
+    if abs(r - dep) > 0.006:
+        return ""
+    ad = "tepeyi aşma" if d["side"] == "tepe" else "dibi delme"
+    return f"Hesap: {ad} {_dec(a)} − {_dec(b)} = {xs}; {xs} / {_dec(atr)} ≈ {_dec(dep, 3)} ATR. "
+
+
+def _hesap_ucret(r: dict) -> str:
+    fee = float(r["fee"])
+    cost = fee / 0.001
+    if not r["filled"] or abs(r["filled"] * float(r["avg"]) - cost) > max(0.01, cost * 1e-4):
+        return ""
+    return f" Hesap: {r['filled']} × {_dec(float(r['avg']))} ≈ {_dec(cost, 4)} USDT tutar; ücret binde 1: {_dec(cost, 4)} × 0.001 ≈ {_dec(fee)}."
 
 
 def _order_row(coin: str, o: dict, bids: list, asks: list, r: dict) -> tuple[str | None, str, str]:
@@ -139,7 +186,7 @@ def _order_row(coin: str, o: dict, bids: list, asks: list, r: dict) -> tuple[str
         return None, "", ""
     a = f"Emir {STATUS_TR[r['status']]}. {r['reason']}"
     if r["filled"]:
-        a += f" Dolan {r['filled']} adet, ortalama fiyat {r['avg']}, fiyat alan ücreti {r['fee']} USDT."
+        a += f" Dolan {r['filled']} adet, ortalama fiyat {r['avg']}, fiyat alan ücreti {r['fee']} USDT." + _hesap_ucret(r)
     return ctx, "Bu emrin sonucu ne olur?", a
 
 
@@ -167,7 +214,8 @@ def lesson_rows(town: dict, rng: random.Random) -> list[dict]:
                 given, right = lab.get(s["given"], s["given"]), lab.get(qq["answer"], qq["answer"])
                 ctx2 = _fit([ctx, f"Öğrencinin cevabı: {given}."])
                 if ctx2 and "Öğrencinin cevabı" in ctx2:
-                    why = a.split(". ", 1)[1] if ". " in a else a  # ilk cümle etiketin kendisi; tekrar yazılmaz
+                    # ilk cümle etiketin kendisi; tekrar yazılmaz. Hacimde ilk cümle hesaptır ("v / ort ≈ oran"), kalır.
+                    why = a if qq["topic"] == "hacim" else (a.split(". ", 1)[1] if ". " in a else a)
                     out.append(_row(ctx2, "Öğrencinin cevabı doğru mu?",
                                     f"Hayır, doğrusu: {right}. {why}", "borsa-denetim"))
     return out

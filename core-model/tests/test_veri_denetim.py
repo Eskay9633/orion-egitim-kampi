@@ -27,7 +27,8 @@ def test_duzelt_matches_phone_vectors():
     for same in ["2 × 146 = 292; 3 × 14 = 42.", "Olasılık 3/6 = 1/2, yaklaşık %50.", "Saat 14:30, sonra 10:40 otobüsü.",
                  "12.916,67 ÷ 29.500 × 100 ≈ %43,8", "10 ÷ 3 = 3 parça, 1 artar.", "5 − 8 = 3 fark var.",
                  "Bölüm 1 / 2 = sayfa", "56 ÷ 50 = 1,1: yol parası için 2 kilo.", "44 ÷ 16 = 2,8; en az 3 kilo.",
-                 "24.500 ÷ 180 = 136,11 TL."]:
+                 "24.500 ÷ 180 = 136,11 TL.", "1 / 4 = 0.25 kat.", "7008 / 32296 = 0.217 dengesizlik.",
+                 "3770 / 2225 = 1.69 katı."]:
         assert duzelt(same) == same, same
 
 
@@ -63,3 +64,37 @@ def test_derived_totals_are_explicit():
             a, b = ortuk(r)
             n, k = n + a, k + b
         assert k / n < 0.2, (fam, k, n)
+
+
+def test_takvim_day_count_is_explicit_and_right():
+    from datetime import date, timedelta
+
+    from orion_core.kurgu_takvim import gun_sayimi
+    from orion_core.veri_denetim import kusur as k
+    g = random.Random(7)
+    for _ in range(400):
+        a = date(2026, 1, 1) + timedelta(days=g.randrange(1100))
+        b = a + timedelta(days=g.randrange(1, 400))
+        s = gun_sayimi(a, b)
+        assert s.endswith(f"= {(b - a).days} gün"), s
+        assert duzelt(s) == s, s
+    assert gun_sayimi(date(2027, 5, 29), date(2027, 7, 15)) == (
+        "Mayıs sonuna 2 gün, Haziran 30 gün, Temmuz içinde 15 gün: 2 + 30 + 15 = 47 gün")
+    assert not k({"bilgi": "", "q": "?", "a": gun_sayimi(date(2028, 2, 20), date(2028, 3, 5))})  # artık yıl
+
+
+def test_borsa_answers_show_their_arithmetic():
+    from orion_core import kurgu_borsa as kb
+    from orion_core.kurgu_olaylar import borsa_gorev
+    fx = json.loads((Path(__file__).parent / "fixtures_borsa.json").read_text(encoding="utf-8"))
+    rows = [r for s in range(20) for r in kb.lesson_rows({"borsa": fx}, random.Random(s))]
+    g = random.Random(1)
+    rows += [r for r in (borsa_gorev({}, g) for _ in range(500)) if r]
+    assert not [r for r in rows if kusur(r)]
+    for fam in ("borsa-defter", "borsa-supurme", "borsa-gorev"):
+        n = k = 0
+        for r in (x for x in rows if x["kind"] == fam):
+            a, b = ortuk(r)
+            n, k = n + a, k + b
+        assert n and k / n < 0.2, (fam, k, n)
+    assert any("Hesap: alış" in r["a"] for r in rows if r["kind"] == "borsa-defter")
