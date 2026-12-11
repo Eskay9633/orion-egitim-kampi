@@ -14,3 +14,4 @@
 1796946029 uzun koşu: veri temizliği + açık işlem (Jarvis 049731c); Oturum 4'ten önce
 1796947991 uzun koşu: takvim/borsa açık işlem (Jarvis d1d6967); Oturum 4'ten önce
 1796984437 problem çözme + ortak + bölümlü sınav (5ab8274)
+1796985656 ilçe örgütleri + savunma (90584bd); Oturum 4'ten önce
