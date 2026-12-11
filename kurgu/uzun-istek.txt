@@ -12,3 +12,4 @@
 1796765571 uzun koşu: Oturum 3 karnesi düzeltmesi (Jarvis 8f8a2aa)
 1796944169 uzun koşu: Oturum 3 modelinin 120 soruluk öz sınav karnesi (köprü + motor ailelerine çarpan; Jarvis e7bd57a)
 1796946029 uzun koşu: veri temizliği + açık işlem (Jarvis 049731c); Oturum 4'ten önce
+1796947991 uzun koşu: takvim/borsa açık işlem (Jarvis d1d6967); Oturum 4'ten önce
