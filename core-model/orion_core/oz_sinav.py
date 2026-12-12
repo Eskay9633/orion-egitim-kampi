@@ -306,10 +306,14 @@ def _iki(fn) -> bool:
         return False
 
 
-def butce(altin_parca: int, taban: int = 70, pay: int = 24, tavan: int = 240) -> int:
+def butce(altin_parca: int, taban: int = 70, pay: int = 24, tavan: int = 240, tur: str = "") -> int:
     """Soru başına üretim sınırı (2026-12-12, O4 karnesi): sabit 70 parça, altın cevabı 70'ten uzun 520/1920 soruyu
     (karar, plan, köprü JSON'u, borsa hesabı) model doğru yazsa bile yarıda kesip 0 saydırıyordu. Sınır altın cevabın
-    uzunluğu + pay; kısa cevap için taban değişmez, model EOS'ta zaten durur."""
+    uzunluğu + pay; kısa cevap için taban değişmez, model EOS'ta zaten durur.
+    Köprü (2026-12-12, düzeltilmiş O4 karnesi): altın yalnız "İş:" satırı ama model önce bir devir cümlesi yazıyor;
+    İş satırlı 262 cevabın 171'i JSON ortasında kesildi. Köprüde pay 80."""
+    if tur.startswith("kopru"):
+        pay = max(pay, 80)
     return max(taban, min(tavan, altin_parca + pay))
 
 
@@ -382,7 +386,7 @@ def main(argv: list[str] | None = None) -> None:
     model, bpe = load_quantized(md / "model.bin"), BPE.load(md / "tokenizer.json")
     items = _jsonl(a.items)
     ask = items if a.parca < 0 else parca(items, a.parca, a.parcalar)
-    res = run(ask, lambda p, it: generate(model, bpe, p, max_new=butce(len(bpe.encode(it["altin"])), a.max_new)),
+    res = run(ask, lambda p, it: generate(model, bpe, p, max_new=butce(len(bpe.encode(it["altin"])), a.max_new, tur=it.get("tur", ""))),
               a.dakika, ordered=a.parca >= 0)
     _yaz(res, Path(a.out))
     print(json.dumps({k: res[k] for k in ("soru", "toplam", "en_zayif", "ajan", "carpan")}, ensure_ascii=False))

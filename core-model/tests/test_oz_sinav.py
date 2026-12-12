@@ -112,6 +112,8 @@ def test_butce_altin_uzunluguna_gore():
     assert oz_sinav.butce(20) == 70
     assert oz_sinav.butce(120) == 144
     assert oz_sinav.butce(900) == 240
+    assert oz_sinav.butce(40, tur="kopru-is") == 120
+    assert oz_sinav.butce(40, tur="problem-luna") == 70
 
 
 def test_run_iki_argumanli_cevaplayici():

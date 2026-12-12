@@ -15,3 +15,4 @@
 1796947991 uzun koşu: takvim/borsa açık işlem (Jarvis d1d6967); Oturum 4'ten önce
 1796984437 problem çözme + ortak + bölümlü sınav (5ab8274)
 1796985656 ilçe örgütleri + savunma (90584bd); Oturum 4'ten önce
+1797108476 Oturum 5 öncesi uzun koşu: O5 düzeltmesi (0995347) + köprü sınav payı (5d95125) + yeni çarpan (O4 düzeltilmiş karne)
