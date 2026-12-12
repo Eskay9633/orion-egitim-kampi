@@ -1,7 +1,2 @@
-1796788198
-2026-12-09 03:5x UTC: Oturum 4: O3 karnesi düzeltmesi (Jarvis 8f8a2aa) + uzun koşu 48166459217 bitti, set doğrulandı
-1796717887
-2026-12-08 08:2x UTC: Oturum 3: O2 karnesi düzeltmesi (Jarvis a2ffa5d) + uzun koşu 47973420059 bitti, set doğrulandı
-1796650310
-# 2026-12-06T17:10:42Z sahibin isteği: kuyrukta 6 sa bekleyen 1/4 oturumu iptal edip yeniden başlat (T4 isteği yok; veri diyalog-kurgu 16:39 UTC, Kasaba 2.6 dahil)
-2026-12-07 13:4x UTC: Oturum 2 (sahibin onayı; O1 karnesi + kurgu_oku/ticaret/yerinde düzeltmesi + uzun koşu 47757945718 bitti, set sınandı) — T4
+1797034547
+2026-12-12 00:1x UTC: Oturum 4: uzun koşular 48762752075 (problem çözme) ve 48765989300 (ilçe örgütleri) başarıyla bitti; set örgütleri içerir
