@@ -47,6 +47,7 @@ from .kurgu_buyuk import buyuk_rows
 from .kurgu_ofis import ofis_rows
 from .kurgu_problem import problem_rows
 from .kurgu_orgut import orgut_rows
+from .kurgu_buyume import buyume_rows
 from .kurgu_kasaba3 import kasaba3_rows
 from .kurgu_hayat import hayat_rows
 from .kurgu_kopru import kopru_rows
@@ -97,7 +98,9 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 "problem": 0.06, "ortak": 0.05,
                 # 2026-12-11 ilçe örgütleri (kurgu_orgut.py): kooperatif, meclis, kulüp, aile birliği (ortak problem) ve
                 # tehdit örgütlerine karşı savunma (bilgi toplama, uydurma iddia, sahte kalabalık; Orion yalnız savunur)
-                "orgut": 0.04}
+                "orgut": 0.04,
+                # 2026-12-11 şehir büyüyor (kurgu_buyume.py): Yenimahalle nüfusu, su, okul, otobüs, meclis önceliği
+                "buyume": 0.03}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -733,6 +736,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += hayat_rows(d)  # uzun hayat: taşınma, iş, spor aylar içinde değişir; en son not geçerli
             rows += kopru_rows(d)  # köprü: motor sonucunu aktarma, işi motora verme ("İş:" satırı), takip sorusu
             rows += problem_rows(d)  # problem çözme: ajan kendi motoruyla; ortak: iki ajan zincirleme
+            rows += buyume_rows(d)  # şehir büyüyor: Yenimahalle'nin nüfus, su, okul, otobüs, bütçe işleri
             rows += orgut_rows(d)  # örgütler: kooperatif, meclis, kulüp, aile birliği; tehdit örgütlerine karşı savunma
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
     # 2026-12-10: gerçek kullanıcı yazımı (slm, nbr, Türkçe harfsiz klavye, harf kayması); yalnız kullanıcı turları

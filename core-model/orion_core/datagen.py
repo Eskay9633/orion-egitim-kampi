@@ -867,6 +867,7 @@ PLANS = {
     "ad.budget": ["budget.compute", "card.render"],
     "order.prepare": ["order.parse", "sum.compute", "card.render"],
     "news.digest": ["index.read", "story.merge", "card.render"],
+    "market.journal": ["journal.read", "outcome.count", "card.render"],
     "design.colors": ["color.parse", "contrast.compute", "card.render"],
     "research.watch": ["duty.save", "card.render"],
     "repo.watch": ["duty.save", "card.render"],
@@ -2706,7 +2707,8 @@ T26_NEG = {
               "kargo neden bu kadar pahalı", "sepette indirim nasıl çalışır"],
     "grace": ["seo öğrenmek zor mu", "google sıralaması neden değişir", "blog yazmak siteye trafik getirir mi"],
     "maya": ["reklam bütçesi nasıl belirlenir", "iyi bir reklam sloganı nasıl yazılır", "sosyal medya reklamları işe yarar mı"],
-    "ekbot": ["kripto parada uzun vade mantıklı mı", "borsa ile kripto arasındaki fark ne", "coin fiyatları neden bu kadar oynak"],
+    "ekbot": ["kripto parada uzun vade mantıklı mı", "borsa ile kripto arasındaki fark ne", "coin fiyatları neden bu kadar oynak",
+              "tahmin defteri tutmak neden faydalı", "sinyal botları ne kadar güvenilir", "isabet oranı neden tek başına yanıltır"],
     "leo": ["programlamaya nereden başlamalı", "yapay zeka kod yazmayı öğrenebilir mi", "hangi dil daha hızlı çalışır"],
     "nora": ["bir bilginin doğru olduğundan nasıl emin olurum", "test yazmak zaman kaybı mı"],
     "iris": ["iyi bir inceleme nasıl yazılır", "eleştiriyi kişisel almamak için ne yapmalı"],
@@ -2810,7 +2812,7 @@ def _t26_lexi(rng):
 # isteği bu komut değildir; "sipariş ver" karşı örnekleri T26_NEG'de ask olarak durur.
 # Yalnız eğitim ailelerinden gelen komutlar: değerlendirme şablonlarında (TEMPLATES) yok, sınav setleri değişmesin diye.
 # Bir sonraki sınav turunda TEMPLATES'e taşınır.
-TRAIN_ONLY_CMDS = {"order.prepare", "news.digest"}
+TRAIN_ONLY_CMDS = {"order.prepare", "news.digest", "market.journal"}
 T26_ORDER_ITEMS = [("elma", "kg", "kilosu", (20, 60)), ("domates", "kg", "kilosu", (15, 45)), ("ekmek", "", "tanesi", (8, 20)),
                    ("süt", "lt", "litresi", (25, 45)), ("yumurta", "", "tanesi", (4, 9)), ("peynir", "kg", "kilosu", (180, 420)),
                    ("pirinç", "kg", "kilosu", (45, 90)), ("çay", "paket", "paketi", (90, 220)), ("deterjan", "", "tanesi", (120, 300)),
@@ -2862,6 +2864,24 @@ def _t26_news(rng):
     return "news.digest", rng.choice(T26_NEWS_SEC_TR).replace("{S}", word), {"topic": word.lower()}
 
 
+# EkBot › Defter (2026-12-11): EK BOT'un sinyal defteri sohbetten okunur (yalnız eğitim verisi; sınav setleri değişmez).
+# Tahmin isteği ("bitcoin yükselir mi") bu komut değildir: o market.crypto / ask'ta kalır.
+T26_JOURNAL_ALL = ["açık tahminim var mı", "ekbot defteri", "ekbot defterini göster", "ekbot tahminleri ne durumda",
+                   "EkBot, açık sinyallerim neler", "tahmin defterim ne durumda", "ekbot isabeti nasıl", "ekbot bu hafta kaç tahmin tuttu",
+                   "sinyal defterini göster", "açık tahminler neler"]
+T26_JOURNAL_COIN = [("bitcoin", "bitcoin"), ("btc", "btc"), ("ethereum", "ethereum"), ("eth", "eth"), ("solana", "solana"),
+                    ("doge", "doge"), ("xrp", "xrp"), ("bnb", "bnb")]
+T26_JOURNAL_COIN_TR = ["{C} tahminim ne oldu", "{C} tahmini tuttu mu", "ekbot defterinde {C} var mı", "{C} için açık tahmin var mı",
+                       "{C} sinyali ne durumda"]
+
+
+def _t26_journal(rng):
+    if rng.random() < 0.55:
+        return "market.journal", rng.choice(T26_JOURNAL_ALL), {}
+    word, arg = rng.choice(T26_JOURNAL_COIN)
+    return "market.journal", rng.choice(T26_JOURNAL_COIN_TR).replace("{C}", word), {"coin": arg}
+
+
 def _gap_tur26(rng):
     # Şablonlardan biri şemanın izin vermediği bir değer üretebilir (ör. agent.hire helps=zoe): şemaya uyan çıkana dek
     for _ in range(20):
@@ -2876,8 +2896,9 @@ def _gap_tur26(rng):
 
 def _gap_tur26_once(rng):
     r = rng.random()
-    if r > 0.97:  # seyrek yeni komutlar (yalnız eğitim): Vera'nın dergisi ve Chloe'nin sipariş taslağı, ajan seçmeden
-        return _t26_news(rng) if rng.random() < 0.5 else _t26_order(rng)
+    if r > 0.97:  # seyrek yeni komutlar (yalnız eğitim): Vera'nın dergisi, Chloe'nin sipariş taslağı, EkBot'un defteri; ajan seçmeden
+        k = rng.random()
+        return _t26_news(rng) if k < 0.4 else _t26_order(rng) if k < 0.75 else _t26_journal(rng)
     agent = "zoe" if r < 0.30 else "emma" if r < 0.55 else "mike" if r < 0.70 else rng.choice(
         [a for a in T26_AGENT_CMDS if a not in ("zoe", "emma", "mike")])
     # Üçte biri karşı örnek: ajanın alanında soru (iş değil); bazen ajana seslenerek
@@ -2893,6 +2914,8 @@ def _gap_tur26_once(rng):
         return _t26_order(rng)
     if agent == "vera":
         return _t26_news(rng)
+    if agent == "ekbot" and rng.random() < 0.4:
+        return _t26_journal(rng)
     # Öncelikli üçlüde yarısı yeni söyleyiş aileleri, yarısı ajanın kendi komut şablonları
     if agent in ("zoe", "emma", "mike") and rng.random() < 0.5:
         cmd, tr, args = {"zoe": _t26_zoe, "emma": _t26_emma, "mike": _t26_mike}[agent](rng)

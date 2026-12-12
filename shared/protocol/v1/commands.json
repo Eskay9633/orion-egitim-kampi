@@ -1075,6 +1075,20 @@
         }
       }
     },
+    "market.journal": {
+      "agent": "ekbot",
+      "doc": "EK BOT sinyal defteri, internetsiz: açık tahminler (yön, hedef, geçersizleme) ve son 7 günün isabeti (birim tahmin, çoğunluk kuralı). Defter EK BOT ekranı açıkken okunan son görüntüdür; Orion tahmin üretmez, deftere yazmaz, emir göndermez.",
+      "needs_net": false,
+      "effect": "read",
+      "args": {
+        "coin": {
+          "type": "string",
+          "required": false,
+          "minLen": 2,
+          "maxLen": 20
+        }
+      }
+    },
     "help": {
       "agent": "mike",
       "doc": "Yapılabilecek işleri listeler.",

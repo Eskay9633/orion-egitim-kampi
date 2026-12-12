@@ -407,6 +407,17 @@
    "err_code": "E_ARG_RANGE"
   },
   {
+   "name": "ekbot defteri geçerli",
+   "input": "{\"v\": 1, \"id\": \"j1\", \"cmd\": \"market.journal\", \"args\": {\"coin\": \"btc\"}}",
+   "ok": true
+  },
+  {
+   "name": "ekbot defteri coin çok uzun",
+   "input": "{\"v\": 1, \"id\": \"j2\", \"cmd\": \"market.journal\", \"args\": {\"coin\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}",
+   "ok": false,
+   "err_code": "E_ARG_RANGE"
+  },
+  {
    "name": "renk geçerli",
    "input": "{\"v\": 1, \"id\": \"w1\", \"cmd\": \"design.colors\", \"args\": {\"colors\": [\"#1E88E5\", \"beyaz\"]}}",
    "ok": true
