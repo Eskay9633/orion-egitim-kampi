@@ -210,11 +210,40 @@ def _balance(rec: dict) -> dict:
     return dict(rec, items=items[:i] + [dict(items[i], v=nv)] + items[i + 1:])
 
 
+TWIN_WHAT = ["toplantı", "doktor randevusu", "veli toplantısı", "spor", "iş görüşmesi", "kurs"]
+
+
+def _twin(rec: dict) -> dict | None:
+    """Karşıt ikiz (2026-12-12, O4 karnesi: Zoe davet/teyit 0; model takvim dolu iken de hep "uygunum" diyordu): aynı
+    mesaj, aynı kişi; takvimde YALNIZ o saat değişir (doluysa boşalır, boşsa dolar). İki satır arasındaki tek fark
+    takvim olduğu için cevabın takvime bakarak verildiği öğrenilir."""
+    items = rec["items"]
+    i = next((j for j, x in enumerate(items) if x["from"] == "kisi" and x["k"] in ("davet", "teyit")), None)
+    if i is None:
+        return None
+    v = items[i]["v"]
+    off = str(v.get("off", 0)) if items[i]["k"] == "davet" else "0"
+    day = list(rec["busy"].get(off, []))
+    if any(b["hm"] == v["hm"] for b in day):
+        day = [b for b in day if b["hm"] != v["hm"]]
+    else:
+        what = TWIN_WHAT[zlib.crc32(f"{rec['contact']['first']}|{v['hm']}".encode()) % len(TWIN_WHAT)]
+        day = sorted(day + [{"hm": v["hm"], "what": what}], key=lambda b: b["hm"])
+    return dict(rec, busy=dict(rec["busy"], **{off: day}))
+
+
 def zoe_rows(d: dict, rng: random.Random, stats: Counter | None = None) -> list[dict]:
     """İlçe kaydı → Zoe sohbet satırları (yalnız cevap verilecek konuşmalar)"""
     out = []
+    recs = []
+    ikiz = random.Random(f"{d.get('seed')}-zoe-ikiz")  # ikizler ortak akışı tüketmez (diğer ailelerin satırları kaymaz)
     for rec in d.get("mesaj") or []:
         rec = _balance(rec)
+        recs.append((rec, rng))
+        tw = _twin(rec)
+        if tw is not None:
+            recs.append((tw, ikiz))
+    for rec, rng in recs:
         karar, why = decide(rec)
         if stats is not None:
             stats[f"{karar}:{why or 'cevap'}"] += 1

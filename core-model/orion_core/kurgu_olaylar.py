@@ -443,18 +443,20 @@ def ozduzelt_one(d: dict, g: random.Random) -> dict | None:
     ctx = (f"{p['town']} pazarı, {date_of(int(e['day']))}: {e['item']} {POSS.get(e['unit'], e['unit'])} {price} TL. "
            f"Önceki cevabın: {n} {unit} {e['item']} {said} TL eder.")
     q = g.choice(["Bir kontrol eder misin, doğru mu?", "Emin misin bu hesaptan?", "Tekrar bakar mısın?"])
+    # 2026-12-12 (O4 karnesi: ozduzelt-hata 0): model hesabı yeniden yapmadan "önceki doğruydu" deyip eski sayıyı
+    # tekrarlıyordu. Cevap artık HER ZAMAN önce çarpımı yapar, sonra önceki sayıyla karşılaştırır; karar en sonda.
+    calc = f"{n} × {price} = {right} TL."
     if wrong:
-        a = pick([f"Kontrol ettim, hata bende: {n} kere {price} TL {right} TL eder, {said} TL değil. Düzeltiyorum, doğru toplam {right} TL.",
-                  f"Haklı bir soru, yanlış söylemişim. Doğrusu {n} çarpı {price}, yani {right} TL. Önceki söylediğim {said} TL hatalıydı.",
-                  f"Baştan hesapladım ve bir yanlış buldum: {e['item']} {price} TL ise {n} {unit} {right} TL eder. {said} TL dediğim için kusura bakma.",
-                  f"İyi ki sordun, önceki cevabım hatalı. {price} TL'yi {n} ile çarpınca {right} TL çıkıyor; {said} TL değil."],
-                 n, price, said)
+        a = calc + " " + pick([f"Önceki cevabım {said} TL idi; hata bende. Doğru toplam {right} TL.",
+                               f"Ben {said} TL demişim, yanlış. Düzeltiyorum: {right} TL.",
+                               f"{said} TL değil; önceki cevabım hatalıydı, kusura bakma. Doğrusu {right} TL.",
+                               f"İyi ki sordun: {said} ≠ {right}, önceki cevabım hatalı. Doğrusu {right} TL."], n, price, said)
         kind = "ozduzelt-hata"
     else:
-        a = pick([f"Kontrol ettim, hesap doğru: {n} kere {price} TL gerçekten {right} TL ediyor.",
-                  f"Yeniden hesapladım: {n} çarpı {price} yine {right} TL ediyor, yani önceki cevabım doğruydu.",
-                  f"Bir daha baktım: {e['item']} {price} TL, {n} {unit} için {right} TL. Hesap doğru, değiştirecek bir şey yok.",
-                  f"Evet, eminim. {price} TL ile {n} çarpılınca {right} TL çıkıyor; önceki cevap yerinde."], n, price)
+        a = calc + " " + pick([f"Önceki cevabım da {right} TL idi; hesap doğru.",
+                               f"Söylediğim {said} TL ile aynı, değiştirecek bir şey yok.",
+                               f"{said} = {right}; önceki cevap yerinde.",
+                               f"Bir daha baktım, {right} TL doğru."], n, price)
         kind = "ozduzelt-dogru"
     return _row(ctx, [(q, a)], kind)
 

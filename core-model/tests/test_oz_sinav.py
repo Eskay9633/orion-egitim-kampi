@@ -105,3 +105,18 @@ def test_kind_weights_give_weak_kind_more_rows_and_default_is_unchanged():
     assert per["hesap-0"] > per["hesap-1"] > per["hesap-2"]
     tc = oz_sinav.tur_carpanlari({"a": {"n": 10, "puan": 0.2}, "b": {"n": 10, "puan": 0.9}, "c": {"n": 2, "puan": 0.0}})
     assert tc["a"] > 1 > tc["b"] and "c" not in tc
+
+
+def test_butce_altin_uzunluguna_gore():
+    """O4 karnesi: sabit 70 parça uzun altın cevapları kesiyordu; sınır altın + pay, taban ve tavan korunur"""
+    assert oz_sinav.butce(20) == 70
+    assert oz_sinav.butce(120) == 144
+    assert oz_sinav.butce(900) == 240
+
+
+def test_run_iki_argumanli_cevaplayici():
+    items = [{"tur": "acil-sel", "alan": "acil", "soru": "s", "bilgi": None, "gecmis": [], "altin": "a b c",
+              "beklenen": [], "biri": [], "yasak": []}]
+    seen = []
+    oz_sinav.run(items, lambda p, it: seen.append(it["altin"]) or "a b c", minutes=1)
+    assert seen == ["a b c"]

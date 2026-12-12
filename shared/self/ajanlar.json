@@ -63,6 +63,11 @@
           "id": "kaynak",
           "name": "Kaynak bulucu",
           "commands": ["provider.discover", "research.watch"]
+        },
+        {
+          "id": "kutuphaneci",
+          "name": "Mira",
+          "commands": ["web.read"]
         }
       ],
       "group": "work"

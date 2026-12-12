@@ -297,6 +297,22 @@ def birlestir(parts: list[dict], items: list[dict]) -> dict:
     return sonuc(asked, answers, len(items), log)
 
 
+def _iki(fn) -> bool:
+    """answer(prompt, item) mı, answer(prompt) mu (eski çağıranlar ve testler tek argümanlı)"""
+    import inspect
+    try:
+        return len(inspect.signature(fn).parameters) >= 2
+    except (TypeError, ValueError):
+        return False
+
+
+def butce(altin_parca: int, taban: int = 70, pay: int = 24, tavan: int = 240) -> int:
+    """Soru başına üretim sınırı (2026-12-12, O4 karnesi): sabit 70 parça, altın cevabı 70'ten uzun 520/1920 soruyu
+    (karar, plan, köprü JSON'u, borsa hesabı) model doğru yazsa bile yarıda kesip 0 saydırıyordu. Sınır altın cevabın
+    uzunluğu + pay; kısa cevap için taban değişmez, model EOS'ta zaten durur."""
+    return max(taban, min(tavan, altin_parca + pay))
+
+
 def run(items: list[dict], answer, minutes: float, seed: int = 7, ordered: bool = False) -> dict:
     """answer(prompt) → cevap. Süre biterse sorulanlarla karne çıkar."""
     order = items if ordered else interleave(items, random.Random(seed))
@@ -305,7 +321,7 @@ def run(items: list[dict], answer, minutes: float, seed: int = 7, ordered: bool 
     for it in order:
         if time.time() > end:
             break
-        a = answer(prompt_of(it))
+        a = answer(prompt_of(it), it) if _iki(answer) else answer(prompt_of(it))
         asked.append(it)
         answers.append(a)
         log.append({"tur": it["tur"], "soru": it["soru"], "bilgi": it.get("bilgi"), "cevap": a, "altin": it["altin"],
@@ -366,7 +382,8 @@ def main(argv: list[str] | None = None) -> None:
     model, bpe = load_quantized(md / "model.bin"), BPE.load(md / "tokenizer.json")
     items = _jsonl(a.items)
     ask = items if a.parca < 0 else parca(items, a.parca, a.parcalar)
-    res = run(ask, lambda p: generate(model, bpe, p, max_new=a.max_new), a.dakika, ordered=a.parca >= 0)
+    res = run(ask, lambda p, it: generate(model, bpe, p, max_new=butce(len(bpe.encode(it["altin"])), a.max_new)),
+              a.dakika, ordered=a.parca >= 0)
     _yaz(res, Path(a.out))
     print(json.dumps({k: res[k] for k in ("soru", "toplam", "en_zayif", "ajan", "carpan")}, ensure_ascii=False))
 

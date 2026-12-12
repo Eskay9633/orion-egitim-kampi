@@ -75,11 +75,13 @@ def is_row(r: dict) -> dict | None:
         return None
     ad = kopru.ad(r["agent"])
     g_ = _gen(ad)
-    # Önce Türkçe bir cümle (iş satırı tek başına cevap olmaz; kalite süzgeci de Türkçe oranına bakar)
-    lead = pick([f"Bu işi ben değil, {g_} motoru yapar; senin onayından sonra çalışsın diye ona veriyorum.",
-                 f"Bu iş {g_} alanında. Hesabı ben uydurmam, onun motoruna veriyorum; onaylarsan hemen çalışır.",
-                 f"{ad} bunu kendi motoruyla yapar. İşi ona iletiyorum, sen onaylayınca sonucu sana söyleyeceğim."], r["src"])
-    return _row(None, [(r["src"], f"{lead}\n{kopru.satir(r['cmd'], r['gold']['args'])}")], "kopru-is")
+    # 2026-12-12 (O4 karnesi): iş satırı EN ÖNDE, ardından kısa bir Türkçe cümle. Önce uzun cümle gelince sınavın
+    # üretim sınırı JSON'u yarıda kesiyordu (663 köprü sorusunun 266'sında satır başlamış ama bitmemişti); telefonda da
+    # satır ne kadar erken gelirse onay kartı o kadar erken açılır. Cümle iş satırı tek başına kalmasın diye durur.
+    lead = pick([f"Bu işi ben değil, {g_} motoru yapar; senin onayından sonra çalışır ve sonucu sana söylerim.",
+                 f"Bu iş {g_} alanında. Hesabı ben uydurmam, onun motoruna verdim; onaylarsan hemen çalışır.",
+                 f"{ad} bunu kendi motoruyla yapacak. İşi ona ilettim, sen onaylayınca sonucu sana söyleyeceğim."], r["src"])
+    return _row(None, [(r["src"], f"{kopru.satir(r['cmd'], r['gold']['args'])}\n{lead}")], "kopru-is")
 
 
 def takip_row(r: dict, g: random.Random) -> dict | None:

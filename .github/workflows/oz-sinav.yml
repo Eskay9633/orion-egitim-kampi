@@ -15,7 +15,7 @@ on:
     inputs:
       dakika:
         description: 'Cevaplama süresi (dakika)'
-        default: '150'
+        default: '300'
   schedule:
     - cron: '23 17 * * *'  # günde bir; akşam uzun koşusundan önce çarpan taze olsun
   push:
@@ -78,7 +78,7 @@ jobs:
   sinav:
     needs: hazirla
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 345
     strategy:
       fail-fast: false
       matrix:
@@ -104,7 +104,7 @@ jobs:
       - name: Sınav (parça ${{ matrix.parca }}/8)
         working-directory: core-model
         run: |
-          DK="${{ github.event.inputs.dakika || '150' }}"
+          DK="${{ github.event.inputs.dakika || '300' }}"
           python -m orion_core.oz_sinav ../oz/sinav.jsonl /tmp/m ../oz/parca-${{ matrix.parca }}.json --dakika "$DK" \
             --parca ${{ matrix.parca }} --parcalar 8
       - uses: actions/upload-artifact@v4
