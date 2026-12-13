@@ -17,3 +17,4 @@
 1796985656 ilçe örgütleri + savunma (90584bd); Oturum 4'ten önce
 1797108476 Oturum 5 öncesi uzun koşu: O5 düzeltmesi (0995347) + köprü sınav payı (5d95125) + yeni çarpan (O4 düzeltilmiş karne)
 2026-12-13 11:57 UTC: uzun koşu isteği (O5 karnesi: köprü iş satırı payı)
+1797183676 Oturum 6 öncesi uzun koşu: set 200 000 + hayat paketi 1 (beş köy, c4876cb) + O5 köprü düzeltmesi
