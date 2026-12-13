@@ -1,1 +1,19 @@
-1797163070
+2026-12-05 10:36 UTC: uzun koşu isteği (kasaba yaşamı aileleri)
+2026-12-05 14:50 UTC: uzun koşu isteği (oyun, gün, söyleyiş; set 80 000)
+2026-12-05 16:07 UTC: uzun koşu isteği (Kasaba 2.5: Kapı, Oyun Atölyesi, Sınav Salonu)
+2026-12-05 17:35 UTC: beş yeni aile + öz sınav çarpanı (d10754d)
+2026-12-05 18:05 UTC: yanlış bağlam düzeltmesi + çeşitlilik ölçüsü
+2026-12-05 18:10 UTC: kasabanın görünmeyen damarları (su, gecikme, karşı olgu, söylenti)
+2026-12-05T18:37:17Z denetim düzeltmeleri (a7e5a8f): sahte ad, gerçek takvim, None, büyük harf
+2026-12-06 04:25 UTC: 1. oturum arası düzeltme (2451cc8): söyleyiş çeşitliliği + düzeltilmiş puanlayıcının çarpanı (en zayıf ekbot)
+2026-12-06 11:22 UTC: Kasaba 2.6 (kurgu_olaylar: zincir, uzlaşma, ticaret, dönem, öz düzeltme, yerinde, borsa/atolye görev)
+2026-12-07 05:39 UTC: Oturum 1 → 2 arası düzeltme: önce oku (kurgu_oku), ticaret/yerinde çeşitlemesi; Oturum 1 karnesinin çarpanı
+1796697930 uzun koşu: Oturum 2 karnesi düzeltmesi (2797529)
+1796765571 uzun koşu: Oturum 3 karnesi düzeltmesi (Jarvis 8f8a2aa)
+1796944169 uzun koşu: Oturum 3 modelinin 120 soruluk öz sınav karnesi (köprü + motor ailelerine çarpan; Jarvis e7bd57a)
+1796946029 uzun koşu: veri temizliği + açık işlem (Jarvis 049731c); Oturum 4'ten önce
+1796947991 uzun koşu: takvim/borsa açık işlem (Jarvis d1d6967); Oturum 4'ten önce
+1796984437 problem çözme + ortak + bölümlü sınav (5ab8274)
+1796985656 ilçe örgütleri + savunma (90584bd); Oturum 4'ten önce
+1797108476 Oturum 5 öncesi uzun koşu: O5 düzeltmesi (0995347) + köprü sınav payı (5d95125) + yeni çarpan (O4 düzeltilmiş karne)
+2026-12-13 11:57 UTC: uzun koşu isteği (O5 karnesi: köprü iş satırı payı)
