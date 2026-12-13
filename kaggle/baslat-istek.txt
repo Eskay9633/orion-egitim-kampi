@@ -1,2 +1,2 @@
-1797034547
-2026-12-12 00:1x UTC: Oturum 4: uzun koşular 48762752075 (problem çözme) ve 48765989300 (ilçe örgütleri) başarıyla bitti; set örgütleri içerir
+1797127818
+2026-12-13 02:1x UTC: Oturum 5: karne + düzeltme + uzun koşu 49024435076 tamam; hazır veri 49053674071 (tokenizer 16384, 7e31ea1b); pencere 1024; hız ölçümü açık
