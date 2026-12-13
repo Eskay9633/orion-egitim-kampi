@@ -392,12 +392,38 @@ if SIZE == "dev":
     # Muon öğrenme hızı 0.02 sıfırdan eğitim içindir; büyütülmüş, eğitilmiş modelde ilk oturumda bozulma görüldü
     # (ara sınav 2000'de 0,36): devamda daha düşük (doğrulanmadı, sonraki oturumda ölçülecek)
     # 2026-12-13 (Oturum 5): pencere 1024 → toplu iş 4 × 6 biriktirme (satır başına bellek iki katı; etkin 24 satır aynı)
-    args += ["--grad-accum", "6", "--optim", "muon", "--muon-lr", "0.008"]
+    # 2026-12-13 (Oturum 5 hız ölçümü, sahibin onayı): kart başına en çok 7,8 GB / ~15 GB → toplu iş 8 × 3 biriktirme
+    # (etkin 24 satır aynı, kartlar daha dolu). Bellek yetmezse aşağıda bir kez 4 × 6 ile ckpt'den devam edilir.
+    args += ["--grad-accum", "3", "--optim", "muon", "--muon-lr", "0.008"]
 if prev:
     args += ["--resume-from", prev]
-sh(*args)
+_t_train = _time.time()
+try:
+    sh(*args)
+except subprocess.CalledProcessError:
+    if SIZE != "dev" or BATCH == "4":
+        raise
+    # Büyük olasılıkla ekran kartı belleği: eski ayarla (4 × 6) kalan bütçeyle, kayıtlı ckpt'den devam
+    _left = max(int(float(BUDGET_MIN) - (_time.time() - _t_train) / 60), 30)
+    print(f"ORION: eğitim kırıldı (toplu iş {BATCH}); 4 × 6 ile {_left} dk devam", flush=True)
+    args[args.index("--batch") + 1] = "4"
+    args[args.index("--grad-accum") + 1] = "6"
+    args[args.index("--budget-min") + 1] = str(_left)
+    sh(*args)
 sh(sys.executable, "-m", "orion_core.chat", "export", "--run", f"{out}/chat-run", "--data", data, "--out", f"{out}/chat-export")
-if os.path.exists(f"{out}/chat-run/best.pt"):
+def _same_weights(a, b):
+    # best.pt son ckpt ile aynı adımsa ikinci dışa aktarma aynı modeli yeniden sınar (Oturum 5: ~60 dk boşa)
+    import torch
+    try:
+        return torch.load(a, map_location="cpu", weights_only=False).get("step") == \
+            torch.load(b, map_location="cpu", weights_only=False).get("step")
+    except Exception:
+        return False
+
+
+if os.path.exists(f"{out}/chat-run/best.pt") and _same_weights(f"{out}/chat-run/best.pt", f"{out}/chat-run/ckpt.pt"):
+    print("ORION: en iyi sınav son adımda; ikinci dışa aktarma atlandı", flush=True)
+elif os.path.exists(f"{out}/chat-run/best.pt"):
     sh(sys.executable, "-m", "orion_core.chat", "export", "--run", f"{out}/chat-run", "--data", data,
        "--out", f"{out}/chat-export-best", "--ckpt", "best.pt")
 for f in glob.glob(f"{out}/chat-run/*.tmp"):

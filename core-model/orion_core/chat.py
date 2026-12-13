@@ -495,6 +495,7 @@ class Windows:
 
 
 @torch.no_grad()
+@torch.no_grad()
 def val_loss(model: TinyGpt, data: Path, ctx: int, n: int = 40) -> float:
     dev = next(model.parameters()).device
     v = np.memmap(data / "val.bin", dtype=np.uint16, mode="r")
@@ -591,6 +592,7 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
 
     opt = make_opt(model, optim)
     step = 0
+    tokens_base = 0
     if ckpt.exists():
         ck = torch.load(ckpt, map_location="cpu", weights_only=False)
         old_cfg = GptConfig(**ck["config"])
@@ -623,6 +625,9 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
         else:  # optimizer değişti (ör. AdamW → Muon): ağırlıklar korunur, optimizer durumu sıfırdan
             print(f"optimizer değişti ({saved} → {optim}): durum sıfırdan başlıyor", flush=True)
         step = ck["step"]
+        # Görülen belirteç ckpt'de birikir (pencere/toplu iş oturumdan oturuma değişir; 2026-12-13 düzeltmesi).
+        # Eski ckpt'lerde yok: 24 satır × 512 pencere varsayılır (yalnız rapor; Oturum 5'i ~%2,5 eksik sayar)
+        tokens_base = ck.get("tokens_seen", step * 24 * 512)
         cfg = model.config
         print(f"devam: adım {step}", flush=True)
     elif init_grown_from is not None:
@@ -666,9 +671,14 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
     t0 = time.time()
     log = open(out / "train.log", "a", encoding="utf-8")
 
+    step_start = step
+
+    def tokens_now() -> int:
+        return int(tokens_base + (step - step_start) * batch * grad_accum * cfg.ctx)
+
     def save(path: Path = ckpt, with_opt: bool = True):
         tmp = path.with_suffix(".tmp")
-        ck = {"config": cfg.to_dict(), "model": model.state_dict(), "step": step}
+        ck = {"config": cfg.to_dict(), "model": model.state_dict(), "step": step, "tokens_seen": tokens_now()}
         if with_opt:
             ck["opt"] = opt.state_dict()
             ck["optim"] = optim
@@ -682,7 +692,7 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
 
     def write_status(final: bool = False, vl: float | None = None) -> dict:
         st = {"step": step, "target_steps": steps, "done": step >= steps, "train_loss": ema,
-              "tokens_seen": step * batch * grad_accum * cfg.ctx, "params": model.n_params(), "device": str(dev),
+              "tokens_seen": tokens_now(), "params": model.n_params(), "device": str(dev),
               "final": final}
         if tmodel is not None:
             st["distill"] = {"teacher": str(teacher), "T": kd_t, "alpha": kd_alpha, "reverse": kd_reverse,
@@ -857,6 +867,7 @@ REPEAT_WINDOW = 64
 
 
 @torch.no_grad()
+@torch.no_grad()
 def generate(model: TinyGpt, bpe: BPE, text: str, max_new: int = 80, temperature: float = 0.0, top_k: int = 40,
              seed: int = 0, repeat_penalty: float = REPEAT_PENALTY) -> str:
     # üreteç modelle aynı aygıtta olmalı (ekran kartında örneklemede "Expected a 'cuda' device type" hatası)
@@ -930,6 +941,10 @@ def export_chat(run: Path, data: Path, out: Path, ckpt_name: str = "ckpt.pt", co
                       "greedy_text": generate(m, bpe, p, max_new=40)})
     (out / "parity.json").write_text(json.dumps({"bos": BOS, "eos": EOS, "cases": cases}, ensure_ascii=False, indent=1),
                                      encoding="utf-8")
+    # parity işlemcide (telefonla aynı aritmetik); örnekler, doğrulama kaybı ve sınavlar ekran kartında.
+    # Oturum 5 (2026-12-13): 361M model tüm sınavları işlemcide koşunca dışa aktarma ~58 dk sürdü.
+    if torch.cuda.is_available():
+        m = m.to("cuda")
     samples = []
     for q in ["Sen kimsin?", "Merhaba, nasılsın?", "Çok sıkıldım, ne yapayım?", "İstanbul hakkında bir şey anlat.",
               "Kodlama öğrenmek istiyorum.", "Bana bir hobi öner."]:
@@ -982,6 +997,7 @@ def export_chat(run: Path, data: Path, out: Path, ckpt_name: str = "ckpt.pt", co
         (out / "kodsinav.json").write_text(json.dumps(kod, ensure_ascii=False, indent=1), encoding="utf-8")
         manifest["kod_sinav"] = kod["puan"]
         m = gm.cpu()
+    m = m.cpu()
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(manifest, ensure_ascii=False, indent=1))
     print(json.dumps(samples, ensure_ascii=False, indent=1))
