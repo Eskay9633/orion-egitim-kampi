@@ -4,7 +4,7 @@ import glob
 import json
 import sys
 
-KEYS = ("ORION", "Traceback", "Error", "error", "ek diyalog", "çeviri", "checkpoint", "tokenizer", "Killed", "+ ")
+KEYS = ("ORION", "hız", "Traceback", "Error", "error", "ek diyalog", "çeviri", "checkpoint", "tokenizer", "Killed", "+ ")
 root = sys.argv[1] if len(sys.argv) > 1 else "kout"
 files = glob.glob(f"{root}/*.log")
 if not files:
@@ -21,4 +21,9 @@ for f in files:
             print("kaggle-günlük:", line[:300])
     print("kaggle-günlük: --- son 25 satır ---")
     for line in lines[-25:]:
+        print("kaggle-günlük:", line[:300])
+# Hız ölçümü (2026-12-13): eğitimin yazdığı hiz.json dosyaları aynen
+for f in sorted(glob.glob(f"{root}/**/hiz.json", recursive=True)):
+    print("kaggle-günlük: --- hız:", f, "---")
+    for line in open(f, encoding="utf-8", errors="replace").read().splitlines():
         print("kaggle-günlük:", line[:300])

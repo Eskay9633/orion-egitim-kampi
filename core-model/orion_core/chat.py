@@ -711,13 +711,39 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
 
     model.train()
     ema = kd_ema = None
+    # Hız ölçümü (sahibin isteği 2026-12-13): örneklenen adımlarda ekran kartı eşitlenip aşama süreleri ölçülür
+    # (veri, ileri+geri, öğretmen, optimizer); kayıt ve sınav her zaman. Sonuç out/hiz.json + günlükte "hız:" satırı.
+    sync = (lambda: torch.cuda.synchronize()) if dev.type == "cuda" else (lambda: None)
+    hz = {"veri": 0.0, "ileri_geri": 0.0, "ogretmen": 0.0, "optimizer": 0.0, "kayit": 0.0, "sinav": 0.0}
+    hz_n, step0, t_loop = 0, step, time.time()
+
+    def hiz_write():
+        n = max(1, step - step0)
+        wall = time.time() - t_loop
+        tok = n * batch * grad_accum * cfg.ctx
+        rep = {"adim": n, "adim_sn": wall / n, "belirtec_sn": tok / max(wall, 1e-9), "olculen_adim": hz_n,
+               "asama_adim_basi_sn": {k: hz[k] / max(1, hz_n) for k in ("veri", "ileri_geri", "ogretmen", "optimizer")},
+               "kayit_toplam_sn": hz["kayit"], "sinav_toplam_sn": hz["sinav"], "toplu_is": batch, "biriktirme": grad_accum,
+               "pencere": cfg.ctx, "sozluk": cfg.vocab_size, "optimizer": optim, "kart": gpus,
+               "bellek_gb": (torch.cuda.max_memory_allocated() / 2**30 if dev.type == "cuda" else None)}
+        (out / "hiz.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+        return rep
+
     while step < steps:
+        measure = (step - step0) < 20 or step % 100 == 0
+        if measure:
+            sync(); tm = time.time()
+        md = mf = mt = 0.0
         for g in opt.param_groups:
             g["lr"] = lr_at(step, steps, g.get("base_lr", lr))
         opt.zero_grad(set_to_none=True)
         for _ in range(grad_accum):
+            if measure:
+                ta = time.time()
             x, y, dmask = win.batch_mask(batch)
             x, y = x.to(dev, non_blocking=True), y.to(dev, non_blocking=True)
+            if measure:
+                sync(); tb = time.time(); md += tb - ta
             with autocast_ctx():
                 logits = fwd(x)
                 if tmodel is None:
@@ -729,8 +755,12 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
                     dm = dmask.to(dev)
                     if bool(dm.any()):
                         tc = tmodel.config.ctx
+                        if measure:
+                            sync(); tt = time.time()
                         with torch.no_grad():
                             tl = tmodel(x[dm][:, :tc])
+                        if measure:
+                            sync(); mt += time.time() - tt
                         kd = kd_loss(logits[dm][:, :tc], tl, kd_t, kd_reverse)
                         row = ce.clone()
                         row[dm] = (1 - kd_alpha) * ce[dm] + kd_alpha * kd
@@ -738,10 +768,18 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
                         kd_ema = kv if kd_ema is None else 0.98 * kd_ema + 0.02 * kv
                     loss = row.mean() / grad_accum
             scaler.scale(loss).backward()
+            if measure:
+                sync(); mf += time.time() - tb
+        if measure:
+            to = time.time()
         scaler.unscale_(opt)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         scaler.step(opt)
         scaler.update()
+        if measure:
+            sync()
+            hz["veri"] += md; hz["ileri_geri"] += mf - mt; hz["ogretmen"] += mt; hz["optimizer"] += time.time() - to
+            hz_n += 1
         loss = loss * grad_accum
         step += 1
         ema = loss.item() if ema is None else 0.98 * ema + 0.02 * loss.item()
@@ -750,14 +788,24 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
             print(msg, flush=True)
             log.write(msg + "\n"); log.flush()
         if exam_every and step % exam_every == 0:
+            te = time.time()
             exam()
+            hz["sinav"] += time.time() - te
         if step % save_every == 0:
+            ts_ = time.time()
             save()
             write_status()
+            hz["kayit"] += time.time() - ts_
+            r = hiz_write()
+            print(f"hız: {r['belirtec_sn']:.0f} belirteç/sn, adım {r['adim_sn']:.2f} sn; adım başı " +
+                  ", ".join(f"{k} {v:.2f}" for k, v in r["asama_adim_basi_sn"].items()) +
+                  f"; kayıt {r['kayit_toplam_sn']:.0f} sn, sınav {r['sinav_toplam_sn']:.0f} sn", flush=True)
         if time.time() - t0 > budget_min * 60:
             print("süre bütçesi doldu; sonraki iş kaldığı yerden devam edecek", flush=True)
             break
     save()
+    hz_final = hiz_write()
+    print("hız (son): " + json.dumps(hz_final, ensure_ascii=False), flush=True)
     vl = val_loss(model, data, cfg.ctx)
     status = write_status(final=True, vl=vl)
     print(json.dumps(status), flush=True)

@@ -67,7 +67,13 @@ TEACHER_SHA = {"model.bin": "8a580f8c3c38599e90b0cc5f45ffc079773984974fa099790ef
 
 def sh(*a):
     print("+", " ".join(a), flush=True)
-    subprocess.run(a, check=True)
+    t = _time.time()
+    try:
+        subprocess.run(a, check=True)
+    finally:
+        # Hız ölçümü (2026-12-13): her aşamanın süresi ve oturumun toplam dakikası günlükte
+        name = " ".join(x for x in a[1:4] if not x.startswith("/"))
+        print(f"ORION: süre {name}: {(_time.time() - t) / 60:.1f} dk (oturum {(_time.time() - SESSION_START) / 60:.0f} dk)", flush=True)
 
 
 def sha256(path):
