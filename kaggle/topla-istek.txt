@@ -1,17 +1,2 @@
-Sun Nov 22 20:06:56 UTC 2026
-2026-11-23T06:01:58Z sabah toplama (zamanlanmış koşu gelmedi)
-2026-11-29T09:16:10Z v11 sonucu toplansın
-2026-11-29T10:41:01Z v11 sonucu toplansın (2)
-2026-11-29T11:46:10Z v11 sonucu toplansın (3)
-2026-11-30T11:46:28Z v12 sonucu toplansın (zamanlanmış koşu 03:27'den beri gelmedi)
-2026-12-01T03:41:20Z v13 durumu/sonucu (06:40 raporu)
-2026-12-01T07:40:44Z v13 sonucu (10:40 raporu)
-2026-12-07T00:50:40Z v15 (Oturum 1) sonucu toplansın
-2026-12-07T01:22:47Z v15 (Oturum 1) sonucu yeniden
-2026-12-07T02:54:42Z v15 (Oturum 1) sonucu (3)
-Mon Dec  7 21:30:49 UTC 2026 Oturum 2 sonucunu topla
-1796683297 topla: Oturum 2 sonucu
-1796687020 topla: Oturum 2 sonucu
-1796745231 topla: Oturum 3 sonucu
-1796754335 topla: Oturum 3 sonucu
-1797068175 topla: Oturum 4 sonucu
+1797155328
+2026-12-13 09:5x UTC: Oturum 5 durum sorgusu (sahibin isteği)
