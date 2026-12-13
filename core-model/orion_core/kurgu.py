@@ -48,6 +48,7 @@ from .kurgu_ofis import ofis_rows
 from .kurgu_problem import problem_rows
 from .kurgu_orgut import orgut_rows
 from .kurgu_buyume import buyume_rows
+from .kurgu_koy import koy_rows
 from .kurgu_kasaba3 import kasaba3_rows
 from .kurgu_hayat import hayat_rows
 from .kurgu_kopru import kopru_rows
@@ -100,7 +101,9 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # tehdit örgütlerine karşı savunma (bilgi toplama, uydurma iddia, sahte kalabalık; Orion yalnız savunur)
                 "orgut": 0.04,
                 # 2026-12-11 şehir büyüyor (kurgu_buyume.py): Yenimahalle nüfusu, su, okul, otobüs, meclis önceliği
-                "buyume": 0.03}
+                "buyume": 0.03,
+                # 2026-12-13 hayat paketi 1 (kurgu_koy.py; sahibin kararı): beş köy, köydeki işler ajan motorlarıyla
+                "koy": 0.04}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -737,6 +740,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += kopru_rows(d)  # köprü: motor sonucunu aktarma, işi motora verme ("İş:" satırı), takip sorusu
             rows += problem_rows(d)  # problem çözme: ajan kendi motoruyla; ortak: iki ajan zincirleme
             rows += buyume_rows(d)  # şehir büyüyor: Yenimahalle'nin nüfus, su, okul, otobüs, bütçe işleri
+            rows += koy_rows(d)  # hayat paketi: beş köy (dağ, ova, sahil, bahçe, orman); hasat, süt, minibüs, imece, ilaç
             rows += orgut_rows(d)  # örgütler: kooperatif, meclis, kulüp, aile birliği; tehdit örgütlerine karşı savunma
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
     # 2026-12-10: gerçek kullanıcı yazımı (slm, nbr, Türkçe harfsiz klavye, harf kayması); yalnız kullanıcı turları
@@ -808,7 +812,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
     return kept, per, fam
 
 
-def build(src: Path, out: Path | None, limit: int = 80000, seed: int = 11, texts_path: Path | None = None,
+def build(src: Path, out: Path | None, limit: int = 200000, seed: int = 11, texts_path: Path | None = None,
           ilce: Path | None = None, rows_in: list[Path] | None = None, rows_out: Path | None = None, rows_max: int = 0,
           weights: dict[str, float] | None = None, kind_weights: dict[str, float] | None = None) -> dict:
     """out=None: seçim yapılmaz (uzun koşuda ilçe ilçe havuza yazmak için rows_out ile kullanılır)."""
@@ -847,7 +851,7 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Kurgu kasaba diyalogları")
     ap.add_argument("src")
     ap.add_argument("out", help="seçilmiş eğitim dosyası; '-' ise seçim yapılmaz (yalnız --rows-out)")
-    ap.add_argument("--limit", type=int, default=80000)  # 2026-12-03: 20000 → 26000; 2026-12-04: → 40000; 2026-12-05: → 80000
+    ap.add_argument("--limit", type=int, default=200000)  # 2026-12-03: 20000 → 26000; 2026-12-04: → 40000; 2026-12-05: → 80000; 2026-12-13 (sahibin onayı): → 200000
     ap.add_argument("--kutuphane", help="kutuphane.py çıktısı (kutuphane.jsonl.gz); yoksa ders soruları üretilmez")
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--stats")

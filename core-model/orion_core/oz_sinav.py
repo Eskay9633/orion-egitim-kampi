@@ -66,6 +66,8 @@ ALAN_AJAN = {
     **{f"orgut-{a}": a for a in AJANLAR},
     # 2026-12-11 şehir büyüyor (buyume-chloe-su → Chloe, buyume-david-okul → David)
     **{f"buyume-{a}": a for a in AJANLAR},
+    # 2026-12-13 hayat paketi: köyün işleri ajan ajan (koy-chloe-hasat → Chloe, koy-emma-minibus → Emma)
+    **{f"koy-{a}": a for a in AJANLAR},
     # ortak problem birden çok ajanındır; ajan karnesinde katılan HER ajana sayılır (bolum_karnesi), aile çarpanında
     # zayıf ajan payı için takımın lideri Mike'a bağlanır
     "ortak": "mike",
