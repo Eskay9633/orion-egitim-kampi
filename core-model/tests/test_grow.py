@@ -157,3 +157,32 @@ def test_dev_size_is_about_370m():
     from orion_core.chat import SIZES
     m = TinyGpt(GptConfig(vocab_size=8192, **SIZES["dev"]))
     assert 340e6 < m.n_params() < 380e6, m.n_params()
+
+
+def test_extend_state_keeps_old_logits_and_pads_optimizer():
+    """Devamda büyütme (2026-12-13): pencere ve sözlük sona eklenerek büyür; eski logitler aynı, Adam durumu uyar."""
+    from orion_core.grow import extend_state, pad_opt_state
+    torch.manual_seed(0)
+    cfg = GptConfig(vocab_size=300, ctx=16, d_model=32, n_layer=2, n_head=4, d_ff=64)
+    m = TinyGpt(cfg)
+    opt = torch.optim.AdamW(m.parameters())
+    x = torch.randint(0, 300, (2, 16))
+    m(x).sum().backward()
+    opt.step()
+    sd, c2 = extend_state(m.state_dict(), cfg, ctx=32, new_merges=[(10, 20), (300, 30)])
+    assert (c2.ctx, c2.vocab_size) == (32, 302)
+    m2 = TinyGpt(c2)
+    m2.load_state_dict(sd)
+    opt2 = torch.optim.AdamW(m2.parameters())
+    opt2.load_state_dict(opt.state_dict())
+    assert pad_opt_state(opt2) == 4  # tok ve pos için exp_avg + exp_avg_sq
+    m.eval(), m2.eval()
+    with torch.no_grad():
+        assert torch.allclose(m(x), m2(x)[..., :300], atol=1e-5)
+        assert torch.allclose(m2.tok.weight[301], (m2.tok.weight[300] + m2.tok.weight[30]) / 2)
+    m2.train()
+    m2(torch.randint(0, 302, (2, 32))).sum().backward()
+    opt2.step()  # boyutlar uyumlu: hata yok
+    import pytest
+    with pytest.raises(ValueError):
+        extend_state(m.state_dict(), cfg, ctx=8)

@@ -224,17 +224,26 @@ except Exception as e:
     prev = ""
 teacher = fetch_teacher("/kaggle/tmp/teacher") if SIZE in ("buyuk", "dev") else ""
 tok = ""
-if prev and TOK_URL.startswith("http"):
+if TOK_URL.startswith("http"):
     try:
         urllib.request.urlretrieve(TOK_URL, "/kaggle/tmp/prev-tokenizer.json")
         tok = "/kaggle/tmp/prev-tokenizer.json"
     except Exception as e:
         print("tokenizer indirilemedi:", e, flush=True)
 if teacher:
-    # Büyük beyin: tokenizer daima öğretmeninki; devam noktasının tokenizer'ı farklıysa (ya da inmediyse) DUR
-    if prev and (not tok or sha256(tok) != TEACHER_SHA["tokenizer.json"]):
-        raise SystemExit("ORION HATA: devam noktasının tokenizer'ı öğretmeninkiyle aynı değil (ya da inmedi)")
-    tok = f"{teacher}/tokenizer.json"
+    # Büyük beyin: tokenizer öğretmeninki YA DA onun sonuna parça eklenmiş hâli (2026-12-13, sohbet-tokenizer.json:
+    # 8192 → 16384). Eski parçalar ve kimlikler aynı kalır; eğitim devamda sözlüğü genişletir, damıtmayı kapatır.
+    # Başka bir tokenizer (ya da inmediyse devamda) DUR.
+    tt = f"{teacher}/tokenizer.json"
+    if tok and sha256(tok) != TEACHER_SHA["tokenizer.json"]:
+        a, b = json.load(open(tt, encoding="utf-8")), json.load(open(tok, encoding="utf-8"))
+        if a["pretokenize"] != b["pretokenize"] or b["merges"][:len(a["merges"])] != a["merges"]:
+            raise SystemExit("ORION HATA: tokenizer öğretmeninkinin uzantısı değil")
+        print(f"ORION: genişletilmiş tokenizer ({len(a['merges'])} → {len(b['merges'])} birleştirme)", flush=True)
+    else:
+        if prev and not tok:
+            raise SystemExit("ORION HATA: devam noktasının tokenizer'ı inmedi")
+        tok = tt
 if prev and not tok:
     # Farklı tokenizer'la devam etmek modeli bozar: sıfırdan başla
     print("UYARI: önceki tokenizer yok; checkpoint kullanılmadan sıfırdan eğitilecek", flush=True)
@@ -376,7 +385,8 @@ if SIZE == "dev":
     # Muon optimizer (speedrun tekniği, muon.py, MIT): aynı öğrenme daha az adımda (Kaggle'da ölçülecek)
     # Muon öğrenme hızı 0.02 sıfırdan eğitim içindir; büyütülmüş, eğitilmiş modelde ilk oturumda bozulma görüldü
     # (ara sınav 2000'de 0,36): devamda daha düşük (doğrulanmadı, sonraki oturumda ölçülecek)
-    args += ["--grad-accum", "3", "--optim", "muon", "--muon-lr", "0.008"]
+    # 2026-12-13 (Oturum 5): pencere 1024 → toplu iş 4 × 6 biriktirme (satır başına bellek iki katı; etkin 24 satır aynı)
+    args += ["--grad-accum", "6", "--optim", "muon", "--muon-lr", "0.008"]
 if prev:
     args += ["--resume-from", prev]
 sh(*args)

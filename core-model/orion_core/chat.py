@@ -27,7 +27,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from .bpe import BOS, EOS, BPE
+from .bpe import BOS, EOS, FIRST_MERGE, BPE
 from .model import GptConfig, TinyGpt
 
 HF_API = "https://huggingface.co/api/datasets/wikimedia/wikipedia/tree/main/20231101.tr"
@@ -43,7 +43,8 @@ SIZES = {
     "orta": dict(ctx=512, d_model=512, n_layer=12, n_head=8, d_ff=2048),         # ~42M
     "buyuk": dict(ctx=512, d_model=768, n_layer=12, n_head=12, d_ff=3072),       # ~92M
     # dev: buyuk'tan genişlik (768→1024) + derinlik (12→28) büyütmeyle, işlev korunarak (grow.py)
-    "dev": dict(ctx=512, d_model=1024, n_layer=28, n_head=16, d_ff=4096),        # ~361M
+    # dev: pencere 512 → 1024 (sahibin kararı 2026-12-13, Oturum 5); devam noktası grow.extend_state ile genişler
+    "dev": dict(ctx=1024, d_model=1024, n_layer=28, n_head=16, d_ff=4096),       # ~362M
 }
 
 
@@ -531,7 +532,14 @@ def _same_tokenizer(model_dir: Path, data: Path, what: str) -> None:
 def load_teacher(model_dir: Path, data: Path, dev: torch.device) -> TinyGpt:
     """Damıtma öğretmeni: model_dir/model.bin (ORN1 int8 → float). Ekran kartında fp16, her zaman eval/no-grad."""
     from .export import load_quantized
-    _same_tokenizer(model_dir, data, "öğretmen")
+    try:
+        a, b = BPE.load(Path(model_dir) / "tokenizer.json"), BPE.load(Path(data) / "tokenizer.json")
+        prefix = a.pattern == b.pattern and b.merges[:len(a.merges)] == a.merges
+    except Exception:
+        prefix = False
+    if not prefix:
+        # yalnız aynı tokenizer ya da sonuna parça eklenmiş hâli kabul (eklenmişse train() damıtmayı kapatır)
+        _same_tokenizer(model_dir, data, "öğretmen")
     t = load_quantized(Path(model_dir) / "model.bin").eval()
     for p in t.parameters():
         p.requires_grad_(False)
@@ -585,12 +593,33 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
     step = 0
     if ckpt.exists():
         ck = torch.load(ckpt, map_location="cpu", weights_only=False)
-        model = TinyGpt(GptConfig(**ck["config"]))
-        model.load_state_dict(ck["model"])
+        old_cfg = GptConfig(**ck["config"])
+        sd = ck["model"]
+        # Devamda büyütme (sahibin kararı 2026-12-13): istenen pencere daha uzunsa ya da tokenizer eski sözlüğün
+        # SONUNA parça eklemişse, eski ağırlıklar aynen kalır, yalnız yeni konum/parça satırları eklenir (grow.extend_state)
+        want_ctx = (config or {}).get("ctx", old_cfg.ctx)
+        new_merges = None
+        if bpe.vocab_size > old_cfg.vocab_size:
+            k = old_cfg.vocab_size - FIRST_MERGE
+            new_merges = [tuple(m) for m in bpe.merges[k:]]
+        elif bpe.vocab_size < old_cfg.vocab_size:
+            raise SystemExit("ORION HATA: tokenizer devam noktasındaki sözlükten küçük")
+        grown = want_ctx > old_cfg.ctx or new_merges
+        if grown:
+            from .grow import extend_state
+            sd, old_cfg2 = extend_state(sd, old_cfg, ctx=max(want_ctx, old_cfg.ctx), new_merges=new_merges)
+            print(f"devamda büyütme: pencere {old_cfg.ctx} → {old_cfg2.ctx}, sözlük {old_cfg.vocab_size} → "
+                  f"{old_cfg2.vocab_size}", flush=True)
+            old_cfg = old_cfg2
+        model = TinyGpt(old_cfg)
+        model.load_state_dict(sd)
         saved = ck.get("optim", "adamw")
         opt = make_opt(model, optim)
         if saved == optim:
             opt.load_state_dict(ck["opt"])
+            if grown:
+                from .grow import pad_opt_state
+                pad_opt_state(opt)
         else:  # optimizer değişti (ör. AdamW → Muon): ağırlıklar korunur, optimizer durumu sıfırdan
             print(f"optimizer değişti ({saved} → {optim}): durum sıfırdan başlıyor", flush=True)
         step = ck["step"]
@@ -606,8 +635,15 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
     model.to(dev)
     tmodel = load_teacher(Path(teacher), data, dev) if teacher is not None else None
     if tmodel is not None:
-        if tmodel.config.vocab_size != cfg.vocab_size or tmodel.config.ctx < cfg.ctx:
-            raise SystemExit("ORION HATA: öğretmen sözlüğü/bağlamı öğrenciyle uyumsuz")
+        # Öğretmenin sözlüğü öğrencininkinin başı olmalı (tokenizer sona eklenerek büyüdüyse yeni parçalar damıtmaya
+        # girmez); penceresi kısaysa damıtma yalnız ilk tctx konumda yapılır (öğrenci 1024, öğretmen 512)
+        if tmodel.config.vocab_size > cfg.vocab_size:
+            raise SystemExit("ORION HATA: öğretmen sözlüğü öğrenciyle uyumsuz")
+        if tmodel.config.vocab_size < cfg.vocab_size:
+            # sözlük genişledi: aynı metni öğretmen farklı parçalara bölerdi, damıtma yanlış hedef verir → kapalı
+            print(f"ORION: öğretmen sözlüğü {tmodel.config.vocab_size} < öğrenci {cfg.vocab_size}: damıtma kapalı", flush=True)
+            tmodel = None
+    if tmodel is not None:
         print(f"öğretmen: {teacher} ({tmodel.n_params():,} parametre), T={kd_t} α={kd_alpha}"
               f"{' ters KL' if kd_reverse else ''}, yalnız diyalog satırları", flush=True)
     # Optimizer durumu da aynı cihaza taşınsın
@@ -692,9 +728,10 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
                     row = ce
                     dm = dmask.to(dev)
                     if bool(dm.any()):
+                        tc = tmodel.config.ctx
                         with torch.no_grad():
-                            tl = tmodel(x[dm])
-                        kd = kd_loss(logits[dm], tl, kd_t, kd_reverse)
+                            tl = tmodel(x[dm][:, :tc])
+                        kd = kd_loss(logits[dm][:, :tc], tl, kd_t, kd_reverse)
                         row = ce.clone()
                         row[dm] = (1 - kd_alpha) * ce[dm] + kd_alpha * kd
                         kv = float(kd.mean().detach())

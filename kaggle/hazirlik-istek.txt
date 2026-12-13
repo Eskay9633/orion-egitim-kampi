@@ -1,1 +1,1 @@
-2026-11-09T18:30:20Z
+1797126950 2026-12-13: sohbet tokenizer'ı 16384 (genişletilmiş) ile hazır veri — Oturum 5

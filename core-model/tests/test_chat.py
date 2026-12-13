@@ -19,6 +19,11 @@ def test_prepare_train_export(tmp_path, monkeypatch):
     assert s["done"] and s["val_loss"] == s["val_loss"]
     s2 = chat.train(data, run, steps=30, budget_min=5, batch=4, lr=3e-3, dialog_frac=0.3, config=tiny)
     assert s2["step"] == 30  # kaldığı yerden devam
+    # Devamda pencere büyütme (2026-12-13): 64 → 128, adım sayısı korunur, eğitim sürer
+    s3 = chat.train(data, run, steps=40, budget_min=5, batch=4, lr=3e-3, dialog_frac=0.3, config={**tiny, "ctx": 128})
+    assert s3["step"] == 40
+    import torch
+    assert torch.load(run / "ckpt.pt", map_location="cpu", weights_only=False)["config"]["ctx"] == 128
     m = chat.export_chat(run, data, tmp_path / "exp")
     assert (tmp_path / "exp" / "model.bin").exists() and m["kind"] == "chat"
     # Bilişsel Yetenek Sınavı: iki ayrı puan, yalnızca rapor

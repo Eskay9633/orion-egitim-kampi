@@ -95,6 +95,67 @@ class BPE:
             pair_count.pop(best, None)
         return cls(merges)
 
+    def extend(self, texts, n_new: int, min_freq: int = 2) -> "BPE":
+        """Var olan tokenizer'ın SONUNA n_new birleştirme ekler (sahibin kararı 2026-12-13: sıfırlamadan geliştirme).
+        Eski birleştirmeler ve kimlikler aynen kalır; metin önce eski birleştirmelerle kodlanır, en sık komşu çiftler
+        yeni parça olur. Ön bölme kuralı değişmez (eski model aynı kelimeleri aynı yerden bölmeye devam eder).
+        Öncelik kuyruğu (tembel silme): eşitlikte en küçük kimlik çifti, train() ile aynı deterministik kural."""
+        import heapq
+        word_freq: Counter[str] = Counter()
+        for t in texts:
+            word_freq.update(self._pre.findall(t))
+        words = [list(self._encode_chunk(w)) for w in word_freq]
+        freqs = list(word_freq.values())
+        pair_count: Counter = Counter()
+        where: dict[tuple[int, int], set[int]] = defaultdict(set)
+        for wi, w in enumerate(words):
+            for p in zip(w, w[1:]):
+                pair_count[p] += freqs[wi]
+                where[p].add(wi)
+        heap = [(-c, p) for p, c in pair_count.items()]
+        heapq.heapify(heap)
+        merges = list(self.merges)
+        target = len(self.merges) + n_new
+        while len(merges) < target and heap:
+            negc, best = heapq.heappop(heap)
+            cnt = pair_count.get(best, 0)
+            if cnt != -negc:  # bayat kayıt: güncel sayıyla yeniden koy
+                if cnt > 0:
+                    heapq.heappush(heap, (-cnt, best))
+                continue
+            if cnt < min_freq:
+                break
+            new_id = FIRST_MERGE + len(merges)
+            merges.append(best)
+            touched = set()
+            for wi in list(where.pop(best, ())):
+                w = words[wi]
+                f = freqs[wi]
+                for p in zip(w, w[1:]):
+                    pair_count[p] -= f
+                    touched.add(p)
+                    if pair_count[p] <= 0:
+                        del pair_count[p]
+                out, i = [], 0
+                while i < len(w):
+                    if i + 1 < len(w) and (w[i], w[i + 1]) == best:
+                        out.append(new_id)
+                        i += 2
+                    else:
+                        out.append(w[i])
+                        i += 1
+                words[wi] = out
+                for p in zip(out, out[1:]):
+                    pair_count[p] += f
+                    where[p].add(wi)
+                    touched.add(p)
+            pair_count.pop(best, None)
+            for p in touched:
+                c = pair_count.get(p, 0)
+                if c > 0:
+                    heapq.heappush(heap, (-c, p))
+        return BPE(merges, self.pattern)
+
     # ------------------------------------------------------------------ kodlama
     def _encode_chunk(self, chunk: str) -> list[int]:
         if chunk in self._cache:

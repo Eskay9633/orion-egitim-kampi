@@ -26,8 +26,8 @@ jobs:
     timeout-minutes: 350
     env:
       GH_TOKEN: ${{ github.token }}
-      TOK_TAG: sohbet-kaggle-orta-0086000
-      TOK_SHA: bbb70d528167b52b9b8d160b66e33ee017a5cdb6b70c77aa8aee82201cfd4c0f
+      # Tokenizer (2026-12-13): depodaki shared/core-model/sohbet-tokenizer.json (eski 8192 parçanın sonuna eklenmiş hâli)
+      TOK_FILE: shared/core-model/sohbet-tokenizer.json
       MAXC: '2400000000'
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +43,8 @@ jobs:
           # Zamanlanmış çalışmada: hazır veri aynı derlem listesiyle zaten varsa yeniden üretme
           GO=true
           if [ "${{ github.event_name }}" = "schedule" ] && gh release download hazir-veri -p lm-hazir.json -O /tmp/m.json 2>/dev/null; then
-            GO=$(python3 -c "import json,sys;m=json.load(open('/tmp/m.json'));print(str(sorted(m.get('corpus',[]))!=sorted(sys.argv[1].split())).lower())" "$CORPUS")
+            TS=$(sha256sum "$TOK_FILE" | cut -d' ' -f1)
+            GO=$(python3 -c "import json,sys;m=json.load(open('/tmp/m.json'));print(str(sorted(m.get('corpus',[]))!=sorted(sys.argv[1].split()) or m.get('tokenizer_sha256')!=sys.argv[2]).lower())" "$CORPUS" "$TS")
           fi
           echo "go=$GO" >> "$GITHUB_OUTPUT"; echo "yeniden üret: $GO"
       - name: Disk aç (hazır araçlar silinir)
@@ -60,11 +61,11 @@ jobs:
         run: |
           pip install --index-url https://download.pytorch.org/whl/cpu torch
           pip install -r core-model/requirements.txt pyarrow
-      - name: Tokenizer (öğretmeninki, sha256 doğrulanır)
+      - name: Tokenizer (depodaki sohbet tokenizer'ı)
         if: steps.ls.outputs.go == 'true'
         run: |
-          gh release download "$TOK_TAG" -p tokenizer.json -O tok.json
-          echo "$TOK_SHA  tok.json" | sha256sum -c -
+          cp "$TOK_FILE" tok.json
+          sha256sum tok.json
       - name: Hazırla (paralel)
         if: steps.ls.outputs.go == 'true'
         working-directory: core-model

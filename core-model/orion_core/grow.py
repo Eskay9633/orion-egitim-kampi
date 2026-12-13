@@ -171,6 +171,58 @@ def grow_from_dir(src_dir: Path, dst_cfg: dict, seed: int = 0) -> TinyGpt:
     return grow_model(src, GptConfig(vocab_size=src.config.vocab_size, **dst_cfg), seed=seed)
 
 
+@torch.no_grad()
+def extend_state(sd: dict, cfg: GptConfig, ctx: int | None = None, new_merges: list | None = None,
+                 seed: int = 0, std: float = 0.02) -> tuple[dict, GptConfig]:
+    """Kaldığı yerden devam ederken pencereyi ve/veya sözlüğü büyütür (sahibin kararı 2026-12-13, Oturum 5).
+    Eski ağırlıkların hiçbiri değişmez.
+      * ctx: yeni konumlar (eski ctx..ctx-1) küçük rastgele başlar (genişlik büyütmeyle aynı kural); 0..eski ctx aynen.
+      * new_merges: eski tokenizer'ın SONUNA eklenen birleştirmeler (yeni_kimlik = eski sözlük boyu + i). Yeni parçanın
+        gömmesi onu oluşturan iki parçanın ortalamasıdır (sırayla; parça kendisi de yeni olabilir). Çıkış paylaşımlı
+        olduğundan yeni parçanın logiti de iki parçanınkinin ortalaması kadar başlar: model kelimeyi tanır, yeni
+        parçayı seçmeyi eğitimle öğrenir."""
+    g = torch.Generator().manual_seed(seed)
+    out = {k: v.clone() for k, v in sd.items()}
+    new = cfg.to_dict()
+    if ctx is not None and ctx > cfg.ctx:
+        pw = sd["pos.weight"]
+        extra = (torch.randn(ctx - cfg.ctx, pw.shape[1], generator=g) * std).to(pw.dtype)
+        out["pos.weight"] = torch.cat([pw, extra], 0)
+        new["ctx"] = ctx
+    elif ctx is not None and ctx < cfg.ctx:
+        raise ValueError("bağlam küçülemez")
+    if new_merges:
+        tw = sd["tok.weight"].float()
+        rows = [r for r in tw]
+        for a, b in new_merges:
+            if a >= len(rows) or b >= len(rows):
+                raise ValueError(f"birleştirme ({a},{b}) henüz olmayan parçaya bakıyor")
+            rows.append((rows[a] + rows[b]) / 2)
+        out["tok.weight"] = torch.stack(rows).to(sd["tok.weight"].dtype)
+        new["vocab_size"] = len(rows)
+    return out, GptConfig(**new)
+
+
+def pad_opt_state(opt: torch.optim.Optimizer) -> int:
+    """extend_state sonrası optimizer durumundaki (Adam momentleri vb.) eski boyutlu tensörleri parametre boyuna
+    sıfırla tamamlar; yeni satırlar sıfır momentle başlar. Düzeltilen tensör sayısını döner."""
+    n = 0
+    for group in opt.param_groups:
+        for p in group["params"]:
+            st = opt.state.get(p)
+            if not st:
+                continue
+            for k, v in list(st.items()):
+                if torch.is_tensor(v) and v.dim() == p.dim() and v.dim() > 0 and v.shape != p.shape:
+                    if any(a > b for a, b in zip(v.shape, p.shape)):
+                        raise ValueError(f"optimizer durumu parametreden büyük: {tuple(v.shape)} > {tuple(p.shape)}")
+                    z = torch.zeros(p.shape, dtype=v.dtype, device=v.device)
+                    z[tuple(slice(0, d) for d in v.shape)] = v
+                    st[k] = z
+                    n += 1
+    return n
+
+
 def main(argv=None) -> None:
     from .chat import SIZES
     ap = argparse.ArgumentParser(description="ORN1 sohbet modelini genişlik ve derinlik olarak büyütür (ckpt.pt, adım 0)")

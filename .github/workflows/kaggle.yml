@@ -210,12 +210,15 @@ jobs:
         run: |
           SIZE=${{ steps.st.outputs.size }}; STEPS=${{ steps.st.outputs.steps }}
           SURE=${{ steps.st.outputs.sure }}; [ -n "$SURE" ] || SURE=540
-          case "$SIZE" in buyuk) BATCH=24;; dev) BATCH=8;; *) BATCH=32;; esac
+          case "$SIZE" in buyuk) BATCH=24;; dev) BATCH=4;; *) BATCH=32;; esac  # dev: pencere 1024 (2026-12-13)
           mkdir -p kpush
           # Devam ederken tokenizer AYNI olmalı: devam noktasındaki, yoksa en son Kaggle sürümündeki tokenizer
           R="https://github.com/$GITHUB_REPOSITORY/releases/download"
           if gh release view "kaggle-devam-$SIZE" --json assets -q '.assets[].name' 2>/dev/null | grep -qx tokenizer.json; then TOK="$R/kaggle-devam-$SIZE/tokenizer.json"
           else LAST=$(gh release list --limit 100 --json tagName -q '.[].tagName' | grep "^sohbet-kaggle-$SIZE-" | sort | tail -1); TOK=${LAST:+$R/$LAST/tokenizer.json}; fi
+          # 2026-12-13: depoda sohbet tokenizer'ı varsa o (devam noktasınınkinin SONUNA parça eklenmiş hâli; eğitim
+          # devamda sözlüğü genişletir). Bu commit'in ham adresi: oturum boyunca değişmez.
+          if [ -f shared/core-model/sohbet-tokenizer.json ]; then TOK="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/shared/core-model/sohbet-tokenizer.json"; fi
           echo "tokenizer: ${TOK:-yok (ilk eğitim)}"
           # Çeviri verisi (cevir.yml'nin Release'i): otomatik = en yeni ceviri-* etiketi; yoksa eski davranış
           CEV="${{ steps.st.outputs.ceviri }}"; EXTRA=""
