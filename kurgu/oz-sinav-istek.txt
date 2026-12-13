@@ -1,10 +1,2 @@
-2026-12-05 17:35 UTC: ilk öz sınav (sohbet modeli, sınav ilçesi tohum 9 000 000+)
-2026-12-06T01:44:45Z puanlayıcı düzeltmesiyle yeniden sınav (taban yenileme)
-2026-12-07T02:58:31Z Oturum 1 modeli (sohbet-kaggle-dev-0064216) öz sınavı
-2026-12-07T02:58:39Z Oturum 1 modeli (sohbet-kaggle-dev-0064216) öz sınavı
-1796687377 öz sınav: sohbet-kaggle-dev-0069255 (Oturum 2)
-1796754749 öz sınav: sohbet-kaggle-dev-0074288 (Oturum 3)
-2026-12-10T21:32:19Z ajan başına 120 soruluk öz sınav (8 parça; sahibin isteği)
-2026-12-10T21:33:06Z yeniden: torch kurulumu düzeltildi
-1797068409 Oturum 4 modeli sohbet-kaggle-dev-0077000 için öz sınav
-2026-12-12 15:32 UTC: O4 modeli yeniden, cevap sınırı altın uzunluğuna göre (O5 düzeltmesi 0995347)
+1797155760
+2026-12-13: Oturum 5 modeli sohbet-kaggle-dev-0079000 için karne
