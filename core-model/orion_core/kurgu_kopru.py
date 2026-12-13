@@ -71,7 +71,15 @@ def motor_row(r: dict) -> dict | None:
 
 
 def is_row(r: dict) -> dict | None:
-    if r.get("motor") == "sandbox" or not r.get("src"):
+    """2026-12-13 (O5 karnesi: 656 köprü sorusunun 535'inde "İş:" satırı hiç yok): tür ajan başına ayrı
+    (kopru-is-<ajan>); seçim türleri sırayla doldurduğu için tek tür 80 000'lik sette ancak ~360 satır alabiliyordu.
+    Leo'nun kutu işi de ("kodu ... kutuda çalıştır", Bilgi yok) code.run satırıyla verilir; sınav da bunu sorar."""
+    if r.get("motor") == "sandbox":
+        if r["agent"] != "leo":
+            return None
+        r = {**r, "src": f"{r['task']}: kodu '{r['input']}' girdisiyle kutuda çalıştır", "cmd": "code.run",
+             "gold": {"args": {"task": r["task"], "input": r["input"]}}}
+    if not r.get("src"):
         return None
     ad = kopru.ad(r["agent"])
     g_ = _gen(ad)
@@ -81,7 +89,7 @@ def is_row(r: dict) -> dict | None:
     lead = pick([f"Bu işi ben değil, {g_} motoru yapar; senin onayından sonra çalışır ve sonucu sana söylerim.",
                  f"Bu iş {g_} alanında. Hesabı ben uydurmam, onun motoruna verdim; onaylarsan hemen çalışır.",
                  f"{ad} bunu kendi motoruyla yapacak. İşi ona ilettim, sen onaylayınca sonucu sana söyleyeceğim."], r["src"])
-    return _row(None, [(r["src"], f"{kopru.satir(r['cmd'], r['gold']['args'])}\n{lead}")], "kopru-is")
+    return _row(None, [(r["src"], f"{kopru.satir(r['cmd'], r['gold']['args'])}\n{lead}")], f"kopru-is-{r['agent']}")
 
 
 def takip_row(r: dict, g: random.Random) -> dict | None:
@@ -111,13 +119,15 @@ def takip_row(r: dict, g: random.Random) -> dict | None:
     return _row(line, [(q, a)], f"kopru-takip-{k}")
 
 
-def kopru_rows(d: dict, rng: random.Random | None = None, n: int = 48) -> list[dict]:
+def kopru_rows(d: dict, rng: random.Random | None = None, n: int = 120) -> list[dict]:
+    """2026-12-13 (O5 karnesi): ilçe başına 48 → 120 kaynak; pay motor %30, iş %50, takip %20 (önceden iş ~%33 ve
+    kutu satırları iş payından düşüyordu). Havuzda benzersiz iş satırı ~800'den ~2000'e çıkar."""
     g = random.Random(f"{d['seed']}-kopru")
     src = motor_hakem.sample(g, n)
     if not src:
         return []
-    third = len(src) // 3
-    out: list[dict] = [x for x in (motor_row(r) for r in src[:third + third // 2]) if x]
-    out += [x for x in (is_row(r) for r in src[third + third // 2: 2 * third + third // 2]) if x]
-    out += [x for x in (takip_row(r, g) for r in src[2 * third + third // 2:]) if x]
+    a, b = int(len(src) * 0.3), int(len(src) * 0.8)
+    out: list[dict] = [x for x in (motor_row(r) for r in src[:a]) if x]
+    out += [x for x in (is_row(r) for r in src[a:b]) if x]
+    out += [x for x in (takip_row(r, g) for r in src[b:]) if x]
     return out

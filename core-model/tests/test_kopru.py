@@ -36,7 +36,7 @@ def test_kopru_rows_are_clean_and_use_bridge_format():
     for r in rows:
         assert r["training_allowed"] is True and r["license"] == "orion-kendi"
         assert all(clean_pair(q, a) is not None for q, a in r["turns"])
-        if r["kind"] == "kopru-is":  # iş motora verilir; tek satır, yasak komut yok, Bilgi yok
+        if r["kind"].startswith("kopru-is-"):  # iş motora verilir; tek satır, yasak komut yok, Bilgi yok
             c = kopru.cagri(r["turns"][0][1])
             assert c and c[0] not in kopru.YASAK and "bilgi" not in r
         else:
@@ -113,3 +113,21 @@ def test_mufredat_is_off_by_default_and_steps_up_when_on(tmp_path, monkeypatch):
     assert w._dialog_end() == 1000
     assert chat.zorluk({"turns": [["a", "b"]]}) == 1
     assert chat.zorluk({"bilgi": "x", "kind": "hesap-sepet", "turns": [["a", "b"], ["c", "d"]]}) == 3
+
+
+def test_kopru_is_ajan_basina_tur_ve_pay():
+    """O5 karnesi: iş satırı ajan başına ayrı tür, payı en büyük; Leo'nun kutu işi code.run satırıyla verilir;
+    sınavın "kopru-is" tür çarpanı bu türlere ön ekle uyar"""
+    from collections import Counter
+    from orion_core.kurgu import _kind_weight
+    rows = [r for s in range(1000001, 1000011) for r in kopru_rows({"seed": s})]
+    c = Counter(r["kind"].split("-")[0] + ("-is" if r["kind"].startswith("kopru-is-") else "") for r in rows)
+    assert c["kopru-is"] > c["motor"] and c["kopru-is"] > 0.4 * len(rows)
+    ajanlar = {r["kind"][len("kopru-is-"):] for r in rows if r["kind"].startswith("kopru-is-")}
+    assert len(ajanlar) >= 12 and "leo" in ajanlar
+    leo = [r for r in rows if r["kind"] == "kopru-is-leo"]
+    assert all(kopru.cagri(r["turns"][0][1])[0] == "code.run" and "kutuda çalıştır" in r["turns"][0][0] for r in leo)
+    assert _kind_weight({"kopru-is": 1.5}, "kopru-is-chloe") == 1.5
+    assert _kind_weight({"kopru-is": 1.5, "kopru-is-leo": 0.8}, "kopru-is-leo") == 0.8
+    assert _kind_weight({"kopru-is": 1.5}, "kopru-takip-kim") == 1.0
+    assert _kind_weight({"kopru-is": 1.5}, "kopru") == 1.0

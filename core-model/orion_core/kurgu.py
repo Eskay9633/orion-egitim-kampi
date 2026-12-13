@@ -92,7 +92,7 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # ajan ofisleri (kurgu_ofis.py) ve Kasaba 3 (kurgu_kasaba3.py): deprem, takım, hata avı, lig, yıllar, şehir
                 "ofis": 0.06, "deprem": 0.02, "takim": 0.02, "hataavi": 0.02, "yillar": 0.02, "sehir": 0.03,
                 # 2026-12-10 köprü (kurgu_kopru.py): motor-<ajan> cevabı telefonun gerçek motoru yazdı (motor hakemi)
-                "motor": 0.05, "kopru": 0.04, "hayat": 0.03,
+                "motor": 0.05, "kopru": 0.07, "hayat": 0.03,  # 2026-12-13 köprü 0,04 → 0,07 (O5: sınavın üçte biri köprü)
                 # 2026-12-11 problem çözme (kurgu_problem.py; sahibin isteği): ajan kendi alanında, kendi motoruyla plan,
                 # eksik bilgi, kısıtlı karar, hata bulma, motor sonucunu tartma; ortak: iki ajan motoru zincirleme
                 "problem": 0.06, "ortak": 0.05,
@@ -743,6 +743,15 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
     return yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")
 
 
+def _kind_weight(kw: dict[str, float], kind: str) -> float:
+    """Tür çarpanı; tam ad yoksa en uzun ön ek (sınavın "kopru-is"i eğitimde kopru-is-<ajan> türlerine uyar)"""
+    parts = kind.split("-")
+    for i in range(len(parts), 1, -1):
+        if "-".join(parts[:i]) in kw:
+            return kw["-".join(parts[:i])]
+    return 1.0
+
+
 def select(rows: list[dict], limit: int, rng: random.Random,
            weights: dict[str, float] | None = None,
            kind_weights: dict[str, float] | None = None) -> tuple[list[dict], Counter, Counter]:
@@ -779,7 +788,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
             if len(kept) >= limit:
                 break
             f = k.split("-")[0]
-            m = kw.get(k, 1.0)
+            m = _kind_weight(kw, k)
             credit[k] += m
             took = False
             while credit[k] >= 1 and len(kept) < limit:
