@@ -1,2 +1,3 @@
-1797127818
+1797290033
+2026-12-14 23:1x UTC: Oturum 6: karne + düzeltme (beş köy, köprü İş satırı) + uzun koşu 49350813603 tamam (toplam 200 000, koy 6349, kopru-is 1998)
 2026-12-13 02:1x UTC: Oturum 5: karne + düzeltme + uzun koşu 49024435076 tamam; hazır veri 49053674071 (tokenizer 16384, 7e31ea1b); pencere 1024; hız ölçümü açık
