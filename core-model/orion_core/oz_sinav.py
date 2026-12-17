@@ -35,6 +35,8 @@ ALAN_AJAN = {
     "disari": "sophia", "teyit": "sophia", "kabul": "sophia",
     # Lexi — dil ve belge: yazarlık (2026-12-17; karnede "yazar" satırı)
     "yazar": "lexi",
+    # Lumo'nun sözü (2026-12-17): Lumo ajan değil; olay sözleri Emma'nın kişisel asistan alanında ölçülür (karnede "lumo" alanı)
+    "lumo": "emma",
     # Lexi — dil ve belge
     "kavanoz": "lexi", "metin": "lexi", "kutuphane": "lexi", "odev": "lexi",
     # Chloe — veri ve hesap

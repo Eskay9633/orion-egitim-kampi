@@ -17,6 +17,7 @@ Vikipedi bağlantısıyla gösterilir. Eğitim verisine GİRMEZ (yalnız arama).
 from __future__ import annotations
 
 import gzip
+import shutil
 import heapq
 import json
 import math
@@ -228,14 +229,19 @@ def redirect_pairs(page_lines, redirect_lines):
                     yield frm, _unesc(title)
 
 
+UA = "OrionAcikDizin/1.0 (https://github.com/Eskay9633/orion-egitim-kampi)"
+
+
 def wiki_redirects(cache: Path) -> list[tuple[str, str]]:
     import urllib.request
     cache.mkdir(parents=True, exist_ok=True)
     files = {}
     for name in ("page", "redirect"):
         local = cache / f"trwiki-latest-{name}.sql.gz"
-        if not local.exists():
-            urllib.request.urlretrieve(f"{DUMP}trwiki-latest-{name}.sql.gz", local)
+        if not local.exists():  # Wikimedia varsayılan Python kimliğini 403 ile geri çevirir
+            req = urllib.request.Request(f"{DUMP}trwiki-latest-{name}.sql.gz", headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=120) as r, open(local, "wb") as f:
+                shutil.copyfileobj(r, f, 1 << 20)
         files[name] = local
 
     def lines(p):
