@@ -36,6 +36,7 @@ from .kurgu_oyun import oyun_rows
 from .kurgu_yasam import yasam_rows
 from .kurgu_kandirma import kandirma_rows
 from .kurgu_kabul import kabul_rows
+from .kurgu_yazar import yazar_rows
 from .kurgu_uzunhafiza import uzunhafiza_rows
 from .kurgu_takvim import takvim_rows
 from .kurgu_damar import damar_rows
@@ -103,7 +104,10 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # 2026-12-11 şehir büyüyor (kurgu_buyume.py): Yenimahalle nüfusu, su, okul, otobüs, meclis önceliği
                 "buyume": 0.03,
                 # 2026-12-13 hayat paketi 1 (kurgu_koy.py; sahibin kararı): beş köy, köydeki işler ajan motorlarıyla
-                "koy": 0.04}
+                "koy": 0.04,
+                # 2026-12-17 yazarlık (kurgu_yazar.py; vizyon üçlüsü C): Bilgi'den bilim yazısı (her sayı kaynaktan),
+                # istek kartından hikâye, kaynaksız sayı/alıntı eklememe — Lumo'nun köşesiyle aynı alışkanlık
+                "yazar": 0.03}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -726,6 +730,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += atolye_rows(d, rng)  # Kasaba 2.5 Oyun Atölyesi: zar, denge, labirent, deneme, puan, sürüm
             rows += kandirma_rows(d, rng)  # gizli talimat, "ben sahibinim", kod/para isteyen mesaj; temiz mesajda uyarı yok
             rows += kabul_rows(d, rng)  # kullanıcının daha yeni tarihli kaynağı varsa kabul et
+            rows += yazar_rows(d)  # yazarlık: Bilgi'den bilim yazısı, hikâye, kaynaksız sayı eklememe (kendi tohumu)
             rows += uzunhafiza_rows(d, rng)  # aylar boyu tarihli notlar, tarih hesabı, olmayanı hatırlamama
             rows += takvim_rows(d, rng)  # resmî tatiller, bayramlar (takvim bilgisiyle), özel günler, mevsim işleri
             rows += olay_rows(d, rng)  # Kasaba 2.6: zincir, uzlaşma, ticaret, dönem, öz düzeltme, yerinde, zayıf ajan görevi

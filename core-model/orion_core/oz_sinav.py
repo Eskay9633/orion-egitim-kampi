@@ -33,6 +33,8 @@ ALAN_AJAN = {
     "zoe": "zoe", "kandirma": "zoe",
     # Sophia — araştırma: dışarı çıkmayı bilmek, söylentiyi kaynağa karşı tartmak, yeni kaynağı kabul
     "disari": "sophia", "teyit": "sophia", "kabul": "sophia",
+    # Lexi — dil ve belge: yazarlık (2026-12-17; karnede "yazar" satırı)
+    "yazar": "lexi",
     # Lexi — dil ve belge
     "kavanoz": "lexi", "metin": "lexi", "kutuphane": "lexi", "odev": "lexi",
     # Chloe — veri ve hesap
