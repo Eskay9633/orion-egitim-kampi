@@ -3,12 +3,16 @@ import random
 import re
 from pathlib import Path
 
+import pytest
+
 from orion_core import dialogs
 from orion_core.kurgu_lumo import LUMO_Q, lumo_rows
 from orion_core.oz_sinav import ALAN_AJAN
 from orion_core.sinav_salonu import item_of, score
 
-KT = (Path(__file__).parents[2] / "orion-core/src/main/kotlin/dev/orion/core/lumo/LumoFriend.kt").read_text(encoding="utf-8")
+# Açık depoda (orion-egitim-kampi) telefon kodu yok: o yalnız Jarvis'te karşılaştırılır
+KT_PATH = Path(__file__).parents[2] / "orion-core/src/main/kotlin/dev/orion/core/lumo/LumoFriend.kt"
+KT = KT_PATH.read_text(encoding="utf-8") if KT_PATH.exists() else None
 NUM = re.compile(r"\d+(?:[.,:]\d+)*")
 WORD = re.compile(r"[^\W\d_][^\W\d_'’]*(?:['’][^\W\d_]+)?")
 QUOTED = re.compile(r'"[^"]{1,120}"')
@@ -34,6 +38,7 @@ def polished_ok(template: str, g: str) -> bool:
     return True
 
 
+@pytest.mark.skipif(KT is None, reason="telefon kodu bu depoda yok")
 def test_question_matches_phone():
     assert f'POLISH_Q = "{LUMO_Q}"' in KT
 
