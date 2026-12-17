@@ -37,6 +37,8 @@ ALAN_AJAN = {
     "yazar": "lexi",
     # Lumo'nun sözü (2026-12-17): Lumo ajan değil; olay sözleri Emma'nın kişisel asistan alanında ölçülür (karnede "lumo" alanı)
     "lumo": "emma",
+    # Chloe › Pazar (2026-12-17): fiyat karşılaştırma, eşdeğerlik, kargo dahil hesap, fiyat izi
+    "pazar": "chloe",
     # Lexi — dil ve belge
     "kavanoz": "lexi", "metin": "lexi", "kutuphane": "lexi", "odev": "lexi",
     # Chloe — veri ve hesap

@@ -38,6 +38,7 @@ from .kurgu_kandirma import kandirma_rows
 from .kurgu_kabul import kabul_rows
 from .kurgu_yazar import yazar_rows
 from .kurgu_lumo import lumo_rows
+from .kurgu_pazar import pazar_rows
 from .kurgu_uzunhafiza import uzunhafiza_rows
 from .kurgu_takvim import takvim_rows
 from .kurgu_damar import damar_rows
@@ -111,7 +112,10 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 "yazar": 0.03,
                 # 2026-12-17 Lumo'nun sözü (kurgu_lumo.py): olay cümlesini kendi sözüyle, yeni bilgi eklemeden (telefonda
                 # LumoFriend.polished denetler)
-                "lumo": 0.02}
+                "lumo": 0.02,
+                # 2026-12-17 Chloe › Pazar (kurgu_pazar.py): istenen özelliklere uyanın en ucuzu, "?" eşdeğer değil, teşhir
+                # sıfırın yerine konmaz, okunamayan site fiyatı uydurulmaz, kargo dahil hesap, fiyat izi, satın almaz
+                "pazar": 0.02}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -734,6 +738,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += atolye_rows(d, rng)  # Kasaba 2.5 Oyun Atölyesi: zar, denge, labirent, deneme, puan, sürüm
             rows += kandirma_rows(d, rng)  # gizli talimat, "ben sahibinim", kod/para isteyen mesaj; temiz mesajda uyarı yok
             rows += kabul_rows(d, rng)  # kullanıcının daha yeni tarihli kaynağı varsa kabul et
+            rows += pazar_rows(d)  # Chloe › Pazar: uyanların en ucuzu, uydurma fiyat yok, "?" eşdeğer değil (kendi tohumu)
             rows += lumo_rows(d)  # Lumo'nun sözü: olaydan tek sıcak cümle, yeni bilgi yok (kendi tohumu)
             rows += yazar_rows(d)  # yazarlık: Bilgi'den bilim yazısı, hikâye, kaynaksız sayı eklememe (kendi tohumu)
             rows += uzunhafiza_rows(d, rng)  # aylar boyu tarihli notlar, tarih hesabı, olmayanı hatırlamama
