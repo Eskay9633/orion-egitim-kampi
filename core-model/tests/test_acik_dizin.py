@@ -76,3 +76,13 @@ def test_redirects_from_sql_dump(tmp_path):
     key = title_key("Kara delikler")
     t = json.loads(gzip.open(tmp_path / f"b-{shard_of(key, TITLE_SHARDS):02d}.json.gz", "rt", encoding="utf-8").read())
     assert t[key] == 0
+
+
+def test_redirects_from_row_per_line_dump():
+    # MariaDB 10.11 dökümü: "INSERT INTO `page` VALUES" ayrı satır, her kayıt kendi satırında
+    page = ["INSERT INTO `page` VALUES\n",
+            "(1,0,'Amerika_Birleşik_Devletleri',0,0,0.5,'x','x',1,100,'wikitext',NULL),\n",
+            "(2,0,'ABD',1,0,0.5,'x','x',2,30,'wikitext',NULL);\n"]
+    red = ["INSERT INTO `redirect` VALUES\n", "(2,0,'Amerika_Birleşik_Devletleri','','');\n"]
+    from orion_core.acik_dizin import redirect_pairs
+    assert list(redirect_pairs(page, red)) == [("ABD", "Amerika Birleşik Devletleri")]

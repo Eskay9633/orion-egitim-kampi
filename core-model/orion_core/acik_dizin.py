@@ -217,12 +217,12 @@ def redirect_pairs(page_lines, redirect_lines):
     """MediaWiki SQL dökümünden (yönlendiren başlık, hedef başlık); yalnız ana ad alanı (0)"""
     src: dict[int, str] = {}
     for line in page_lines:
-        if line.startswith("INSERT INTO"):
+        if line.startswith(("INSERT INTO", "(")):  # yeni MariaDB dökümü: her satır ayrı
             for pid, ns, title, red in PAGE_ROW.findall(line):
                 if ns == "0" and red == "1":
                     src[int(pid)] = _unesc(title)
     for line in redirect_lines:
-        if line.startswith("INSERT INTO"):
+        if line.startswith(("INSERT INTO", "(")):  # yeni MariaDB dökümü: her satır ayrı
             for pid, ns, title in RD_ROW.findall(line):
                 frm = src.get(int(pid))
                 if frm and ns == "0":
