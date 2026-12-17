@@ -2,7 +2,7 @@ name: acik-dizin
 
 # Orion Açık Dizini (2026-12-17; sahibin onayı, vizyon üçlüsü A): Türkçe Vikipedi'den (CC BY-SA 4.0) parçalı statik
 # arama dizini kurar (core-model/orion_core/acik_dizin.py). Telefon dizini indirmez; soru anında yalnız gereken parçaları
-# okur (orion-core/web/OpenIndex.kt). Her kurulum kendi etiketli Release'ine konur (acik-dizin-YYYYMMDD), en son
+# okur (orion-core/web/OpenIndex.kt). Her kurulum kendi etiketli Release'ine konur (acik-dizin-YYYYMMDD-SSDD), en son
 # "acik-dizin" Release'indeki guncel.json yeni etikete çevrilir: yarım yüklenmiş dizin telefona hiç görünmez.
 # Eğitim verisi DEĞİLDİR (yalnız arama). Haftada bir, dizin kodu değişince ya da elle.
 on:
@@ -39,11 +39,21 @@ jobs:
       - name: Yayınla
         run: |
           set -euo pipefail
-          TAG="acik-dizin-$(date -u +%Y%m%d)"
+          # Her kurulum kendi etiketinde (saatli): canlı kurulum hiç silinmez, gösterge yalnız tam yüklemeden sonra döner
+          TAG="acik-dizin-$(date -u +%Y%m%d-%H%M)"
           NOTES="Orion Açık Dizini: $(tr -d '\n' < acik-dizin-out/meta.json). Kaynak: Türkçe Vikipedi (CC BY-SA 4.0); her sonuç Vikipedi bağlantısıyla gösterilir. Yalnız arama içindir, eğitim verisi değildir. Orion Lisansı bu dizine uygulanmaz."
-          gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" --cleanup-tag -y
           gh release create "$TAG" --prerelease --title "Açık Dizin $TAG" --notes "$NOTES"
-          ls acik-dizin-out/*.json.gz acik-dizin-out/meta.json | xargs -n 100 gh release upload "$TAG" --clobber
+          # ~750 dosya: API saatlik sınırına takılırsa bekleyip yeniden dener (--clobber yüklenmişi yeniden yazar)
+          ls acik-dizin-out/*.json.gz acik-dizin-out/meta.json | split -l 100 - parti-
+          for p in parti-*; do
+            ok=0
+            for i in 1 2 3 4; do
+              if xargs gh release upload "$TAG" --clobber < "$p"; then ok=1; break; fi
+              echo "yükleme kesildi ($p, deneme $i); 15 dk bekleniyor"; sleep 900
+            done
+            [ "$ok" = 1 ] || { echo "yükleme bitmedi; gösterge eski kurulumda kalıyor"; exit 1; }
+          done
+          test "$(gh release view "$TAG" --json assets --jq '.assets|length')" -ge "$(ls acik-dizin-out | wc -l)"
           python3 - "$TAG" <<'PY'
           import json, sys
           meta = json.load(open("acik-dizin-out/meta.json"))
@@ -52,6 +62,6 @@ jobs:
           gh release view acik-dizin >/dev/null 2>&1 || gh release create acik-dizin --prerelease --title "Açık Dizin (gösterge)" --notes "Telefon buradaki guncel.json'u okur; parçalar etiketli sürümdedir."
           gh release upload acik-dizin guncel.json --clobber
           # eski kurulumlar: en yeni ikisi kalır
-          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' | grep -E '^acik-dizin-[0-9]{8}$' | sort -r | tail -n +3 | while read -r t; do
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' | grep -E '^acik-dizin-[0-9]{8}(-[0-9]{4})?$' | sort -r | tail -n +3 | while read -r t; do
             gh release delete "$t" --cleanup-tag -y || true
           done
