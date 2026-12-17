@@ -85,7 +85,7 @@ def usable(title: str, text: str) -> bool:
 
 
 def build(records, out: Path, kaynak: str = "Türkçe Vikipedi", anlik: str = "", shards: int = SHARDS,
-          per_doc_shard: int = PER_DOC_SHARD, k: int = TOP_K) -> dict:
+          per_doc_shard: int = PER_DOC_SHARD, k: int = TOP_K, redirects=None) -> dict:
     """records: {"title", "text"} akışı. Tek geçiş: kök satırları parça parça geçici dosyalara yazılır, sonra her parça
     kendi içinde BM25'le puanlanıp kök başına en iyi k belge tutulur (bellek: bir parça kadar)."""
     out.mkdir(parents=True, exist_ok=True)
@@ -147,11 +147,20 @@ def build(records, out: Path, kaynak: str = "Türkçe Vikipedi", anlik: str = ""
         with gzip.open(out / f"t-{i:03d}.json.gz", "wt", encoding="utf-8") as f:
             json.dump(shard, f, ensure_ascii=False, separators=(",", ":"))
     os.rmdir(tmp)
+    # Yönlendirmeler (2026-12-17): "Atatürk" → "Mustafa Kemal Atatürk"; yalnız hedef dizindeyse ve anahtar boşsa
+    redirected = 0
+    for frm, to in (redirects or ()):
+        fk, tk = title_key(frm), title_key(to)
+        doc = titles[shard_of(tk, TITLE_SHARDS)].get(tk)
+        if doc is None or not fk or fk in titles[shard_of(fk, TITLE_SHARDS)]:
+            continue
+        titles[shard_of(fk, TITLE_SHARDS)][fk] = doc
+        redirected += 1
     for i, t in enumerate(titles):
         with gzip.open(out / f"b-{i:02d}.json.gz", "wt", encoding="utf-8") as f:
             json.dump(t, f, ensure_ascii=False, separators=(",", ":"))
     meta = {"v": 1, "kaynak": kaynak, "lisans": LICENSE, "adres": WIKI, "anlik": anlik, "docs": n, "shards": shards,
-            "per_doc_shard": per_doc_shard, "k": k, "titles": TITLE_SHARDS, "postings": postings,
+            "per_doc_shard": per_doc_shard, "k": k, "titles": TITLE_SHARDS, "redirects": redirected, "postings": postings,
             "kuruldu": datetime.now(timezone.utc).strftime("%Y-%m-%d")}
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     return meta
@@ -190,10 +199,64 @@ def wiki_records(snapshot: str, cache: Path):
         local.unlink()  # disk: parça parça
 
 
+# ------------------------------------------------------------------ kaynak: Vikimedya dökümü (yönlendirmeler)
+DUMP = "https://dumps.wikimedia.org/trwiki/latest/"
+_S = r"'((?:[^'\\]|\\.)*)'"
+# page: (page_id, ns, title, [eski sürümlerde page_restrictions,] page_is_redirect, ...)
+PAGE_ROW = re.compile(r"\((\d+),(-?\d+)," + _S + r",(?:'(?:[^'\\]|\\.)*',)?([01]),")
+# redirect: (rd_from, rd_namespace, rd_title, ...)
+RD_ROW = re.compile(r"\((\d+),(-?\d+)," + _S)
+
+
+def _unesc(s: str) -> str:
+    return re.sub(r"\\(.)", r"\1", s).replace("_", " ")
+
+
+def redirect_pairs(page_lines, redirect_lines):
+    """MediaWiki SQL dökümünden (yönlendiren başlık, hedef başlık); yalnız ana ad alanı (0)"""
+    src: dict[int, str] = {}
+    for line in page_lines:
+        if line.startswith("INSERT INTO"):
+            for pid, ns, title, red in PAGE_ROW.findall(line):
+                if ns == "0" and red == "1":
+                    src[int(pid)] = _unesc(title)
+    for line in redirect_lines:
+        if line.startswith("INSERT INTO"):
+            for pid, ns, title in RD_ROW.findall(line):
+                frm = src.get(int(pid))
+                if frm and ns == "0":
+                    yield frm, _unesc(title)
+
+
+def wiki_redirects(cache: Path) -> list[tuple[str, str]]:
+    import urllib.request
+    cache.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for name in ("page", "redirect"):
+        local = cache / f"trwiki-latest-{name}.sql.gz"
+        if not local.exists():
+            urllib.request.urlretrieve(f"{DUMP}trwiki-latest-{name}.sql.gz", local)
+        files[name] = local
+
+    def lines(p):
+        with gzip.open(p, "rt", encoding="utf-8", errors="replace") as f:
+            yield from f
+    pairs = list(redirect_pairs(lines(files["page"]), lines(files["redirect"])))
+    for p in files.values():
+        p.unlink()
+    return pairs
+
+
 def main(argv: list[str]) -> None:
     out = Path(argv[0] if argv else "acik-dizin-out")
     snap = latest_snapshot()
-    meta = build(wiki_records(snap, out.parent / "acik-dizin-cache"), out, anlik=snap)
+    try:
+        red = wiki_redirects(out.parent / "acik-dizin-cache")
+    except Exception as e:  # döküm okunamazsa dizin yönlendirmesiz kurulur (eski davranış)
+        print(f"yönlendirmeler alınamadı: {e}", file=sys.stderr)
+        red = []
+    print(f"yönlendirme: {len(red)}", file=sys.stderr)
+    meta = build(wiki_records(snap, out.parent / "acik-dizin-cache"), out, anlik=snap, redirects=red)
     print(json.dumps(meta, ensure_ascii=False))
     if meta["docs"] < 100_000:
         raise SystemExit(f"çok az belge ({meta['docs']}); yayınlanmamalı")

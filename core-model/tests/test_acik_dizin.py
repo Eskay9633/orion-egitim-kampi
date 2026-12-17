@@ -55,3 +55,24 @@ def test_title_shards(tmp_path):
     key = title_key("Kara delik")
     t = json.loads(gzip.open(tmp_path / f"b-{shard_of(key, TITLE_SHARDS):02d}.json.gz", "rt", encoding="utf-8").read())
     assert t[key] == 0
+
+
+def test_redirects_from_sql_dump(tmp_path):
+    from orion_core.acik_dizin import redirect_pairs
+    page = ["-- yorum\n",
+            "INSERT INTO `page` VALUES (1,0,'Kara_delik',0,0,0.5,'20231101','20231101',1,100,'wikitext',NULL),"
+            "(2,0,'Kara_delikler',1,0,0.5,'20231101','20231101',2,30,'wikitext',NULL),"
+            "(3,4,'Vikipedi:Yardım',1,0,0.5,'x','x',3,3,'wikitext',NULL),"
+            "(4,0,'O\\'Neill',1,0,0.5,'x','x',4,3,'wikitext',NULL);\n"]
+    red = ["INSERT INTO `redirect` VALUES (2,0,'Kara_delik','',''),(3,4,'Yardım','',''),(4,0,'Kara_delik','','');\n"]
+    pairs = list(redirect_pairs(page, red))
+    assert pairs == [("Kara delikler", "Kara delik"), ("O'Neill", "Kara delik")]
+    # eski biçim: page_restrictions sütunu
+    old = ["INSERT INTO `page` VALUES (2,0,'Kara_delikler','',1,0,0.5,'x','x',2,30,'wikitext',NULL);\n"]
+    assert list(redirect_pairs(old, red[:1])) == [("Kara delikler", "Kara delik")]
+    meta = build(_recs(), tmp_path, shards=8, per_doc_shard=10, k=5,
+                 redirects=[("Kara delikler", "Kara delik"), ("Yok", "Olmayan madde"), ("Galatasaray", "Kara delik")])
+    assert meta["redirects"] == 1  # olmayan hedef ve var olan başlık atlanır
+    key = title_key("Kara delikler")
+    t = json.loads(gzip.open(tmp_path / f"b-{shard_of(key, TITLE_SHARDS):02d}.json.gz", "rt", encoding="utf-8").read())
+    assert t[key] == 0
