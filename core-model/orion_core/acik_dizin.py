@@ -39,6 +39,7 @@ SNIPPET = 220
 SHARDS = 256
 PER_DOC_SHARD = 1000
 TOP_K = 48
+TITLE_SHARDS = 64  # tam başlık parçaları: b-XX.json.gz {başlık anahtarı: belge no}
 MAX_ASSETS = 990
 WIKI = "https://tr.wikipedia.org/wiki/"
 LICENSE = "Vikipedi, CC BY-SA 4.0"
@@ -54,6 +55,11 @@ def words(s: str) -> list[str]:
 
 def tokens(s: str) -> list[str]:
     return [w[:5] for w in words(s)]
+
+
+def title_key(s: str) -> str:
+    """Tam başlık anahtarı (durak sözcük atılmaz, kısaltılmaz); Kotlin `OpenIndex.titleKey` ile aynı"""
+    return " ".join(WORD.findall(fold(s)))
 
 
 def shard_of(stem: str, shards: int = SHARDS) -> int:
@@ -86,6 +92,7 @@ def build(records, out: Path, kaynak: str = "Türkçe Vikipedi", anlik: str = ""
     tmp = Path(tempfile.mkdtemp(prefix="acik-dizin-"))
     tf_files = [open(tmp / f"{i:03d}.tsv", "w", encoding="utf-8") for i in range(shards)]
     lens: list[int] = []
+    titles: list[dict[str, int]] = [dict() for _ in range(TITLE_SHARDS)]
     docs: list[list[str]] = []
     n = 0
 
@@ -114,6 +121,8 @@ def build(records, out: Path, kaynak: str = "Türkçe Vikipedi", anlik: str = ""
         for w, c in tf.items():
             tf_files[shard_of(w, shards)].write(f"{w}\t{doc}\t{c}\n")
         docs.append([title, snippet(body)])
+        tk = title_key(title)
+        titles[shard_of(tk, TITLE_SHARDS)].setdefault(tk, doc)
         n += 1
         flush_docs()
     flush_docs(final=True)
@@ -138,8 +147,11 @@ def build(records, out: Path, kaynak: str = "Türkçe Vikipedi", anlik: str = ""
         with gzip.open(out / f"t-{i:03d}.json.gz", "wt", encoding="utf-8") as f:
             json.dump(shard, f, ensure_ascii=False, separators=(",", ":"))
     os.rmdir(tmp)
+    for i, t in enumerate(titles):
+        with gzip.open(out / f"b-{i:02d}.json.gz", "wt", encoding="utf-8") as f:
+            json.dump(t, f, ensure_ascii=False, separators=(",", ":"))
     meta = {"v": 1, "kaynak": kaynak, "lisans": LICENSE, "adres": WIKI, "anlik": anlik, "docs": n, "shards": shards,
-            "per_doc_shard": per_doc_shard, "k": k, "postings": postings,
+            "per_doc_shard": per_doc_shard, "k": k, "titles": TITLE_SHARDS, "postings": postings,
             "kuruldu": datetime.now(timezone.utc).strftime("%Y-%m-%d")}
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     return meta
@@ -185,7 +197,7 @@ def main(argv: list[str]) -> None:
     print(json.dumps(meta, ensure_ascii=False))
     if meta["docs"] < 100_000:
         raise SystemExit(f"çok az belge ({meta['docs']}); yayınlanmamalı")
-    files = -(-meta["docs"] // meta["per_doc_shard"]) + meta["shards"] + 1
+    files = -(-meta["docs"] // meta["per_doc_shard"]) + meta["shards"] + meta["titles"] + 1
     if files > MAX_ASSETS:  # bir Release'teki dosya sınırı (GitHub belgesine göre 1000; doğrulanmadı)
         raise SystemExit(f"{files} dosya, sınır {MAX_ASSETS}: per_doc_shard büyütülmeli")
 

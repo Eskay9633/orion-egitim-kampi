@@ -3,7 +3,7 @@ import gzip
 import json
 from pathlib import Path
 
-from orion_core.acik_dizin import build, shard_of, snippet, tokens
+from orion_core.acik_dizin import TITLE_SHARDS, build, shard_of, snippet, title_key, tokens
 
 VEC = json.loads((Path(__file__).parents[2] / "shared/web/acik-dizin-vektorleri.json").read_text(encoding="utf-8"))
 
@@ -11,6 +11,8 @@ VEC = json.loads((Path(__file__).parents[2] / "shared/web/acik-dizin-vektorleri.
 def test_shared_vectors():
     for v in VEC["metinler"]:
         assert tokens(v["metin"]) == v["kokler"], v
+    for v in VEC.get("basliklar", []):
+        assert title_key(v["metin"]) == v["anahtar"], v
     for p in VEC["parcalar"]:
         assert shard_of(p["kok"], p["shards"]) == p["parca"], p
 
@@ -46,3 +48,10 @@ def test_build_and_lookup(tmp_path):
 def test_snippet_cuts_at_sentence():
     s = snippet("Birinci cümle burada biter. " * 20, 100)
     assert s.endswith(".") and len(s) <= 100
+
+
+def test_title_shards(tmp_path):
+    build(_recs(), tmp_path, shards=8, per_doc_shard=10, k=5)
+    key = title_key("Kara delik")
+    t = json.loads(gzip.open(tmp_path / f"b-{shard_of(key, TITLE_SHARDS):02d}.json.gz", "rt", encoding="utf-8").read())
+    assert t[key] == 0

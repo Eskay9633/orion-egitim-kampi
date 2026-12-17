@@ -116,5 +116,27 @@
    "shards": 256,
    "parca": 135
   }
+ ],
+ "basliklar": [
+  {
+   "metin": "Van Gölü",
+   "anahtar": "van golu"
+  },
+  {
+   "metin": "Atatürk",
+   "anahtar": "ataturk"
+  },
+  {
+   "metin": "Kara delik nedir",
+   "anahtar": "kara delik nedir"
+  },
+  {
+   "metin": "İstanbul'un FETİH tarihi",
+   "anahtar": "istanbul un fetih tarihi"
+  },
+  {
+   "metin": "Işık ve ses",
+   "anahtar": "isik ve ses"
+  }
  ]
 }
