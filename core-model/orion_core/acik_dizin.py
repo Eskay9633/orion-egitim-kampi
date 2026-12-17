@@ -148,7 +148,7 @@ def build(records, out: Path, kaynak: str = "Türkçe Vikipedi", anlik: str = ""
         with gzip.open(out / f"t-{i:03d}.json.gz", "wt", encoding="utf-8") as f:
             json.dump(shard, f, ensure_ascii=False, separators=(",", ":"))
     os.rmdir(tmp)
-    # Yönlendirmeler (2026-12-17): "Atatürk" → "Mustafa Kemal Atatürk"; yalnız hedef dizindeyse ve anahtar boşsa
+    # Yönlendirmeler (2026-12-17): "ABD" → "Amerika Birleşik Devletleri"; yalnız hedef dizindeyse ve anahtar boşsa
     redirected = 0
     for frm, to in (redirects or ()):
         fk, tk = title_key(frm), title_key(to)
@@ -248,6 +248,12 @@ def wiki_redirects(cache: Path) -> list[tuple[str, str]]:
         with gzip.open(p, "rt", encoding="utf-8", errors="replace") as f:
             yield from f
     pairs = list(redirect_pairs(lines(files["page"]), lines(files["redirect"])))
+    if not pairs:  # teşhis: biçim değiştiyse ne geldiğini günlüğe yaz
+        for name, p in files.items():
+            first = next((ln for ln in lines(p) if ln.startswith("INSERT INTO")), None)
+            head = "".join(ln for _, ln in zip(range(3), lines(p)))
+            print(f"teşhis {name}: {p.stat().st_size} bayt; baş: {head[:300]!r}; ilk INSERT: {(first or 'yok')[:400]!r}",
+                  file=sys.stderr)
     for p in files.values():
         p.unlink()
     return pairs
