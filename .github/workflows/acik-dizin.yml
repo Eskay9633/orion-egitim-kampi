@@ -42,6 +42,17 @@ jobs:
           # Her kurulum kendi etiketinde (saatli): canlı kurulum hiç silinmez, gösterge yalnız tam yüklemeden sonra döner
           TAG="acik-dizin-$(date -u +%Y%m%d-%H%M)"
           NOTES="Orion Açık Dizini: $(tr -d '\n' < acik-dizin-out/meta.json). Kaynak: Türkçe Vikipedi (CC BY-SA 4.0); her sonuç Vikipedi bağlantısıyla gösterilir. Yalnız arama içindir, eğitim verisi değildir. Orion Lisansı bu dizine uygulanmaz."
+          # API kotası (depodaki bütün iş akışlarıyla ortak, saatlik): yayına başlamadan yeterli kota bekle
+          kota() {
+            while :; do
+              r=$(gh api rate_limit --jq '.resources.core|"\(.remaining) \(.reset)"') || { sleep 60; continue; }
+              set -- $r
+              [ "$1" -ge "$KOTA" ] && return 0
+              w=$(( $2 - $(date +%s) + 30 )); [ "$w" -lt 60 ] && w=60
+              echo "API kotası $1 (gereken $KOTA); ${w} sn bekleniyor"; sleep "$w"
+            done
+          }
+          KOTA=$(( $(ls acik-dizin-out | wc -l) + 60 )); kota
           gh release create "$TAG" --prerelease --title "Açık Dizin $TAG" --notes "$NOTES"
           # ~750 dosya: API saatlik sınırına takılırsa bekleyip yeniden dener (--clobber yüklenmişi yeniden yazar)
           ls acik-dizin-out/*.json.gz acik-dizin-out/meta.json | split -l 100 - parti-
@@ -49,7 +60,7 @@ jobs:
             ok=0
             for i in 1 2 3 4; do
               if xargs gh release upload "$TAG" --clobber < "$p"; then ok=1; break; fi
-              echo "yükleme kesildi ($p, deneme $i); 15 dk bekleniyor"; sleep 900
+              echo "yükleme kesildi ($p, deneme $i)"; KOTA=150; kota
             done
             [ "$ok" = 1 ] || { echo "yükleme bitmedi; gösterge eski kurulumda kalıyor"; exit 1; }
           done
