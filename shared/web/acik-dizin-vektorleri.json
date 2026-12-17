@@ -1,0 +1,120 @@
+{
+ "metinler": [
+  {
+   "metin": "Kara delik nedir?",
+   "kokler": [
+    "kara",
+    "delik"
+   ]
+  },
+  {
+   "metin": "İstanbul'un FETİH tarihi 1453",
+   "kokler": [
+    "istan",
+    "un",
+    "fetih",
+    "tarih",
+    "1453"
+   ]
+  },
+  {
+   "metin": "Işık hızı saniyede 299.792 km",
+   "kokler": [
+    "isik",
+    "hizi",
+    "saniy",
+    "299",
+    "792",
+    "km"
+   ]
+  },
+  {
+   "metin": "Çağlayan ÖĞRETMENİ şüphesiz üzümü sevdi",
+   "kokler": [
+    "cagla",
+    "ogret",
+    "suphe",
+    "uzumu",
+    "sevdi"
+   ]
+  },
+  {
+   "metin": "The Galatasaray and Fenerbahçe derbisi",
+   "kokler": [
+    "galat",
+    "fener",
+    "derbi"
+   ]
+  },
+  {
+   "metin": "Âşık Veysel, Sivas'ın Şarkışla ilçesinde doğdu",
+   "kokler": [
+    "asik",
+    "veyse",
+    "sivas",
+    "sarki",
+    "ilces",
+    "dogdu"
+   ]
+  },
+  {
+   "metin": "IĞDIR il merkezi",
+   "kokler": [
+    "igdir",
+    "il",
+    "merke"
+   ]
+  },
+  {
+   "metin": "ev_ler-de 2024'te",
+   "kokler": [
+    "ev",
+    "ler",
+    "2024",
+    "te"
+   ]
+  }
+ ],
+ "parcalar": [
+  {
+   "kok": "kara",
+   "shards": 256,
+   "parca": 104
+  },
+  {
+   "kok": "delik",
+   "shards": 256,
+   "parca": 118
+  },
+  {
+   "kok": "istan",
+   "shards": 256,
+   "parca": 104
+  },
+  {
+   "kok": "isik",
+   "shards": 256,
+   "parca": 141
+  },
+  {
+   "kok": "1453",
+   "shards": 256,
+   "parca": 204
+  },
+  {
+   "kok": "agir",
+   "shards": 256,
+   "parca": 110
+  },
+  {
+   "kok": "cagla",
+   "shards": 256,
+   "parca": 233
+  },
+  {
+   "kok": "x",
+   "shards": 256,
+   "parca": 135
+  }
+ ]
+}

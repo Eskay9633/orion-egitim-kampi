@@ -1,0 +1,57 @@
+name: acik-dizin
+
+# Orion Açık Dizini (2026-12-17; sahibin onayı, vizyon üçlüsü A): Türkçe Vikipedi'den (CC BY-SA 4.0) parçalı statik
+# arama dizini kurar (core-model/orion_core/acik_dizin.py). Telefon dizini indirmez; soru anında yalnız gereken parçaları
+# okur (orion-core/web/OpenIndex.kt). Her kurulum kendi etiketli Release'ine konur (acik-dizin-YYYYMMDD), en son
+# "acik-dizin" Release'indeki guncel.json yeni etikete çevrilir: yarım yüklenmiş dizin telefona hiç görünmez.
+# Eğitim verisi DEĞİLDİR (yalnız arama). Haftada bir, dizin kodu değişince ya da elle.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['core-model/orion_core/acik_dizin.py', '.github/workflows/acik-dizin.yml']
+  schedule:
+    - cron: '17 3 * * 0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: acik-dizin
+  cancel-in-progress: false
+
+jobs:
+  kur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Kurulum
+        run: pip install pyarrow
+      - name: Kur
+        working-directory: core-model
+        run: python -m orion_core.acik_dizin ../acik-dizin-out
+      - name: Yayınla
+        run: |
+          set -euo pipefail
+          TAG="acik-dizin-$(date -u +%Y%m%d)"
+          NOTES="Orion Açık Dizini: $(tr -d '\n' < acik-dizin-out/meta.json). Kaynak: Türkçe Vikipedi (CC BY-SA 4.0); her sonuç Vikipedi bağlantısıyla gösterilir. Yalnız arama içindir, eğitim verisi değildir. Orion Lisansı bu dizine uygulanmaz."
+          gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" --cleanup-tag -y
+          gh release create "$TAG" --prerelease --title "Açık Dizin $TAG" --notes "$NOTES"
+          ls acik-dizin-out/*.json.gz acik-dizin-out/meta.json | xargs -n 100 gh release upload "$TAG" --clobber
+          python3 - "$TAG" <<'PY'
+          import json, sys
+          meta = json.load(open("acik-dizin-out/meta.json"))
+          json.dump({"tag": sys.argv[1], "meta": meta}, open("guncel.json", "w"), ensure_ascii=False)
+          PY
+          gh release view acik-dizin >/dev/null 2>&1 || gh release create acik-dizin --prerelease --title "Açık Dizin (gösterge)" --notes "Telefon buradaki guncel.json'u okur; parçalar etiketli sürümdedir."
+          gh release upload acik-dizin guncel.json --clobber
+          # eski kurulumlar: en yeni ikisi kalır
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' | grep -E '^acik-dizin-[0-9]{8}$' | sort -r | tail -n +3 | while read -r t; do
+            gh release delete "$t" --cleanup-tag -y || true
+          done
