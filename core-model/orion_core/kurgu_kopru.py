@@ -15,8 +15,10 @@ Sınav: bu satırlar eğitim tohumundandır; öz sınav köprü sorularını aja
 """
 from __future__ import annotations
 
+import json
 import random
 import re
+from functools import lru_cache
 
 from . import kopru, motor_hakem
 from .dialogs import clean_pair
@@ -119,6 +121,89 @@ def takip_row(r: dict, g: random.Random) -> dict | None:
     return _row(line, [(q, a)], f"kopru-takip-{k}")
 
 
+# 2026-12-18 (O6 karnesi: köprü Zoe 0/36, Vera 0/81, David 0/63, Mike 0,28, Sophia 0,38, Lexi 0,44). Kök neden: bu
+# ajanların sınav söyleyiş listeleri küçük; motor hakemi eğitim satırından sınav söyleyişlerini attığı için Zoe'ye 0,
+# Vera'ya 19, David'e 12 satır kalıyordu (Chloe 300). İş satırı için motor cevabı gerekmez (yalnız söyleyiş + komut), bu
+# yüzden burada sınavda OLMAYAN söyleyişler parçalardan kurulur; sınav söyleyişiyle aynı olan atılır (test bağlar).
+_PRE = ["", "Orion, ", "lütfen ", "bir bakar mısın, ", "acele yok ama ", "şimdi "]
+_POST = ["", " lütfen", " bakalım", ", teşekkürler", " rica etsem"]
+EK = {
+    "zoe": [("msg.inbox", {"waiting": True}, ["kimlere cevap borçluyum", "yanıt bekleyen var mı mesajlarda", "mesajlarda bana dönüş bekleyenler",
+                                              "hangi mesajlara cevap vermedim", "cevaplamadığım yazışmalar", "bekleyen mesaj listesi",
+                                              "kimler yanıt bekliyor", "cevapsız mesajlarımı listele", "yazıp cevap alamayanlar kim",
+                                              "henüz dönmediğim kişiler kim", "okunup cevaplanmamış mesajlar"]),
+            ("msg.inbox", None, ["{ad} ne yazmış", "{ad} mesajlarına bak", "{ad} ile yazışmamı göster", "{ad} bana yazdı mı",
+                                 "{ad} son mesajı ne"])],
+    "vera": [("news.digest", "topic", ["{k} gündemi ne", "{k} tarafında ne oldu", "{k} ile ilgili yeni ne var", "son {k} gelişmeleri",
+                                       "{k} haber derlemesi yap", "{k} konusunda bugün neler oldu", "{k} başlıklarını çıkar",
+                                       "{k} için kısa bülten", "{k} dünyasından haber var mı"])],
+    "david": [("self.advise", {}, ["gelişmen için önerin var mı", "kendini nasıl iyileştirirsin", "nerelerde zayıfsın, ne yapmalı",
+                                   "eksiklerin neler, nasıl kapanır", "kendine dönüp bak, neyi geliştirmeli", "zayıf olduğun konular hangileri",
+                                   "daha iyi olman için plan çıkar", "seni geliştirmek için ne yapalım"]),
+              ("self.status", {}, ["hangi sürümle çalışıyorsun", "beyinlerin hangi sürümde", "durum özetini ver", "kendi sağlık raporun ne",
+                                   "yüklü sürüm hangisi", "şu anki durumunu söyle", "sürüm ve model bilgin ne"])],
+    "mike": [("work.digest", "hour", ["iş özetini her gün {h}:00'de at", "saat {h}'de bana günlük iş özeti gelsin",
+                                      "günlük iş raporunu {h}'e kur", "her gün saat {h} iş özeti"]),
+             ("work.digest", {"action": "off"}, ["iş özetini artık gönderme", "günlük iş raporunu kapat", "iş özeti bildirimlerini durdur"]),
+             ("skill.list", {}, ["hangi becerileri öğrendin", "becerilerin listesi ne", "beceri defterinde neler var",
+                                 "kayıtlı beceri var mı", "öğrendiğin işleri say"])],
+    "sophia": [("web.search", "query", ["{q} için internete bak", "{q} webde ne diyor", "internetten {q} hakkında bilgi bul",
+                                        "{q} konusunu internette araştır", "{q} ile ilgili kaynak bul internetten"])],
+    "lexi": [("text.translate", "text", ["'{t}' cümlesini İngilizceye çevir", "şunu İngilizce yap: {t}", "{t} — bunu İngilizceye çevirir misin",
+                                         "'{t}' İngilizcesi ne"])],
+}
+_ADLAR = ["Ayşe", "Mehmet", "Elif", "Zeynep", "Burak", "Selin", "Kemal", "Deniz"]
+_KONU = [("galatasaray", "Galatasaray"), ("f1", "F1"), ("ekonomi", "ekonomi"), ("bilim", "bilim"), ("anime", "anime"),
+         ("basketbol", "basketbol"), ("teknoloji", "teknoloji"), ("sinema", "sinema"), ("hava", "hava durumu"), ("uzay", "uzay")]
+_SORGU = ["deprem çantası", "kompost yapımı", "kış lastiği", "pil ömrü", "zeytin hasadı", "bisiklet zinciri", "kedi maması", "çay demleme"]
+_CEVIRI = ["Yarın sabah görüşelim", "Toplantı ertelendi", "Kargom ne zaman gelir", "Bu akşam evde olacağım", "Teşekkür ederim"]
+
+
+@lru_cache(maxsize=1)
+def _sinav_srcs() -> frozenset:
+    p = motor_hakem.EXAM
+    if not p.exists():
+        return frozenset()
+    return frozenset(json.loads(x).get("src", "") for x in p.read_text(encoding="utf-8").splitlines() if x.strip())
+
+
+def ek_is_rows(g: random.Random, n: int = 24) -> list[dict]:
+    """Az temsil edilen ajanlara sınavda olmayan söyleyişle 'İş:' satırı (kopru-is-<ajan>)"""
+    exam, out = _sinav_srcs(), []
+    agents = sorted(EK)
+    for i in range(n * 3):
+        if len(out) >= n:
+            break
+        ag = agents[i % len(agents)]
+        cmd, how, tpls = g.choice(EK[ag])
+        t = g.choice(tpls)
+        if how == "topic":
+            k, ad = g.choice(_KONU)
+            core, args = t.format(k=ad), {"topic": k}
+        elif how == "hour":
+            h = g.randint(6, 22)
+            core, args = t.format(h=h), {"action": "on", "hour": h}
+        elif how == "query":
+            q = g.choice(_SORGU)
+            core, args = t.format(q=q), {"query": q, "n": 5}
+        elif how == "text":
+            x = g.choice(_CEVIRI)
+            core, args = t.format(t=x), {"text": x, "to": "en"}
+        elif how is None:
+            a = g.choice(_ADLAR)
+            core, args = t.format(ad=a), {"contact": a}
+        else:
+            core, args = t, dict(how)
+        src = (g.choice(_PRE) + core + g.choice(_POST)).strip()
+        src = src[:1].upper() + src[1:] if src[:1].islower() and g.random() < 0.4 else src
+        if src in exam or core in exam:
+            continue
+        row = is_row({"agent": ag, "src": src, "cmd": cmd, "gold": {"args": args}})
+        if row:
+            out.append(row)
+    return out
+
+
 def kopru_rows(d: dict, rng: random.Random | None = None, n: int = 120) -> list[dict]:
     """2026-12-13 (O5 karnesi): ilçe başına 48 → 120 kaynak; pay motor %30, iş %50, takip %20 (önceden iş ~%33 ve
     kutu satırları iş payından düşüyordu). Havuzda benzersiz iş satırı ~800'den ~2000'e çıkar."""
@@ -130,4 +215,5 @@ def kopru_rows(d: dict, rng: random.Random | None = None, n: int = 120) -> list[
     out: list[dict] = [x for x in (motor_row(r) for r in src[:a]) if x]
     out += [x for x in (is_row(r) for r in src[a:b]) if x]
     out += [x for x in (takip_row(r, g) for r in src[b:]) if x]
+    out += ek_is_rows(g)  # 2026-12-18 O6 karnesi: Zoe/Vera/David/Mike/Sophia/Lexi köprü söyleyişleri
     return out
