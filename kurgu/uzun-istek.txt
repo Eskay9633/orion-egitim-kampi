@@ -22,3 +22,4 @@
 2026-12-18 01:39 UTC: O6 karnesi düzeltmesi (81210fa) ile uzun koşu → O7
 2026-12-18 16:35 UTC: O7 karnesi düzeltmesi (Jarvis ac7504d: David öz soruları ×3, Mike skill.list) + O7 çarpanı ile uzun koşu → O8
 2026-12-18 19:22 UTC: kalıp çeşitliliği + bakış açıları + ajan başına problem ve köprülü ortak zincirler (Jarvis 593c4bb; David düzeltmesi de içinde) → O8
+2026-12-18 20:49 UTC: gerçeklik paketi (Jarvis 88fe33c: dağınık konuşma, TÜFE/mevsim oranları; kalıp/problem paketi ve David düzeltmesi de içinde) → O8

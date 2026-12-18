@@ -53,6 +53,7 @@ from .kurgu_orgut import orgut_rows
 from .kurgu_buyume import buyume_rows
 from .kurgu_koy import koy_rows
 from .kurgu_kasaba3 import kasaba3_rows
+from .kurgu_gercek import daginik_rows, derlem_rows, oran_rows
 from .kurgu_hayat import hayat_rows
 from .kurgu_kopru import kopru_rows
 from .kurgu_yazim import uygula as yazim_uygula
@@ -105,6 +106,8 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # 2026-12-11 ilçe örgütleri (kurgu_orgut.py): kooperatif, meclis, kulüp, aile birliği (ortak problem) ve
                 # tehdit örgütlerine karşı savunma (bilgi toplama, uydurma iddia, sahte kalabalık; Orion yalnız savunur)
                 "orgut": 0.04,
+                # 2026-12-18 gerçeklik paketi (kurgu_gercek.py; sahibin kararı): dağınık konuşma, gerçek oranlar (TÜFE, mevsim)
+                "daginik": 0.04, "oran": 0.03,
                 # 2026-12-11 şehir büyüyor (kurgu_buyume.py): Yenimahalle nüfusu, su, okul, otobüs, meclis önceliği
                 "buyume": 0.03,
                 # 2026-12-13 hayat paketi 1 (kurgu_koy.py; sahibin kararı): beş köy, köydeki işler ajan motorlarıyla
@@ -759,6 +762,9 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += buyume_rows(d)  # şehir büyüyor: Yenimahalle'nin nüfus, su, okul, otobüs, bütçe işleri
             rows += koy_rows(d)  # hayat paketi: beş köy (dağ, ova, sahil, bahçe, orman); hasat, süt, minibüs, imece, ilaç
             rows += orgut_rows(d)  # örgütler: kooperatif, meclis, kulüp, aile birliği; tehdit örgütlerine karşı savunma
+            rows += daginik_rows(d)  # gerçeklik 1: araya giren söz, yanlış hatırlama, belirsiz gösterme, iki istek
+            rows += oran_rows(d)  # gerçeklik 2: TÜİK TÜFE ile fiyat/kira/maaş hesabı, mevsim ortalaması (doğrulanmadı)
+    rows += derlem_rows()  # gerçeklik 3: Orion Derlemi cümleleri → İş satırı (varsayılan kapalı: ORION_DERLEM_SORU=1)
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
     # 2026-12-10: gerçek kullanıcı yazımı (slm, nbr, Türkçe harfsiz klavye, harf kayması); yalnız kullanıcı turları
     return yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")

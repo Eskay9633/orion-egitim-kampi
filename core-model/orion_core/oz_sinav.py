@@ -57,6 +57,8 @@ ALAN_AJAN = {
     # Kasaba 1/2 aileleri
     "matematik": "chloe", "yarisma": "lexi", "tv": "lexi", "arsiv": "lexi", "turizm": "sophia", "adliye": "mike",
     # Kasaba 2.6 (2026-12-06)
+    # Gerçeklik paketi (2026-12-18): dağınık konuşma Emma'nın, gerçek oranla hesap Chloe'nin alanı
+    "daginik": "emma", "oran": "chloe",
     "zincir": "chloe", "ticaret": "chloe", "ozduzelt": "chloe", "uzlasma": "mike", "donem": "emma", "yerinde": "sophia",
     # 2026-12-10: Kasaba Ağı (arama) Sophia'nın, Kasaba Taşları Jack'in (oyun atölyesi), Büyük Yarışma Lexi'nin (yarışma)
     "ag": "sophia", "tas": "jack", "buyuk": "lexi",
