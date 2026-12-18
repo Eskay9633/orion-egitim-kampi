@@ -19,6 +19,7 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from . import yeni_bakis
 from .sinav_salonu import karne, score
 
 AJANLAR = ("chloe", "luna", "maya", "grace", "emma", "david", "mike", "leo", "nora", "iris", "jack", "zoe", "vera", "lexi",
@@ -245,7 +246,9 @@ def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -
     carp, weak = carpanlar(alan, ajan)
     return {"soru": len(items), "toplam": toplam, "alan": alan, "ajan": ajan, "bolum": bolum_karnesi(items, answers),
             "en_zayif": weak, "carpan": carp,
-            "tur": (tk := tur_karnesi(items, answers)), "tur_carpan": tur_carpanlari(tk), "cevaplar": log}
+            "tur": (tk := tur_karnesi(items, answers)), "tur_carpan": tur_carpanlari(tk), "cevaplar": log,
+            # 2026-12-18 (sahibin kararı): çapa (eski biçim, O1–O7 kıyası) ve yeni bakış (eğitimde olmayan biçim) ayrı
+            "bakis": yeni_bakis.karne(items, answers)}
 
 
 def hata_turu(it: dict, a: str) -> str | None:
@@ -337,7 +340,7 @@ def run(items: list[dict], answer, minutes: float, seed: int = 7, ordered: bool 
         asked.append(it)
         answers.append(a)
         log.append({"tur": it["tur"], "soru": it["soru"], "bilgi": it.get("bilgi"), "cevap": a, "altin": it["altin"],
-                    "puan": round(score(it, a), 3)})
+                    "puan": round(score(it, a), 3), "bakis": it.get("bakis", "capa")})
     return sonuc(asked, answers, len(items), log)
 
 
@@ -362,8 +365,10 @@ def main(argv: list[str] | None = None) -> None:
         ap.add_argument("out")
         ap.add_argument("--per-agent", type=int, default=PER_AGENT)
         ap.add_argument("--seed", type=int, default=7)
+        ap.add_argument("--yeni-pay", type=float, default=yeni_bakis.YENI_PAY, help="yeni bakışa çevrilen pay (0: hepsi çapa)")
         a = ap.parse_args(argv[1:])
-        items = ajan_sinavi(_jsonl(a.salon), kopru_items(_jsonl(a.motor)), a.per_agent, a.seed)
+        items = yeni_bakis.uygula(ajan_sinavi(_jsonl(a.salon), kopru_items(_jsonl(a.motor)), a.per_agent, a.seed), a.seed,
+                                  a.yeni_pay)
         Path(a.out).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in items), encoding="utf-8")
         print(json.dumps({ag: dict(Counter(bolum_of(x) for x in items if x["ajan"] == ag)) for ag in AJANLAR},
                          ensure_ascii=False))
@@ -377,6 +382,7 @@ def main(argv: list[str] | None = None) -> None:
         res = birlestir([json.loads(Path(p).read_text(encoding="utf-8")) for p in a.parts], _jsonl(a.items))
         _yaz(res, Path(a.out))
         print(json.dumps({k: res[k] for k in ("soru", "toplam", "en_zayif", "ajan", "bolum")}, ensure_ascii=False))
+        print(json.dumps({"bakis": res["bakis"]["genel"], "tip": res["bakis"]["tip"]}, ensure_ascii=False))
         return
     ap = argparse.ArgumentParser(description="Öz sınav: sohbet modeli Sınav Salonu'nda; alan/ajan karnesi ve aile çarpanı")
     ap.add_argument("items", help="sinav_salonu ya da 'kur' çıktısı (.jsonl)")
