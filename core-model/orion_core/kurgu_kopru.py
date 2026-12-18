@@ -137,16 +137,30 @@ EK = {
     "vera": [("news.digest", "topic", ["{k} gündemi ne", "{k} tarafında ne oldu", "{k} ile ilgili yeni ne var", "son {k} gelişmeleri",
                                        "{k} haber derlemesi yap", "{k} konusunda bugün neler oldu", "{k} başlıklarını çıkar",
                                        "{k} için kısa bülten", "{k} dünyasından haber var mı"])],
+    # 2026-12-18 (O7 karnesi: David köprüsü 0,03; "ne durumdasın / nasıl gelişirsin" kimlik cevabına kayıyordu): öz soru
+    # söyleyişleri çoğaldı; ipucu sözcükleri (sürüm, beyin, gelişim, zayıf, eksik, durum, aşama) çeşitli kalıplarla geçer.
     "david": [("self.advise", {}, ["gelişmen için önerin var mı", "kendini nasıl iyileştirirsin", "nerelerde zayıfsın, ne yapmalı",
                                    "eksiklerin neler, nasıl kapanır", "kendine dönüp bak, neyi geliştirmeli", "zayıf olduğun konular hangileri",
-                                   "daha iyi olman için plan çıkar", "seni geliştirmek için ne yapalım"]),
+                                   "daha iyi olman için plan çıkar", "seni geliştirmek için ne yapalım", "hangi yönlerin gelişmeli",
+                                   "zayıf taraflarını ve çarelerini anlat", "kendi eksiklerini değerlendir", "seni ne güçlendirir",
+                                   "gelişme önerilerini sırala", "kendine bir iyileştirme listesi yap", "neyi daha iyi yapabilirsin",
+                                   "takıldığın yerler neler, nasıl aşarsın", "kendine not ver, nerede geliştirmelisin",
+                                   "gelişim önerin ne olur", "zayıf noktaların için ne öneriyorsun", "nasıl daha güçlü olursun",
+                                   "kendini ilerletmek için ne lazım", "eksik yanlarını nasıl düzeltirsin"]),
               ("self.status", {}, ["hangi sürümle çalışıyorsun", "beyinlerin hangi sürümde", "durum özetini ver", "kendi sağlık raporun ne",
-                                   "yüklü sürüm hangisi", "şu anki durumunu söyle", "sürüm ve model bilgin ne"])],
+                                   "yüklü sürüm hangisi", "şu anki durumunu söyle", "sürüm ve model bilgin ne", "durum raporu ver",
+                                   "şu an ne durumdasın, sürümün ne", "gelişimin hangi noktada", "gelişim aşamanı söyle",
+                                   "beyin durumunu kontrol et", "kendi durumuna bak", "sürüm numaran kaç", "kaçıncı sürümdesin",
+                                   "modellerin güncel mi", "kendi durum ekranını aç", "şu anki gelişim durumun ne",
+                                   "beyinlerin sağlıklı mı, sürüm ne", "kendini bir kontrol et", "durumunu özetle",
+                                   "hangi aşamadasın şu an"])],
     "mike": [("work.digest", "hour", ["iş özetini her gün {h}:00'de at", "saat {h}'de bana günlük iş özeti gelsin",
                                       "günlük iş raporunu {h}'e kur", "her gün saat {h} iş özeti"]),
              ("work.digest", {"action": "off"}, ["iş özetini artık gönderme", "günlük iş raporunu kapat", "iş özeti bildirimlerini durdur"]),
              ("skill.list", {}, ["hangi becerileri öğrendin", "becerilerin listesi ne", "beceri defterinde neler var",
-                                 "kayıtlı beceri var mı", "öğrendiğin işleri say"])],
+                                 "kayıtlı beceri var mı", "öğrendiğin işleri say", "beceri listeni aç", "becerilerini sırala",
+                                 "beceri defterini göster", "hangi becerileri biliyorsun", "kayıtlı becerilerini say",
+                                 "bildiğin beceriler hangileri", "beceri kayıtlarını listele"])],
     "sophia": [("web.search", "query", ["{q} için internete bak", "{q} webde ne diyor", "internetten {q} hakkında bilgi bul",
                                         "{q} konusunu internette araştır", "{q} ile ilgili kaynak bul internetten"])],
     "lexi": [("text.translate", "text", ["'{t}' cümlesini İngilizceye çevir", "şunu İngilizce yap: {t}", "{t} — bunu İngilizceye çevirir misin",
@@ -167,10 +181,14 @@ def _sinav_srcs() -> frozenset:
     return frozenset(json.loads(x).get("src", "") for x in p.read_text(encoding="utf-8").splitlines() if x.strip())
 
 
-def ek_is_rows(g: random.Random, n: int = 24) -> list[dict]:
+# O7 karnesi: David (öz sorular kimlik cevabıyla yarışıyor) ×3, Mike (skill.list 0,12) ×2 pay alır
+EK_PAY = {"david": 3, "mike": 2}
+
+
+def ek_is_rows(g: random.Random, n: int = 36) -> list[dict]:
     """Az temsil edilen ajanlara sınavda olmayan söyleyişle 'İş:' satırı (kopru-is-<ajan>)"""
     exam, out = _sinav_srcs(), []
-    agents = sorted(EK)
+    agents = [a for a in sorted(EK) for _ in range(EK_PAY.get(a, 1))]
     for i in range(n * 3):
         if len(out) >= n:
             break
