@@ -1,4 +1,5 @@
-1797511001
+1797576677
+2026-12-18 06:51 UTC: Oturum 7: O6 karnesi + düzeltme (köprü ek_is_rows) + uzun koşu 50203055432 tamam (toplam 200 000, kopru 5226). Eğitim 300 dk (sahibin kararı: kota 7 sa 40 dk bitmeden O7 bugün bitsin)
 2026-12-17 12:3x UTC: Oturum 6 (yeniden): 2026-12-14 isteği 'Hedefe ulaşıldı' (hedef 79000 O5'te dolmuştu) diye oturum açmadı; hedef 84000 (süre 420 dk sınırlar)
 2026-12-14 23:1x UTC: Oturum 6: karne + düzeltme (beş köy, köprü İş satırı) + uzun koşu 49350813603 tamam (toplam 200 000, koy 6349, kopru-is 1998)
 2026-12-13 02:1x UTC: Oturum 5: karne + düzeltme + uzun koşu 49024435076 tamam; hazır veri 49053674071 (tokenizer 16384, 7e31ea1b); pencere 1024; hız ölçümü açık
