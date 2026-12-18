@@ -222,9 +222,9 @@ def ek_is_rows(g: random.Random, n: int = 36) -> list[dict]:
     return out
 
 
-def kopru_rows(d: dict, rng: random.Random | None = None, n: int = 120) -> list[dict]:
+def kopru_rows(d: dict, rng: random.Random | None = None, n: int = 160) -> list[dict]:
     """2026-12-13 (O5 karnesi): ilçe başına 48 → 120 kaynak; pay motor %30, iş %50, takip %20 (önceden iş ~%33 ve
-    kutu satırları iş payından düşüyordu). Havuzda benzersiz iş satırı ~800'den ~2000'e çıkar."""
+    kutu satırları iş payından düşüyordu). Havuzda benzersiz iş satırı ~800'den ~2000'e çıkar. 2026-12-18: 120 → 160."""
     g = random.Random(f"{d['seed']}-kopru")
     src = motor_hakem.sample(g, n)
     if not src:

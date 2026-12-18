@@ -96,10 +96,12 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # ajan ofisleri (kurgu_ofis.py) ve Kasaba 3 (kurgu_kasaba3.py): deprem, takım, hata avı, lig, yıllar, şehir
                 "ofis": 0.06, "deprem": 0.02, "takim": 0.02, "hataavi": 0.02, "yillar": 0.02, "sehir": 0.03,
                 # 2026-12-10 köprü (kurgu_kopru.py): motor-<ajan> cevabı telefonun gerçek motoru yazdı (motor hakemi)
-                "motor": 0.05, "kopru": 0.07, "hayat": 0.03,  # 2026-12-13 köprü 0,04 → 0,07 (O5: sınavın üçte biri köprü)
+                "motor": 0.05, "kopru": 0.09, "hayat": 0.03,  # 2026-12-13 köprü 0,04 → 0,07 (O5: sınavın üçte biri köprü); 2026-12-18 → 0,09
                 # 2026-12-11 problem çözme (kurgu_problem.py; sahibin isteği): ajan kendi alanında, kendi motoruyla plan,
                 # eksik bilgi, kısıtlı karar, hata bulma, motor sonucunu tartma; ortak: iki ajan motoru zincirleme
-                "problem": 0.06, "ortak": 0.05,
+                # 2026-12-18 (sahibin isteği: "ajan başına problem ve köprü problemleri artmalı"): problem 0,06 → 0,09,
+                # ortak 0,05 → 0,07 (15 zincir; O6 setinde problem ailesi 12 000 satırda sınıra dayanmıştı)
+                "problem": 0.09, "ortak": 0.07,
                 # 2026-12-11 ilçe örgütleri (kurgu_orgut.py): kooperatif, meclis, kulüp, aile birliği (ortak problem) ve
                 # tehdit örgütlerine karşı savunma (bilgi toplama, uydurma iddia, sahte kalabalık; Orion yalnız savunur)
                 "orgut": 0.04,

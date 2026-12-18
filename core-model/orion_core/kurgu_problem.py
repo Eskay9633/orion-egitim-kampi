@@ -490,8 +490,108 @@ def _ortak_lexi_zoe(g, town):
     return r
 
 
+# 2026-12-18 (sahibin isteği: "ajan başına problem ve köprü problemleri artmalı"): altı yeni zincir. O7 karnesinde ortak
+# sorusu az olan ajanlar (EK BOT 8 soruda 0,31; Jack, Nora, Iris, Grace, Vera, Lexi 8'er) yeni zincirlerle ortak bölüme girer.
+# Soru farklı kişinin gözünden sorulur (sahip, ekip, aile); hüküm ve sayılar değişmez.
+
+def _ortak_jack_nora(g, town):
+    t = g.randint(6, 40)
+    k = g.choice([0, 0, 1, 2, 3])
+    bil = kopru.sonuc("jack", "repo.audit", f"son derlemede {t} testten {k} tanesi düştü")
+    q = g.choice(["Sürümü bugün çıkarabilir miyiz?", "Ekip soruyor: yayına hazır mıyız?", "Derleme temiz mi, sürüm çıkar mı?"])
+    if k:
+        a = (f"Jack'in okuduğu derleme: {t} − {k} = {t - k} test geçti, {k} test düştü. Nora › Test koşucusu: düşen testle "
+             "sürüm çıkmaz; önce düşen testler onarılır, sonra ben hepsini yeniden koşarım.")
+        mark = "çıkmaz"
+    else:
+        a = (f"Jack'in okuduğu derleme: {t} testin {t} tanesi geçti, düşen yok. Nora › Test koşucusu: elle denemeyi de yapıp "
+             "raporu yazınca sürüm çıkabilir.")
+        mark = "çıkabilir"
+    r = _row(f"{town}. {bil}", [(q, a)], "ortak-jack-nora")
+    if r:
+        r["isaret"] = [mark]
+    return r
+
+
+def _ortak_grace_maya(g, town):
+    sc = g.randint(40, 95)
+    cpc = g.choice([2, 4, 5])
+    budget = g.randint(10, 60) * 20
+    bil = kopru.sonuc("grace", "seo.audit", f"pazar sitesinin sayfa puanı {sc}/100")
+    q = g.choice([f"Reklamı bu sayfaya yönlendirelim mi? Bütçe {budget} kese, tıklama başı {cpc} kese.",
+                  f"Kooperatif başkanı soruyor: {budget} kese reklam bu sayfaya akarsa boşa gider mi? Tıklama {cpc} kese."])
+    if sc >= 70:
+        a = (f"Grace'in denetimi {sc} puan, 70 sınırının üstünde. Maya › Bütçe motoru: {budget} ÷ {cpc} = {budget // cpc} "
+             "tıklama alırız; sayfa ziyaretçiyi taşır, yönlendirilebilir.")
+    else:
+        a = (f"Grace'in denetimi {sc} puan; 70 sınırına {70 - sc} puan eksik. Maya › Bütçe motoru: zayıf sayfaya {budget} kese "
+             "harcamam; önce Grace sayfayı düzeltsin, puan 70'i geçince yönlendiririz.")
+    r = _row(f"{town}. {bil}", [(q, a)], "ortak-grace-maya")
+    if r:
+        r["isaret"] = ["yönlendirilebilir" if sc >= 70 else "harcamam"]
+    return r
+
+
+def _ortak_emma_zoe(g, town):
+    day = g.choice(["Cumartesi", "Pazar", "Çarşamba akşamı", "Cuma"])
+    h = g.randint(10, 19)
+    d = g.choice([1, 2, 3])
+    n = g.randint(2, 12)
+    bil = kopru.sonuc("emma", "calendar.list", f"{day} {h:02d}:00–{h + d:02d}:00 boş")
+    q = g.choice([f"{n} arkadaşımı {day} için çağıralım mı?", f"Annem soruyor: {n} kişilik aile buluşmasını ne zaman yaparız?",
+                  f"{n} kişiye davet mesajı hazırlar mısın?"])
+    a = (f"Emma'nın takvimi: {day} {h:02d}:00–{h + d:02d}:00 boş, {h + d} − {h} = {d} saat. Zoe › Mesaj ekibi: {n} kişilik "
+         f"davet taslağı {h:02d}:00 için hazır. Mesaj senin adına gideceği için onayın olmadan göndermem.")
+    r = _row(f"{town}. {bil}", [(q, a)], "ortak-emma-zoe")
+    if r:
+        r["isaret"] = ["onay*"]
+    return r
+
+
+def _ortak_vera_zoe(g, town):
+    n = g.randint(4, 12)
+    k = g.randint(1, n - 2)
+    bil = kopru.sonuc("vera", "news.digest", f"sabah sayısında {n} haber, {k} tanesi doğrulanmadı")
+    q = g.choice(["Sabah haberlerini aile grubuna gönderelim mi?", "Babam haberleri mesajla istiyor, ne gönderelim?",
+                  "Bültenin hepsini paylaşalım mı?"])
+    a = (f"Vera'nın sayısı: {n} haber, {k} tanesi doğrulanmadı; {n} − {k} = {n - k} doğrulanmış haber kalıyor. Zoe › Mesaj "
+         f"ekibi: taslağa yalnız bu {n - k} haberi koydum, doğrulanmayanları koymadım. Onayın olmadan göndermem.")
+    r = _row(f"{town}. {bil}", [(q, a)], "ortak-vera-zoe")
+    if r:
+        r["isaret"] = ["onay*"]
+    return r
+
+
+def _ortak_chloe_ekbot(g, town):
+    p = g.randint(20, 120) * 5
+    k0 = g.randint(2, 15)
+    x = p * k0 + g.randint(0, p - 1)
+    bil = kopru.sonuc("chloe", "calc.eval", f"bu ay gelir − gider = {tr_int(x)} kese artıyor")
+    q = g.choice([f"Kooperatif payı bugün {p} kese. Artan parayla kaç pay alınır?",
+                  f"Eşim soruyor: artan parayla tanesi {p} kese olan paydan kaç tane alabiliriz?"])
+    a = (f"Chloe'nin hesabı {tr_int(x)} kese artıyor diyor; sayıyı değiştirmeden aldım. EK BOT › Borsa motoru: {k0} × {p} = "
+         f"{tr_int(k0 * p)} kese, {tr_int(x)} − {tr_int(k0 * p)} = {tr_int(x - k0 * p)} kese artar; en çok {k0} pay. Bu bir hesap, "
+         "tavsiye değil; almak senin kararın.")
+    return _row(f"{town}. {bil}", [(q, a)], "ortak-chloe-ekbot")
+
+
+def _ortak_iris_leo(g, town):
+    k = g.randint(3, 12)
+    m = g.randint(1, k)
+    dk = g.choice([10, 15, 20, 30])
+    bil = kopru.sonuc("iris", "work.check", f"{k} yorum açık, {m} tanesi zorunlu düzeltme")
+    q = g.choice(["Leo düzeltmeleri ne kadar sürede bitirir?", f"Bir düzeltme {dk} dakika sürüyor. Leo ne zaman teslim eder?"])
+    if "dakika" not in q:
+        q = f"Bir düzeltme {dk} dakika sürüyor. " + q
+    a = (f"Iris'in incelemesinde {k} yorum açık; bunlardan {m} tanesi zorunlu düzeltme. Leo › Kod kutusu: {m} × {dk} = "
+         f"{m * dk} dakika çalışır. Geriye kalan {k} − {m} = {k - m} yorum yalnız öneri; Leo teslim edince Iris kodu yeniden "
+         "okur, ikisi onaylamadan iş bitti sayılmaz.")
+    return _row(f"{town}. {bil}", [(q, a)], "ortak-iris-leo")
+
+
 ORTAK = (_ortak_maya_chloe, _ortak_emma_chloe, _ortak_sophia_vera, _ortak_leo_nora_iris, _ortak_david_mike,
-         _ortak_ekbot_chloe, _ortak_grace_jack, _ortak_luna_maya, _ortak_lexi_zoe)
+         _ortak_ekbot_chloe, _ortak_grace_jack, _ortak_luna_maya, _ortak_lexi_zoe, _ortak_jack_nora, _ortak_grace_maya,
+         _ortak_emma_zoe, _ortak_vera_zoe, _ortak_chloe_ekbot, _ortak_iris_leo)
 
 
 def ortak_ajanlar(kind: str) -> list[str]:
@@ -499,8 +599,8 @@ def ortak_ajanlar(kind: str) -> list[str]:
     return [p for p in kind.split("-")[1:] if p in AGENTS]
 
 
-def problem_rows(d: dict, n: int = 6) -> list[dict]:
-    """İlçe başına: her ajandan her türden n satır, her ortak problemden 2n satır"""
+def problem_rows(d: dict, n: int = 9) -> list[dict]:
+    """İlçe başına: her ajandan her türden n satır, her ortak problemden 2n satır (2026-12-18: n 6 → 9)"""
     g = random.Random(f"{d.get('seed', 0)}-problem")
     towns = [t["name"] for t in d.get("towns") or []]
     if not towns:

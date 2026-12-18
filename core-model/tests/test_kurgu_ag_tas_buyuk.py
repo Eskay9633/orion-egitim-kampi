@@ -149,3 +149,24 @@ def test_ofis_and_kasaba3():
         it = item_of(r)
         if it:
             assert score(it, it["altin"]) == 1.0, (r["kind"], it)
+
+
+def test_kasaba3_families_have_many_answer_patterns_and_clean_arithmetic():
+    """2026-12-18 (sahibin isteği: kalıpları geliştir, farklı bakış açıları): eski kurguda yıllar 1, takım ve hata avı 2,
+    şehir 7 cevap kalıbıydı. Aynı durum farklı kişinin gözünden sorulur; hesap denetimi temiz kalmalı."""
+    from orion_core.cesitlilik import report
+    from orion_core.kurgu_kasaba3 import kasaba3_rows
+    from orion_core.veri_denetim import kusur
+    rows = [r for s in range(12) for r in kasaba3_rows({"seed": s, "towns": [{"name": "Şafak"}, {"name": "Yalı"}]}, n=120)]
+    rep = report(rows)
+    for fam, least in (("yillar", 8), ("takim", 8), ("hataavi", 15), ("sehir", 10)):
+        assert rep[fam]["kalip"] >= least and rep[fam]["en_sik_pay"] < 0.35, (fam, rep[fam])
+    assert not [r["kind"] for r in rows if kusur(r)]
+    kinds = {r["kind"] for r in rows}
+    assert {"yillar-duzelt", "yillar-satici", "yillar-yok", "takim-takvim", "hataavi-eczane", "hataavi-tarih",
+            "sehir-indirim", "sehir-secim"} <= kinds
+    asks = {r["turns"][0][0].split(".")[0] for r in rows if r["kind"] == "takim-hata"}
+    assert {"Ben Mike", "Ben Maya", "Ben Chloe"} <= asks  # bakış açısı: aynı hata, üç ayrı soran
+    for r in rows:
+        if r["kind"] == "yillar-yok":
+            assert "uydurmam" in r["turns"][0][1]
