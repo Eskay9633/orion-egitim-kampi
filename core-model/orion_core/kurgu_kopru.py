@@ -131,7 +131,14 @@ EK = {
     "zoe": [("msg.inbox", {"waiting": True}, ["kimlere cevap borçluyum", "yanıt bekleyen var mı mesajlarda", "mesajlarda bana dönüş bekleyenler",
                                               "hangi mesajlara cevap vermedim", "cevaplamadığım yazışmalar", "bekleyen mesaj listesi",
                                               "kimler yanıt bekliyor", "cevapsız mesajlarımı listele", "yazıp cevap alamayanlar kim",
-                                              "henüz dönmediğim kişiler kim", "okunup cevaplanmamış mesajlar"]),
+                                              "henüz dönmediğim kişiler kim", "okunup cevaplanmamış mesajlar",
+                                              # 2026-12-19 (O8 karnesi: Zoe köprü 0,53; msg.inbox bekleyen 15 kaçak)
+                                              "cevap sırası bende olan mesajlar", "geri dönüş borcum olan kişiler",
+                                              "mesaj kutumda yanıtsız kalanlar", "kimler hâlâ cevabımı bekliyor",
+                                              "dönüş yapmayı unuttuğum mesajlar", "yanıtlamam gereken yazışmalar",
+                                              "bana yazıp bekleyen kimse var mı", "cevabımı bekleyenleri sırala",
+                                              "mesajlarda sıra bende olanlar", "unuttuğum cevaplar var mı",
+                                              "yazıp da cevapsız bıraktığım kim", "bekleyen sohbetlerimi aç"]),
             ("msg.inbox", None, ["{ad} ne yazmış", "{ad} mesajlarına bak", "{ad} ile yazışmamı göster", "{ad} bana yazdı mı",
                                  "{ad} son mesajı ne"])],
     "vera": [("news.digest", "topic", ["{k} gündemi ne", "{k} tarafında ne oldu", "{k} ile ilgili yeni ne var", "son {k} gelişmeleri",
@@ -155,8 +162,15 @@ EK = {
                                    "beyinlerin sağlıklı mı, sürüm ne", "kendini bir kontrol et", "durumunu özetle",
                                    "hangi aşamadasın şu an"])],
     "mike": [("work.digest", "hour", ["iş özetini her gün {h}:00'de at", "saat {h}'de bana günlük iş özeti gelsin",
-                                      "günlük iş raporunu {h}'e kur", "her gün saat {h} iş özeti"]),
-             ("work.digest", {"action": "off"}, ["iş özetini artık gönderme", "günlük iş raporunu kapat", "iş özeti bildirimlerini durdur"]),
+                                      "günlük iş raporunu {h}'e kur", "her gün saat {h} iş özeti",
+                                      "iş özetinin saatini {h}:00 yap", "günlük raporu saat {h}'e çek",
+                                      "iş özetini sabah değil {h}:00'de gönder", "rapor saatini {h} olarak değiştir"]),
+             ("work.digest", {"action": "off"}, ["iş özetini artık gönderme", "günlük iş raporunu kapat", "iş özeti bildirimlerini durdur",
+                                                     # 2026-12-19 (O8: work.digest kapatma 8 kaçak)
+                                                     "iş özetine gerek kalmadı, kes", "günlük rapor gelmesin artık",
+                                                     "iş özeti bildirimini kaldır", "her gün gelen iş özetini bitir",
+                                                     "iş raporu göndermeyi bırak", "günlük özet istemiyorum artık",
+                                                     "iş özetini devre dışı bırak", "rapor bildirimlerini sustur"]),
              ("skill.list", {}, ["hangi becerileri öğrendin", "becerilerin listesi ne", "beceri defterinde neler var",
                                  "kayıtlı beceri var mı", "öğrendiğin işleri say", "beceri listeni aç", "becerilerini sırala",
                                  "beceri defterini göster", "hangi becerileri biliyorsun", "kayıtlı becerilerini say",
@@ -164,13 +178,22 @@ EK = {
     "sophia": [("web.search", "query", ["{q} için internete bak", "{q} webde ne diyor", "internetten {q} hakkında bilgi bul",
                                         "{q} konusunu internette araştır", "{q} ile ilgili kaynak bul internetten"])],
     "lexi": [("text.translate", "text", ["'{t}' cümlesini İngilizceye çevir", "şunu İngilizce yap: {t}", "{t} — bunu İngilizceye çevirir misin",
-                                         "'{t}' İngilizcesi ne"])],
+                                         "'{t}' İngilizcesi ne",
+                                         # 2026-12-19 (O8: Lexi köprü 0,47)
+                                         "{t} İngilizcede nasıl denir", "İngilizceye aktar: {t}", "{t} cümlesinin İngilizce karşılığı",
+                                         "'{t}' lafını İngilizce söyle", "bunu İngilizce yaz: {t}"]),
+             ("text.translate", "text_tr", ["'{t}' Türkçesi ne", "Türkçeye aktar: {t}", "{t} — Türkçe ne demek",
+                                            "şunu Türkçe yap: {t}", "'{t}' cümlesini Türkçeye çevir", "{t} Türkçede nasıl denir"])],
 }
 _ADLAR = ["Ayşe", "Mehmet", "Elif", "Zeynep", "Burak", "Selin", "Kemal", "Deniz"]
 _KONU = [("galatasaray", "Galatasaray"), ("f1", "F1"), ("ekonomi", "ekonomi"), ("bilim", "bilim"), ("anime", "anime"),
          ("basketbol", "basketbol"), ("teknoloji", "teknoloji"), ("sinema", "sinema"), ("hava", "hava durumu"), ("uzay", "uzay")]
 _SORGU = ["deprem çantası", "kompost yapımı", "kış lastiği", "pil ömrü", "zeytin hasadı", "bisiklet zinciri", "kedi maması", "çay demleme"]
-_CEVIRI = ["Yarın sabah görüşelim", "Toplantı ertelendi", "Kargom ne zaman gelir", "Bu akşam evde olacağım", "Teşekkür ederim"]
+_CEVIRI = ["Yarın sabah görüşelim", "Toplantı ertelendi", "Kargom ne zaman gelir", "Bu akşam evde olacağım", "Teşekkür ederim",
+           "Kolay gelsin", "Geçmiş olsun", "Biraz geç kalacağım", "Yolum uzun", "Elinize sağlık", "Haber bekliyorum",
+           "Ağzına sağlık", "Hayırlı olsun"]
+_CEVIRI_EN = ["See you soon", "I am on my way", "Thanks a lot", "Never mind", "It is raining", "Take care",
+              "Good luck", "I missed the bus", "Call me later", "Well done"]
 
 
 @lru_cache(maxsize=1)
@@ -181,11 +204,16 @@ def _sinav_srcs() -> frozenset:
     return frozenset(json.loads(x).get("src", "") for x in p.read_text(encoding="utf-8").splitlines() if x.strip())
 
 
-# O7 karnesi: David (öz sorular kimlik cevabıyla yarışıyor) ×3, Mike (skill.list 0,12) ×2 pay alır
-EK_PAY = {"david": 3, "mike": 2}
+# O7 karnesi: David (öz sorular kimlik cevabıyla yarışıyor) ×3, Mike (skill.list 0,12) ×2 pay alır.
+# O8 karnesi (2026-12-19): köprüde Lexi 0,47, Zoe 0,53, David 0,57 → ×4, ×4, ×4; Mike ×3 (iş özeti kapatma)
+EK_PAY = {"david": 4, "mike": 3, "lexi": 4, "zoe": 4}
 
 
-def ek_is_rows(g: random.Random, n: int = 36) -> list[dict]:
+_KATLA = str.maketrans({"ı": "i", "İ": "I", "ğ": "g", "Ğ": "G", "ş": "s", "Ş": "S", "ç": "c", "Ç": "C", "ö": "o", "Ö": "O",
+                        "ü": "u", "Ü": "U", "â": "a"})
+
+
+def ek_is_rows(g: random.Random, n: int = 48) -> list[dict]:
     """Az temsil edilen ajanlara sınavda olmayan söyleyişle 'İş:' satırı (kopru-is-<ajan>)"""
     exam, out = _sinav_srcs(), []
     agents = [a for a in sorted(EK) for _ in range(EK_PAY.get(a, 1))]
@@ -207,13 +235,21 @@ def ek_is_rows(g: random.Random, n: int = 36) -> list[dict]:
         elif how == "text":
             x = g.choice(_CEVIRI)
             core, args = t.format(t=x), {"text": x, "to": "en"}
+        elif how == "text_tr":
+            x = g.choice(_CEVIRI_EN)
+            core, args = t.format(t=x), {"text": x, "to": "tr"}
         elif how is None:
             a = g.choice(_ADLAR)
             core, args = t.format(ad=a), {"contact": a}
         else:
             core, args = t, dict(how)
         src = (g.choice(_PRE) + core + g.choice(_POST)).strip()
-        src = src[:1].upper() + src[1:] if src[:1].islower() and g.random() < 0.4 else src
+        if how not in ("text", "text_tr", "query", "topic", None) and g.random() < 0.3:
+            # 2026-12-19 (O8: köprü kaçaklarının çoğu telefon yazımında): Türkçe harfsiz, küçük harf. Argüman söyleyişi
+            # kopyalayan işlerde yapılmaz (metin/sorgu argümanı söyleyişle aynı kalmalı).
+            src = src.translate(_KATLA).lower()
+        else:
+            src = src[:1].upper() + src[1:] if src[:1].islower() and g.random() < 0.4 else src
         if src in exam or core in exam:
             continue
         row = is_row({"agent": ag, "src": src, "cmd": cmd, "gold": {"args": args}})

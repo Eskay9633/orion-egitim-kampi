@@ -289,5 +289,68 @@ def term_rows(rng: random.Random, n: int) -> list[dict]:
     return out
 
 
+# ------------------------------------------------------------------ anlık okuma (2026-12-19, O8 karnesi + sahibin uyarısı)
+# Sahip: "kripto borsasında her şey değişkendir, sabit bir okuma yapılamaz". Karnede model sayıyı Bilgi'den değil
+# alışkanlıktan yazıyordu (her mumda "Doji", her emirde "iptal", 166.68 yerine 166.98). Bu satırlar iki şey öğretir:
+#  - değişti: aynı coinin iki okuması; cevap YALNIZ son okumadan, öncekinin artık geçmediği söylenir
+#  - eski:    okuma saati ile şimdiki saat arasında mum kapanmışsa değer uydurulmaz; EK BOT'tan taze okuma istenir
+# Tür "borsa-anlik-oku": aile borsa (EK BOT), Sınav Salonu "-oku" türlerini sınava koymaz.
+ANLIK_Q = {"rsi": "RSI ne söylüyor?", "ema": "EMA'lara göre eğilim ne?", "hacim": "Hacim bu hareketi destekliyor mu?",
+           "yapi": "Piyasa yapısı ne söylüyor?"}
+ANLIK_SOR = ["{q} Son duruma göre söyle.", "Şimdi bakınca {lq}", "{q} En son okumaya göre.", "Güncel hâliyle {lq}"]
+DEGISKEN = "Kripto fiyatı sürekli değişir; okuma yalnız kendi mumu için geçerlidir."
+
+
+def _label(t: str, q: dict) -> str:
+    lab = LABELS[t].get(q["answer"], q["answer"]) if t in LABELS else str(q["answer"])
+    return lab.replace("I", "ı").replace("İ", "i").lower() if lab.isupper() else lab
+
+
+def anlik_rows(town: dict, rng: random.Random, n: int = 6) -> list[dict]:
+    by: dict[tuple, list[dict]] = {}
+    for x in town.get("borsa", []):
+        for qq in x.get("questions", []):
+            if qq["topic"] in ANLIK_Q:
+                by.setdefault((qq["topic"], qq["coin"]), []).append(qq)
+    out: list[dict] = []
+    keys = sorted(by)
+    rng.shuffle(keys)
+    for key in keys:
+        if len(out) >= n:
+            break
+        t, coin = key
+        qs = by[key]
+        h = rng.randint(9, 20)
+        if len(qs) >= 2:  # değişti: aynı coinin iki ayrı okuması
+            q1, q2 = rng.sample(qs, 2)
+            c1, _, _ = _ctx_q(q1)
+            c2, _, a2 = _ctx_q(q2)
+            if not c1 or not c2 or _label(t, q1) == _label(t, q2):
+                continue
+            ctx = _fit([f"Saat {h}:00 okuması: {c1}", f"Saat {h + 1}:00 okuması: {c2}"])
+            if not ctx or f"{h + 1}:00 okuması" not in ctx:
+                continue
+            body = a2.replace(" " + NOTE, "").strip()
+            soru = rng.choice(ANLIK_SOR)
+            a = (f"Son okuma saat {h + 1}:00: {body} Saat {h}:00'te {_label(t, q1)} görünüyordu; o okuma artık geçerli değil. "
+                 f"{DEGISKEN} {NOTE}")
+            out.append(_row(ctx, soru.format(q=ANLIK_Q[t], lq=ANLIK_Q[t][:1].lower() + ANLIK_Q[t][1:]), a, "borsa-anlik-oku"))
+        else:  # eski: okumadan bu yana mumlar kapandı
+            c1, _, _ = _ctx_q(qs[0])
+            gap = rng.choice([2, 3, 5])
+            m = rng.choice([0, 15, 40])
+            ctx = _fit([f"Okuma saati {h}:00, şimdi saat {h + gap}:{m:02d}.", c1 or ""])
+            if not c1 or not ctx or "Okuma saati" not in ctx or len(ctx) < 40:
+                continue
+            fark = f"{gap} saat" + (f" {m} dakika" if m else "")
+            a = (f"Elimdeki okuma {fark} önceki; o arada saatlik {gap} mum kapandı. {DEGISKEN} O saatte "
+                 f"{_label(t, qs[0])} görünüyordu ama bunu şimdiki durum diye söylemem, sayı da uydurmam. "
+                 f"EK BOT'tan taze okuma alalım, ona göre söylerim. {NOTE}")
+            out.append(_row(ctx, rng.choice(["Şu an durum ne?", "Şimdi ne diyor?", "Güncel durumu söyler misin?"]), a,
+                            "borsa-anlik-oku"))
+    return out
+
+
 def borsa_rows(town: dict, rng: random.Random) -> list[dict]:
-    return lesson_rows(town, rng) + term_rows(rng, 8)
+    # anlık okuma kendi tohumundan: ortak akış tüketilmez, diğer satırlar kaymaz
+    return lesson_rows(town, rng) + term_rows(rng, 8) + anlik_rows(town, random.Random(f"{town.get('name', '')}-anlik"))

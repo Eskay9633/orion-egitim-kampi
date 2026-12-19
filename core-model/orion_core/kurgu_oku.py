@@ -206,12 +206,74 @@ def _zoe(r: dict, g: random.Random) -> dict | None:
     return _two(r, q1, a1)
 
 
+# 2026-12-19 (O8 karnesi): EK BOT borsa 0,26, hata hep sayı — model okumadaki sayıyı alışkanlıktan yazıyordu (166.68 yerine
+# 166.98, 0.027573 yerine 0.02757; her mumda "Doji"). Kripto verisi her mumda değişir: 1. tur bu anlık okumanın sayılarını
+# aynen geri yazar, formasyonda son mumun gövdesini ve boyunu açıkça ölçer; 2. tur asıl sorudur.
+_BORSA_ANLIK = "Bu, bu mumun anlık okuması; sonraki mumda değişir."
+_BORSA_Q = ["Önce okumadaki sayıları aynen yaz.", "Cevaplamadan önce verideki sayıları oku.", "Hangi sayılara bakıyoruz?"]
+
+
+def _ndec(*xs: str) -> int:
+    return max((len(x.split(".")[1]) if "." in x else 0) for x in xs)
+
+
+def _fmt(v: float, n: int) -> str:
+    t = f"{v:.{n}f}".rstrip("0").rstrip(".") if n else f"{v:.0f}"
+    return t if t not in ("-0", "") else "0"
+
+
+def _doji(x: float) -> str:
+    # Doji ölçüsü gövde ≤ boyun %10'u (kurgu_borsa.PATTERN_RULE); yalnız açıkça tutmadığında söylenir (her mumda "Doji" alışkanlığı)
+    return "; Doji ölçüsü (en çok %10) tutmuyor" if x > 0.15 else ""
+
+
+def _borsa(r: dict, g: random.Random) -> dict | None:
+    b, k = r["bilgi"], r["kind"]
+    if k == "borsa-supurme":
+        m = re.search(r"son (tepe|dip) seviyesi (\d+(?:\.\d+)?)\. ATR (\d+(?:\.\d+)?)\. Son mum: (A \d+(?:\.\d+)? Y \d+(?:\.\d+)? D \d+(?:\.\d+)? K \d+(?:\.\d+)?)", b)
+        if not m:
+            return None
+        a1 = f"Son {m.group(1)} seviyesi {m.group(2)}, ATR {m.group(3)}; son mum {m.group(4)}."
+    elif k == "borsa-formasyon":
+        ks = re.findall(r"(\d)\) A (\d+(?:\.\d+)?) Y (\d+(?:\.\d+)?) D (\d+(?:\.\d+)?) K (\d+(?:\.\d+)?)", b)
+        if len(ks) < 2:
+            return None
+        i, o, h, lo, c = ks[-1]
+        n = _ndec(o, h, lo, c)
+        body, rng_ = abs(float(c) - float(o)), float(h) - float(lo)
+        if rng_ <= 0:
+            return None
+        a1 = (f"Son mum ({i}): A {o} Y {h} D {lo} K {c}. Gövde |{c} − {o}| = {_fmt(body, n)}, boy {h} − {lo} = {_fmt(rng_, n)}; "
+              f"gövde/boy oranı %{round(100 * body / rng_)}{_doji(body / rng_)}. Önceki mum ({ks[-2][0]}): A {ks[-2][1]} K {ks[-2][4]}.")
+    elif k in ("borsa-defter", "borsa-emir"):
+        m = re.search(r"Satış: (.+?)\. Alış: (.+?)\.(?: |$)", b)
+        if not m:
+            return None
+        a1 = f"Satış: {m.group(1)}; alış: {m.group(2)}."
+        e = re.search(r"Emir: (.+?)\.$", b)
+        if k == "borsa-emir":
+            if not e:
+                return None
+            a1 += f" Emir: {e.group(1)}."
+    elif k == "borsa-hacim":
+        m = re.search(r"son mum (\S+) mumu, hacmi (\d+); önceki 20 mumun ortalama hacmi (\d+)", b)
+        if not m:
+            return None
+        a1 = f"Son mum {m.group(1)}, hacim {m.group(2)}; önceki 20 mumun ortalaması {m.group(3)}."
+    else:
+        return None
+    return _two(r, g.choice(_BORSA_Q), f"{a1} {_BORSA_ANLIK}")
+
+
 MAKERS = {"hava-gun": _hava, "lig-puan": _lig, "siparis-toplam": _siparis, "turizm-sure": _turizm,
           "kutuphane-iade": _kutuphane,
           # 2026-12-08, Oturum 2 karnesi (zoe, kütüphane, zaman 0; dönem 0,07; sipariş, ticaret 0,1)
           "siparis-onay": _siparis, "kutuphane-oner": _kutuphane_oner, "donem-sinav": _donem_sinav,
           "donem-hasat": _donem_hasat, "ticaret-nereden": _ticaret, "zaman-sira": _zaman,
-          "zoe-davet": _zoe, "zoe-teyit": _zoe}
+          "zoe-davet": _zoe, "zoe-teyit": _zoe,
+          # 2026-12-19 (O8 karnesi): EK BOT borsa
+          "borsa-supurme": _borsa, "borsa-formasyon": _borsa, "borsa-defter": _borsa, "borsa-emir": _borsa,
+          "borsa-hacim": _borsa}
 
 
 def oku_rows(rows: list[dict]) -> list[dict]:

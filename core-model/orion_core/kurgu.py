@@ -44,6 +44,7 @@ from .kurgu_takvim import takvim_rows
 from .kurgu_damar import damar_rows
 from .kurgu_olaylar import olay_rows
 from .kurgu_oku import oku_rows
+from .kurgu_dayanik import dayanik_rows
 from .kurgu_ag import ag_rows
 from .kurgu_tas import tas_rows
 from .kurgu_buyuk import buyuk_rows
@@ -766,6 +767,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += oran_rows(d)  # gerçeklik 2: TÜİK TÜFE ile fiyat/kira/maaş hesabı, mevsim ortalaması (doğrulanmadı)
     rows += derlem_rows()  # gerçeklik 3: Orion Derlemi cümleleri → İş satırı (varsayılan kapalı: ORION_DERLEM_SORU=1)
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
+    rows += dayanik_rows(rows)  # 2026-12-19 (O8 karnesi): başka ağızdan soru + Bilgi'de ilgisiz cümle (sınava girmez)
     # 2026-12-10: gerçek kullanıcı yazımı (slm, nbr, Türkçe harfsiz klavye, harf kayması); yalnız kullanıcı turları
     return yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")
 

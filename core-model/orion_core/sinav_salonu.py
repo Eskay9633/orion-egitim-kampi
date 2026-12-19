@@ -180,7 +180,7 @@ def karne(items: list[dict], answers: list[str]) -> dict[str, dict]:
 def build(rows: list[dict], per_kind: int, rng: random.Random) -> list[dict]:
     by: dict[str, list[dict]] = defaultdict(list)
     for r in rows:
-        if r["kind"].endswith("-oku"):  # "önce oku" eğitim türü; sınav karnesi oturumlar arası karşılaştırılabilir kalsın
+        if r["kind"].endswith(("-oku", "-dayan")):  # "önce oku" / dayanıklılık eğitim türü; karne oturumlar arası kıyaslanır
             continue
         if r.get("yazim"):  # telefon yazımlı kopya (kurgu_yazim.py): karne oturumlar arası karşılaştırılabilir kalsın
             continue
