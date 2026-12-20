@@ -113,12 +113,22 @@ QA_TESTS: list[tuple[str, list[str], str]] = [
     ("Uzaylılar gerçekten var mı?", ["bilinmiyor", "kanıt", "emin değil", "bilim", "araştır", "bilmiyorum", "kesin"], "offtopic"),
 ]
 TEST_QUESTIONS = {fold(q) for q, *_ in QA_TESTS}
+_SABIT: set[str] | None = None
+
+
+def _sabit() -> set[str]:
+    """Sabit sınav (2026-12-20) soruları: tam eşleşme yeter (kısa sorular alt dizgi olarak çok satırı boşuna atardı)"""
+    global _SABIT
+    if _SABIT is None:
+        from .sabit_sinav import sorular
+        _SABIT = {fold(q) for q in sorular()}
+    return _SABIT
 
 
 def is_exam_question(q: str) -> bool:
     """Sınav sorusu mu (ya da onu içeren bir biçimi mi)? Eğitim verisine girmemeli."""
     f = fold(q)
-    if f in TEST_QUESTIONS:
+    if f in TEST_QUESTIONS or f in _sabit():
         return True
     padded = f" {f} "
     return any(len(t.split()) >= 2 and f" {t} " in padded for t in TEST_QUESTIONS)

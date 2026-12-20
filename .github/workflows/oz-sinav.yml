@@ -52,7 +52,7 @@ jobs:
           (cd simulasyon && npm ci --silent && npx esbuild scripts/export-ilce.ts --bundle --platform=node --format=esm --outfile=/tmp/ilce.mjs --log-level=error)
       - name: Test
         working-directory: core-model
-        run: python -m pytest -q tests/test_sinav_salonu.py tests/test_oz_sinav.py
+        run: python -m pytest -q tests/test_sinav_salonu.py tests/test_oz_sinav.py tests/test_sabit_sinav.py
       - name: Sınav ilçesi ve sorular (ajan başına 120)
         working-directory: core-model
         run: |
@@ -112,6 +112,37 @@ jobs:
           name: parca-${{ matrix.parca }}
           path: oz/parca-${{ matrix.parca }}.json
           retention-days: 3
+
+  # Sabit sınav (2026-12-20, sahibin onayı): simülasyon dışı ~100 elle yazılmış soru (shared/core-model/sabit-sinav.jsonl);
+  # eğitime girmez, çarpana katılmaz, her oturumda aynı kalır. Sonuç oz-sinav Release'inde sabit.json.
+  sabit:
+    needs: hazirla
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.hazirla.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Kurulum
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -r core-model/requirements.txt
+      - name: Model
+        run: mkdir -p /tmp/m && gh release download "$TAG" -p model.bin -p tokenizer.json -D /tmp/m --clobber
+      - name: Sabit sınav
+        working-directory: core-model
+        run: |
+          mkdir -p ../oz
+          python -m orion_core.sabit_sinav ../shared/core-model/sabit-sinav.jsonl /tmp/m ../oz/sabit.json
+          python3 -c "import json,os;f='../oz/sabit.json';d=json.load(open(f));d['model']=os.environ['TAG'];json.dump(d,open(f,'w'),ensure_ascii=False,indent=1)"
+      - name: Yayınla
+        run: |
+          gh release view oz-sinav >/dev/null 2>&1 || gh release create oz-sinav --prerelease --title "Öz sınav" --notes "Öz sınav"
+          gh release upload oz-sinav oz/sabit.json --clobber
 
   karne:
     needs: [hazirla, sinav]

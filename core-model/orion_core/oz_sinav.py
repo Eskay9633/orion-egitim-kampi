@@ -59,6 +59,8 @@ ALAN_AJAN = {
     # Kasaba 2.6 (2026-12-06)
     # Gerçeklik paketi (2026-12-18): dağınık konuşma Emma'nın, gerçek oranla hesap Chloe'nin alanı
     "daginik": "emma", "oran": "chloe",
+    # 2026-12-20 (kurgu_matematik.py): hesap ve problem Chloe'nin, mantık Iris'in (inceleme), belge okuma Lexi'nin
+    "aritmetik": "chloe", "cozum": "chloe", "mantik": "iris", "belge": "lexi",
     "zincir": "chloe", "ticaret": "chloe", "ozduzelt": "chloe", "uzlasma": "mike", "donem": "emma", "yerinde": "sophia",
     # 2026-12-10: Kasaba Ağı (arama) Sophia'nın, Kasaba Taşları Jack'in (oyun atölyesi), Büyük Yarışma Lexi'nin (yarışma)
     "ag": "sophia", "tas": "jack", "buyuk": "lexi",

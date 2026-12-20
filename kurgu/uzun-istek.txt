@@ -25,3 +25,4 @@
 2026-12-18 20:49 UTC: gerçeklik paketi (Jarvis 88fe33c: dağınık konuşma, TÜFE/mevsim oranları; kalıp/problem paketi ve David düzeltmesi de içinde) → O8
 2026-12-19 17:23 UTC: O8 karnesi düzeltmesi (Jarvis 9b33fe7: EK BOT anlık okuma ve önce oku, ağız/dağınık kopyalar, köprü Lexi/Zoe/David/Mike) → O9
 2026-12-20 01:10 UTC: Kurgu seçimi düzeltmesi (Jarvis b4a1000: -dayan kopyaları aslının dörtte biri payla; önceki koşuda %36 idi) → O9
+2026-12-20 17:59 UTC: O9 karnesi düzeltmesi (Jarvis 41e2bc4: aritmetik, çok adımlı problem, mantık, belge okuma; sabit sınav eğitimden dışlanır) → O10

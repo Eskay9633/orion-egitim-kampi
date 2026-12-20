@@ -55,6 +55,7 @@ from .kurgu_buyume import buyume_rows
 from .kurgu_koy import koy_rows
 from .kurgu_kasaba3 import kasaba3_rows
 from .kurgu_gercek import daginik_rows, derlem_rows, oran_rows
+from .kurgu_matematik import matematik_rows
 from .kurgu_hayat import hayat_rows
 from .kurgu_kopru import kopru_rows
 from .kurgu_yazim import uygula as yazim_uygula
@@ -121,7 +122,10 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 "lumo": 0.02,
                 # 2026-12-17 Chloe › Pazar (kurgu_pazar.py): istenen özelliklere uyanın en ucuzu, "?" eşdeğer değil, teşhir
                 # sıfırın yerine konmaz, okunamayan site fiyatı uydurulmaz, kargo dahil hesap, fiyat izi, satın almaz
-                "pazar": 0.02}
+                "pazar": 0.02,
+                # 2026-12-20 (O9 sabit sınavı; sahibin isteği: "hesap ve okumaya ağırlık ver, matematik, mantık ve problem
+                # çözme eksik"): Bilgi'siz tek/çok adım hesap, mantık, gerçek belge okuma (kurgu_matematik.py)
+                "aritmetik": 0.05, "cozum": 0.05, "mantik": 0.03, "belge": 0.05}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -765,6 +769,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += orgut_rows(d)  # örgütler: kooperatif, meclis, kulüp, aile birliği; tehdit örgütlerine karşı savunma
             rows += daginik_rows(d)  # gerçeklik 1: araya giren söz, yanlış hatırlama, belirsiz gösterme, iki istek
             rows += oran_rows(d)  # gerçeklik 2: TÜİK TÜFE ile fiyat/kira/maaş hesabı, mevsim ortalaması (doğrulanmadı)
+            rows += matematik_rows(d)  # 2026-12-20: Bilgi'siz hesap, çok adımlı problem, mantık, belge okuma
     rows += derlem_rows()  # gerçeklik 3: Orion Derlemi cümleleri → İş satırı (varsayılan kapalı: ORION_DERLEM_SORU=1)
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
     rows += dayanik_rows(rows)  # 2026-12-19 (O8 karnesi): başka ağızdan soru + Bilgi'de ilgisiz cümle (sınava girmez)
