@@ -23,6 +23,10 @@ AGIZ_AJAN = ("david", "lexi", "maya", "leo", "luna")
 AGIZ_FRAC = 0.35   # bu ajanların satırlarından ağız kopyası
 DAGINIK_FRAC = 0.08  # bütün Bilgi'li satırlardan dağınık kopya
 MAX_BILGI = 320 - len("Bilgi: ")
+# 2026-12-20: seçimde "-dayan" türü aslının kredisinin bu katını alır. Pay yokken (O9 öncesi uzun koşu) kopya türü
+# aslıyla eşit sayıldı ve dolu ailelerin yarısını aldı (200 000'in 72 827'si): olgu çeşitliliği yarıya iniyordu.
+# 0,25 → dolu ailede kopya ≈ %20; olgular aslından gelir, kopya yalnız soruluşu çeşitlendirir.
+DAYAN_PAY = 0.25
 
 # Kasabalının ağzı: kim soruyor. (yeni_bakis.SORAN/CERCEVE/DOLAYLI ile aynı söz YOK; test bağlar.)
 AGIZ_ON = ["Bakkal Hüsnü merak etmiş, {q}", "Muhtarlıktan arıyorlar: {q}", "Kızım ödevi için öğrenmek istiyor; {q}",

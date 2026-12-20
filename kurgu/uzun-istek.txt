@@ -24,3 +24,4 @@
 2026-12-18 19:22 UTC: kalıp çeşitliliği + bakış açıları + ajan başına problem ve köprülü ortak zincirler (Jarvis 593c4bb; David düzeltmesi de içinde) → O8
 2026-12-18 20:49 UTC: gerçeklik paketi (Jarvis 88fe33c: dağınık konuşma, TÜFE/mevsim oranları; kalıp/problem paketi ve David düzeltmesi de içinde) → O8
 2026-12-19 17:23 UTC: O8 karnesi düzeltmesi (Jarvis 9b33fe7: EK BOT anlık okuma ve önce oku, ağız/dağınık kopyalar, köprü Lexi/Zoe/David/Mike) → O9
+2026-12-20 01:10 UTC: Kurgu seçimi düzeltmesi (Jarvis b4a1000: -dayan kopyaları aslının dörtte biri payla; önceki koşuda %36 idi) → O9

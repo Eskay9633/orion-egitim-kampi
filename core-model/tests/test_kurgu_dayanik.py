@@ -75,3 +75,15 @@ def test_borsa_read_turn_copies_numbers_verbatim():
             assert x["turns"][1] == [qq, a]
             n += 1
     assert n >= 4
+
+
+def test_select_gives_dayan_copies_a_small_share():
+    """O9 öncesi uzun koşu: kopya türü aslıyla eşit sayılınca dolu ailenin yarısını aldı; pay ~%20 olmalı"""
+    from orion_core.kurgu import FAMILY_SHARE, select
+    fam = next(f for f, s in FAMILY_SHARE.items() if s <= 0.05)
+    rows = [{"kind": f"{fam}-x", "q": f"s{i}", "a": "c"} for i in range(4000)]
+    rows += [{"kind": f"{fam}-x-dayan", "q": f"d{i}", "a": "c"} for i in range(4000)]
+    rows += [{"kind": f"zz{j}-y", "q": f"z{j}-{i}", "a": "c"} for j in range(40) for i in range(400)]
+    kept, per, _ = select(rows, 10000, random.Random(3))
+    asil, kopya = per[f"{fam}-x"], per[f"{fam}-x-dayan"]
+    assert asil > 0 and kopya / (asil + kopya) <= 0.25

@@ -44,7 +44,7 @@ from .kurgu_takvim import takvim_rows
 from .kurgu_damar import damar_rows
 from .kurgu_olaylar import olay_rows
 from .kurgu_oku import oku_rows
-from .kurgu_dayanik import dayanik_rows
+from .kurgu_dayanik import DAYAN_PAY, dayanik_rows
 from .kurgu_ag import ag_rows
 from .kurgu_tas import tas_rows
 from .kurgu_buyuk import buyuk_rows
@@ -817,7 +817,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
             if len(kept) >= limit:
                 break
             f = k.split("-")[0]
-            m = _kind_weight(kw, k)
+            m = _kind_weight(kw, k) * (DAYAN_PAY if k.endswith("-dayan") else 1.0)
             credit[k] += m
             took = False
             while credit[k] >= 1 and len(kept) < limit:
