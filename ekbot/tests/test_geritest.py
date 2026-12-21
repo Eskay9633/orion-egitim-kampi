@@ -61,3 +61,61 @@ class GeriTestTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def day(close: float, open_: float) -> dict:
+    return {"open": open_, "close": close}
+
+
+def fake_entry(horizon: str, regime: str, created: int, gross: float, reach: float) -> dict:
+    # giriş ortası 100; çıkış fiyatı brüt getiriyi, hedef uzaklığı verir
+    return {
+        "symbol": "X", "created_at": created, "horizon": horizon, "rejim": regime, "direction": "up",
+        "rule_action": "ALIM İZLENEBİLİR", "entry_low": 99.0, "entry_high": 101.0, "price": 100.0,
+        "outcome_price": 100.0 + gross, "target": 100.0 + reach,
+    }
+
+
+class HorizonAnalysisTest(unittest.TestCase):
+    def setUp(self):
+        from signals import journal
+        self.journal = journal
+
+    def test_cost_is_round_trip_fee_and_slippage(self):
+        self.assertAlmostEqual(geritest.round_trip_cost({"fee_rate": 0.001, "slippage": 0.0005}), 0.3)
+
+    def test_regime_threshold_scales_with_daily_move_not_fixed_percent(self):
+        flat = [day(100.0 * (1 + (0.01 if i % 2 else -0.01)), 100.0) for i in range(60)]
+        self.assertTrue(geritest.market_regime(flat).startswith("yatay"))
+        rising = [day(100 * 1.01 ** (i + 1), 100 * 1.01 ** i) for i in range(60)]
+        self.assertTrue(geritest.market_regime(rising).startswith("yukselis"))
+        self.assertEqual(geritest.market_regime(rising[:10]), "bilinmiyor")
+
+    def test_net_is_gross_minus_cost(self):
+        learn = [fake_entry("short", "yatay-olagan", i, 0.5, 1.0) for i in range(40)]
+        out = geritest.horizon_analysis(learn, [], 0.3, self.journal)
+        self.assertAlmostEqual(out["vade"]["ogrenme"]["short"]["net"]["ort"], 0.2, places=6)
+
+    def test_selector_learns_only_from_learning_period_and_skips_losing_cells(self):
+        # öğrenmede kısa vade net eksi, orta vade net artı
+        learn = []
+        for i in range(40):
+            learn.append(fake_entry("short", "yatay-olagan", i, 0.1, 0.5))
+            learn.append(fake_entry("medium", "yatay-olagan", i, 1.0, 2.0))
+        # sınavda tersine dönse bile seçici öğrendiği vadeyi seçer (sınav verisi tabloya girmez)
+        test = []
+        for i in range(10):
+            test.append(fake_entry("short", "yatay-olagan", 100 + i, 2.0, 0.5))
+            test.append(fake_entry("medium", "yatay-olagan", 100 + i, -1.0, 2.0))
+            test.append(fake_entry("medium", "dusus-sakin", 200 + i, 3.0, 2.0))  # öğrenilmemiş hâl: işlem yok
+        out = geritest.horizon_analysis(learn, test, 0.3, self.journal)
+        chosen = out["vade_secici"]["sinav"]["0.0"]
+        self.assertEqual(chosen["secilen_vade"], {"medium": 10, "short": 0})
+        self.assertEqual(chosen["islem_yok_an"], 10)
+        self.assertLess(out["secici_tablo"]["yatay-olagan|short"], 0)  # eksi hücre tabloda görünür ama seçilmez
+
+    def test_cost_gate_drops_targets_closer_than_the_cost(self):
+        learn = [fake_entry("short", "yatay-olagan", i, 0.2, 0.4) for i in range(40)]
+        out = geritest.horizon_analysis(learn, [], 0.3, self.journal)
+        self.assertEqual(out["vade"]["ogrenme"]["short"]["kapi"]["1.0"]["n"], 40)  # 0,4 ≥ 0,3
+        self.assertEqual(out["vade"]["ogrenme"]["short"]["kapi"]["2.0"]["n"], 0)   # 0,4 < 0,6

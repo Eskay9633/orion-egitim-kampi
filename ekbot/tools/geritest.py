@@ -33,7 +33,9 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import os
+import statistics
 import subprocess
 import sys
 import time
@@ -109,6 +111,145 @@ def after(candles: list[dict], start: int, count: int) -> list[dict]:
     return candles[lo:lo + count]
 
 
+def market_regime(days: list[dict]) -> str:
+    """Kaydın doğduğu andaki piyasa hâli: eğilim × oynaklık (yalnız kapanmış günlük mumlar).
+
+    Eğilim eşiği sabit bir yüzde değildir (CLAUDE.md, `trend_threshold`): 20 günlük değişim,
+    günlük medyan hareketin √20 katıyla karşılaştırılır. Oynaklık, son 14 günün medyan
+    hareketinin son 120 günün medyanına oranıdır.
+    """
+
+    if len(days) < 40:
+        return "bilinmiyor"
+    moves = [abs(d["close"] - d["open"]) / d["open"] * 100 for d in days if d["open"] > 0]
+    median_all = statistics.median(moves[-120:])
+    if median_all <= 0:
+        return "bilinmiyor"
+    change = (days[-1]["close"] / days[-21]["close"] - 1) * 100
+    scale = median_all * math.sqrt(20)
+    trend = "yukselis" if change > scale else "dusus" if change < -scale else "yatay"
+    ratio = statistics.median(moves[-14:]) / median_all
+    calm = "hareketli" if ratio > 1.2 else "sakin" if ratio < 0.8 else "olagan"
+    return f"{trend}-{calm}"
+
+
+def round_trip_cost(options: dict) -> float:
+    """Gidiş-dönüş maliyeti (yüzde): komisyon ve kayma iki yönde (kağıt hesabıyla aynı varsayım)."""
+
+    return 2 * (float(options.get("fee_rate", 0.001)) + float(options.get("slippage", 0.0005))) * 100
+
+
+def target_reach(entry: dict) -> float | None:
+    """Giriş bölgesinin ortasından hedefe uzaklık (yüzde)."""
+
+    low, high = entry.get("entry_low") or 0, entry.get("entry_high") or 0
+    mid = (low + high) / 2 if high > low else (entry.get("price") or 0)
+    target = entry.get("target") or 0
+    if mid <= 0 or target <= 0:
+        return None
+    return abs(target - mid) / mid * 100
+
+
+def mean_ci(values: list[float]) -> dict:
+    if not values:
+        return {"n": 0, "ort": None, "alt": None, "ust": None}
+    avg = sum(values) / len(values)
+    if len(values) < 2:
+        return {"n": 1, "ort": avg, "alt": None, "ust": None}
+    var = sum((v - avg) ** 2 for v in values) / (len(values) - 1)
+    err = 1.96 * math.sqrt(var / len(values))
+    return {"n": len(values), "ort": round(avg, 4), "alt": round(avg - err, 4), "ust": round(avg + err, 4)}
+
+
+GATES = (0.0, 1.0, 2.0, 3.0)  # hedef uzaklığı ≥ kat × gidiş-dönüş maliyeti
+MIN_CELL = 30                  # vade seçicinin güveneceği en küçük öğrenme hücresi
+
+
+def horizon_analysis(learn: list[dict], test: list[dict], cost: float, journal) -> dict:
+    """Vadeye göre brüt/net, piyasa hâline göre net, masraf kapısı ve vade seçici.
+
+    Yalnız **kural onaylı yükseliş** kayıtları sayılır: spotta açığa satış yoktur, kağıt
+    hesabı da yalnız bunlara girer. Net = brüt − gidiş-dönüş maliyeti. Birim kayıttır
+    (her vade ayrı bir işlem olurdu).
+
+    Vade seçici öğrenme döneminden bir tablo kurar: (piyasa hâli, vade) → net ortalama.
+    Sınavda her an (coin + üretim anı) kapıyı geçen vadeler arasından tablodaki en iyi
+    vadeyi seçer; tabloda yeterli örnek yoksa ya da en iyisi bile eksideyse **işlem
+    yapmaz**. Tablo sınav verisini hiç görmez.
+    """
+
+    def tradable(part: list[dict]) -> list[dict]:
+        out = []
+        for e in part:
+            if not journal.is_signal(e) or e.get("direction") != "up":
+                continue
+            gross = journal.record_return(e)
+            reach = target_reach(e)
+            if gross is None or reach is None:
+                continue
+            out.append({**e, "_brut": gross, "_net": gross - cost, "_reach": reach})
+        return out
+
+    tl, tt = tradable(learn), tradable(test)
+    horizons = sorted({e["horizon"] for e in tl + tt})
+
+    def by_horizon(part: list[dict]) -> dict:
+        return {
+            h: {
+                "brut": mean_ci([e["_brut"] for e in part if e["horizon"] == h]),
+                "net": mean_ci([e["_net"] for e in part if e["horizon"] == h]),
+                "hedef_uzakligi_medyan": round(statistics.median([e["_reach"] for e in part if e["horizon"] == h]), 3)
+                if any(e["horizon"] == h for e in part) else None,
+                "kapi": {
+                    str(g): mean_ci([e["_net"] for e in part if e["horizon"] == h and e["_reach"] >= g * cost])
+                    for g in GATES if g > 0
+                },
+            }
+            for h in horizons
+        }
+
+    def by_regime(part: list[dict]) -> dict:
+        cells: dict[str, dict] = {}
+        for e in part:
+            cells.setdefault(e["rejim"], {}).setdefault(e["horizon"], []).append(e["_net"])
+        return {r: {h: mean_ci(v) for h, v in hs.items()} for r, hs in sorted(cells.items())}
+
+    table = {}
+    for e in tl:
+        table.setdefault((e["rejim"], e["horizon"]), []).append(e["_net"])
+    learned = {k: sum(v) / len(v) for k, v in table.items() if len(v) >= MIN_CELL}
+
+    def select(part: list[dict], gate: float) -> dict:
+        moments: dict[tuple, list[dict]] = {}
+        for e in part:
+            moments.setdefault((e["symbol"], e["created_at"]), []).append(e)
+        chosen, skipped = [], 0
+        for group in moments.values():
+            options = [e for e in group if e["_reach"] >= gate * cost and learned.get((e["rejim"], e["horizon"]), -1) > 0]
+            if not options:
+                skipped += 1
+                continue
+            best = max(options, key=lambda e: learned[(e["rejim"], e["horizon"])])
+            chosen.append(best)
+        return {
+            "net": mean_ci([e["_net"] for e in chosen]),
+            "secilen_vade": {h: sum(1 for e in chosen if e["horizon"] == h) for h in horizons},
+            "islem_yok_an": skipped,
+        }
+
+    return {
+        "maliyet_gidis_donus": round(cost, 4),
+        "kapsam": "kural onaylı yükseliş (spot), birim kayıt",
+        "vade": {"ogrenme": by_horizon(tl), "sinav": by_horizon(tt)},
+        "rejim_net": {"ogrenme": by_regime(tl), "sinav": by_regime(tt)},
+        "secici_tablo": {f"{r}|{h}": round(v, 4) for (r, h), v in sorted(learned.items())},
+        "vade_secici": {
+            "ogrenme": {str(g): select(tl, g) for g in GATES},
+            "sinav": {str(g): select(tt, g) for g in GATES},
+        },
+    }
+
+
 def run_one(data: Path, symbols: list[str], step_hours: float, split: float) -> dict:
     """Tek ayar için bütün dönem; kayıtlar öğrenme/sınav diye etiketlenir."""
 
@@ -175,6 +316,7 @@ def run_one(data: Path, symbols: list[str], step_hours: float, split: float) -> 
                 continue
 
             steps += 1
+            regime = market_regime(closed_upto(series.get("1d") or [], now, 140))
             detail = {"symbol": symbol, "forecast": forecast, "rules": report}
             for entry in journal.build_entries(detail, now):
                 interval = entry["interval"]
@@ -193,6 +335,7 @@ def run_one(data: Path, symbols: list[str], step_hours: float, split: float) -> 
                 entry["outcome_unproven"] = outcome["unproven"]
                 entry["entered"] = bool(outcome.get("entered"))
                 entry["donem"] = "ogrenme" if now < cut else "sinav"
+                entry["rejim"] = regime
                 entries.append(entry)
             now += step_ms
 
@@ -206,15 +349,23 @@ def run_one(data: Path, symbols: list[str], step_hours: float, split: float) -> 
             "beklenen_deger_tum_okumalar": journal.stats(part).get("expectancy"),
             "beklenen_deger": journal.stats(flagged).get("expectancy") if flagged else None,
             "kagit": {k: book.get(k) for k in ("closed_count", "balance", "return_percent", "max_drawdown_percent", "expectancy")},
+            # Kağıt hesabı aynı kurallarla ama başka vadede işleseydi (varsayılan yalnız kısa vade)
+            "kagit_vade": {
+                h: {k: other.get(k) for k in ("closed_count", "return_percent", "max_drawdown_percent", "expectancy")}
+                for h in HORIZON_ORDER
+                for other in [paper.ledger(part, {**paper.settings(), "horizon": h})]
+            },
         }
 
     learn = [e for e in entries if e["donem"] == "ogrenme"]
     test = [e for e in entries if e["donem"] == "sinav"]
+    cost = round_trip_cost(paper.settings())
     return {
         "adim": steps,
         "sure_sn": round(time.time() - started, 1),
         "ogrenme": summary(learn),
         "sinav": summary(test),
+        "analiz": horizon_analysis(learn, test, cost, journal),
     }
 
 
