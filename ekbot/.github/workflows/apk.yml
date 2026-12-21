@@ -1,0 +1,164 @@
+name: APK
+
+# APK üç yolla üretilir:
+#
+#   1. main'e gönderilen her kod değişikliğinde "surum-son" yayını
+#      tazelenir. İndirme bağlantısı hep aynı kalır: telefondan
+#      yer imine eklenip her seferinde son yapı indirilebilir.
+#   2. `v` ile başlayan bir etiket gönderildiğinde (örn. v4.6) o
+#      sürüm için kalıcı, ayrı bir yayın açılır.
+#   3. Actions sekmesinden el ile çalıştırılabilir.
+#
+# APK artefakt olarak yüklenmez: artefakt deposu dolduğunda yükleme
+# "Artifact storage quota has been hit" hatasıyla başarısız oluyordu.
+# Yayın dosyası bu kotaya girmez, süresi dolmaz ve telefonun
+# tarayıcısından doğrudan indirilebilir.
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+# Yayın açabilmek için yazma izni gerekir.
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Araçları önbellekle
+        uses: actions/cache@v4
+        with:
+          path: android/.cache
+          key: apk-tools-v1
+
+      - name: Testleri çalıştır
+        run: python3 -m unittest discover -s tests
+
+      - name: APK üret
+        run: ./android/build_apk.sh
+
+      - name: APK'yı adlandır
+        id: apk
+        run: |
+          set -euo pipefail
+
+          surum=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' \
+              android/AndroidManifest.xml)
+
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+              etiket="$GITHUB_REF_NAME"
+              baslik="Signal Bot $etiket"
+              onsurum=false
+          else
+              etiket="surum-son"
+              baslik="Signal Bot $surum (son yapı)"
+              onsurum=true
+          fi
+
+          ad="signalbot-$surum.apk"
+          cp android/dist/signalbot.apk "android/dist/$ad"
+
+          {
+              echo "etiket=$etiket"
+              echo "baslik=$baslik"
+              echo "onsurum=$onsurum"
+              echo "dosya=android/dist/$ad"
+              echo "surum=$surum"
+              echo "boyut=$(wc -c < android/dist/signalbot.apk)"
+              echo "ozet=$(sha256sum android/dist/signalbot.apk | cut -d' ' -f1)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Yayına koy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETIKET: ${{ steps.apk.outputs.etiket }}
+          BASLIK: ${{ steps.apk.outputs.baslik }}
+          ONSURUM: ${{ steps.apk.outputs.onsurum }}
+          DOSYA: ${{ steps.apk.outputs.dosya }}
+          SURUM: ${{ steps.apk.outputs.surum }}
+          BOYUT: ${{ steps.apk.outputs.boyut }}
+          OZET: ${{ steps.apk.outputs.ozet }}
+        run: |
+          set -euo pipefail
+
+          cat > /tmp/yayin.md <<NOTE
+          Signal Bot Android uygulaması — sürüm $SURUM.
+
+          Uygulama tek başına çalışır: sunucu, Termux ya da kurulum
+          gerekmez. Veriler doğrudan Binance Global genel API'sinden
+          gelir.
+
+          **Kurulum**
+
+          1. Aşağıdaki \`$(basename "$DOSYA")\` dosyasını telefona indirin
+          2. Dosya yöneticisinden dokunup açın
+          3. "Bilinmeyen kaynaklara izin ver" uyarısını onaylayın
+
+          Android 7.0 (API 24) ve üzeri gerekir.
+
+          | | |
+          |---|---|
+          | Boyut | $BOYUT bayt |
+          | SHA-256 | \`$OZET\` |
+          | Kaynak | \`$GITHUB_SHA\` |
+
+          Üretilen hedefler olasılık hesabıdır, yatırım tavsiyesi değildir.
+          NOTE
+
+          # El ile üretilen yapıda bağlantının sabit kalması için
+          # aynı etiket yeniden kullanılır.
+          if gh release view "$ETIKET" >/dev/null 2>&1; then
+              gh release edit "$ETIKET" \
+                  --title "$BASLIK" \
+                  --notes-file /tmp/yayin.md \
+                  --prerelease="$ONSURUM" \
+                  --target "$GITHUB_SHA"
+          else
+              gh release create "$ETIKET" \
+                  --title "$BASLIK" \
+                  --notes-file /tmp/yayin.md \
+                  --prerelease="$ONSURUM" \
+                  --target "$GITHUB_SHA"
+          fi
+
+          # Sürüm numarası dosya adında olduğu için her yapı yeni
+          # bir dosya demek; "surum-son" yayınında eskiler birikmesin.
+          # Boş liste hata değildir: ilk yapıda silinecek bir şey yok.
+          eskiler=$(
+              gh release view "$ETIKET" --json assets \
+                  --jq '.assets[].name' \
+              | grep '\.apk$' \
+              | grep -vx "$(basename "$DOSYA")" \
+              || true
+          )
+
+          for eski in $eskiler; do
+              echo "   eski yapı siliniyor: $eski"
+              gh release delete-asset "$ETIKET" "$eski" --yes
+          done
+
+          gh release upload "$ETIKET" "$DOSYA" --clobber
+
+          adres=$(gh release view "$ETIKET" --json url --jq .url)
+
+          {
+              echo "### APK hazır"
+              echo ""
+              echo "- Sürüm: **$SURUM**"
+              echo "- İndirme: $adres"
+              echo "- SHA-256: \`$OZET\`"
+          } >> "$GITHUB_STEP_SUMMARY"

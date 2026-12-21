@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1"
+    >
+
+    <title>EK BOT</title>
+
+    <meta name="theme-color" content="#ffffff">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta
+        name="apple-mobile-web-app-status-bar-style"
+        content="default"
+    >
+    <meta name="apple-mobile-web-app-title" content="EK BOT">
+
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/static/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+    <link rel="stylesheet" href="/static/app.css">
+
+    <script>
+        // Tema ilk boyamadan önce uygulanır, yoksa ekran bir an
+        // yanlış renkte görünür.
+        (function () {
+            try {
+                var stored = localStorage.getItem("signalbot.theme");
+                var host = /[?&]tema=murekkep\b/.test(location.search) ? "ink" : null;
+                document.documentElement.setAttribute(
+                    "data-theme",
+                    stored === "dark" ? "dark" : host || (stored === "ink" ? "ink" : "light")
+                );
+            } catch (error) {
+                document.documentElement.setAttribute(
+                    "data-theme",
+                    /[?&]tema=murekkep\b/.test(location.search) ? "ink" : "light"
+                );
+            }
+        })();
+    </script>
+</head>
+<body>
+
+<div class="app">
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-mark">EK</span>
+            <span class="brand-word">BOT</span>
+        </div>
+
+        <div class="topbar-spacer"></div>
+
+        <div class="conn">
+            <span class="dot" id="conn-dot"></span>
+            <span id="conn-text">bağlanıyor</span>
+        </div>
+
+        <button
+            class="icon-button"
+            id="search-open"
+            aria-label="Coin ara"
+        >⌕</button>
+
+        <!-- Haber ve Ayar üst çubukta (2026-12-20): alt çubuk Piyasa/Odak/Defter/Kağıt/Uyarı -->
+        <button class="icon-button view-link" data-view="news" aria-label="Haber">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10M7 16h5"/></svg>
+        </button>
+        <button class="icon-button view-link" data-view="settings" aria-label="Ayar">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+        </button>
+
+        <button
+            class="icon-button"
+            id="notify-toggle"
+            aria-label="Bildirimler"
+        >🔔</button>
+    </header>
+
+    <main>
+        <!-- ---------------- piyasa ---------------- -->
+        <section class="view" id="view-market">
+            <div class="screen-title">
+                <h1>Piyasa</h1>
+            </div>
+
+            <!-- Piyasa görünümü.
+
+                 Tasarımda üstte açık yeşil bir kart: solda
+                 tek kelimelik durum ("Dengeli") ve BTC satırı,
+                 sağda yükselen / dengede / düşen dağılımı.
+                 Dokununca para akışı ayrıntısı açılır — eski
+                 ayrıntı paneli olduğu gibi duruyor. -->
+            <button class="pulse-card" id="pulse-strip"
+                    aria-expanded="false" aria-controls="pulse-detail">
+                <span class="pulse-card-left">
+                    <span class="pulse-cap">Piyasa görünümü</span>
+                    <strong class="pulse-state" id="pulse-title">
+                        Piyasa taranıyor
+                    </strong>
+                    <span class="pulse-sub" id="pulse-sub">—</span>
+                </span>
+
+                <span class="pulse-card-right">
+                    <span class="breadth-split" aria-hidden="true">
+                        <i class="bs-up" id="bs-up"></i>
+                        <i class="bs-flat" id="bs-flat"></i>
+                        <i class="bs-down" id="bs-down"></i>
+                    </span>
+
+                    <span class="breadth-legend">
+                        <span>
+                            <em>Yükselen</em>
+                            <b class="up" id="stat-rising">—</b>
+                        </span>
+                        <span>
+                            <em>Dengede</em>
+                            <b id="stat-flat">—</b>
+                        </span>
+                        <span>
+                            <em>Düşen</em>
+                            <b class="down" id="stat-falling">—</b>
+                        </span>
+                    </span>
+                </span>
+
+                <span class="pulse-dot" id="pulse-dot" hidden></span>
+                <span class="pill neutral" id="stat-btc" hidden>BTC —</span>
+            </button>
+
+            <div class="pulse-detail" id="pulse-detail" hidden>
+                <div class="breadth">
+                    <span id="breadth-fill" style="width: 50%"></span>
+                </div>
+
+                <div id="money-flow"></div>
+            </div>
+
+            <!-- Şu anda giriş bölgesinde olan coinler. Fiyat
+                 bölgeye girince satır düşer, çıkınca kalkar. -->
+            <div id="enterable"></div>
+
+            <!-- Sekmeler kaydırırken üstte kalır: listede
+                 ilerlerken sıralama değiştirilebilsin. -->
+            <nav class="segment sticky" id="market-segment">
+                <button data-list="gainers" class="active">
+                    İlk 20 ↑
+                </button>
+                <button data-list="losers">İlk 20 ↓</button>
+                <button data-list="volume_leaders">Hacim</button>
+                <button data-list="favorites">Favori</button>
+            </nav>
+
+            <!-- Bot tavsiyesi tek satır; dokununca gerekçe açılır. -->
+            <div id="bot-picks"></div>
+
+            <div class="list">
+                <div class="list-head">
+                    <span>#</span>
+                    <span class="lh-coin">Coin</span>
+                    <span class="lh-price">Fiyat</span>
+                    <span class="lh-change">24s Değişim</span>
+                </div>
+
+                <div id="market-list">
+                    <div class="skeleton"></div>
+                    <div class="skeleton"></div>
+                    <div class="skeleton"></div>
+                    <div class="skeleton"></div>
+                </div>
+            </div>
+
+            <p class="list-foot" id="market-updated">—</p>
+
+            <p class="disclaimer">
+                Veriler Binance Global genel API'sinden alınır.
+                Üretilen sinyaller yatırım tavsiyesi değildir.
+            </p>
+        </section>
+
+        <!-- ---------------- haber ---------------- -->
+        <section class="view" id="view-news" hidden>
+            <div class="card">
+                <div class="card-title">
+                    <span>Haber akışı</span>
+                    <span class="pill neutral" id="news-sentiment">—</span>
+                </div>
+                <div class="faint" id="news-sources">
+                    Açık kaynak beslemeler yükleniyor…
+                </div>
+            </div>
+
+            <div id="news-list">
+                <div class="skeleton"></div>
+                <div class="skeleton"></div>
+            </div>
+        </section>
+
+        <!-- ---------------- uyarı ---------------- -->
+        <section class="view" id="view-alerts" hidden>
+            <div class="card">
+                <div class="card-title">
+                    <span>Sinyal uyarıları</span>
+                    <button class="pill neutral" id="alerts-clear">
+                        Temizle
+                    </button>
+                </div>
+                <div class="faint" id="alerts-status">
+                    Arka plan tarayıcı piyasayı izliyor.
+                </div>
+            </div>
+
+            <div id="alerts-list">
+                <div class="empty">Henüz uyarı yok.</div>
+            </div>
+        </section>
+
+        <!-- ---------------- isabet ---------------- -->
+        <section class="view" id="view-score" hidden>
+            <!-- Giriş açıklaması ilk ekranı kaplamaz.
+
+                 Beş satırlık bir anlatım, telefonda asıl sayıları
+                 katlamanın altına itiyordu: ekran açıldığında
+                 "bugün ne oldu" görünmüyor, açıklama görünüyordu.
+                 Anlatım duruyor ama katlı; "Yenile" erişilebilir
+                 kalıyor. -->
+            <div class="screen-title">
+                <h1>İsabet</h1>
+
+                <button class="icon-button" id="score-refresh"
+                        aria-label="Yenile">⟳</button>
+            </div>
+
+            <!-- Ölçüm anlatımı: ilk ekranı kaplamayan tek satır,
+                 ayrıntı dokununca açılır. -->
+            <details class="card score-head score-more">
+                <summary>
+                    <span>Bu oranlar nasıl çıkıyor?</span>
+                </summary>
+                <div class="score-more-body" id="score-intro">
+                    Bot her tahmini deftere yazar. Fiyat hedefe mi
+                    yoksa senaryo sınırına mı önce değdi, sonradan
+                    mumlarla ölçülür — yalnızca tahminin
+                    <b>vadesi içinde</b> kalan mumlar sayılır.
+                    Buradaki oranlar tahmin değil, sayımdır.
+                </div>
+            </details>
+
+            <div id="score-panel">
+                <div class="empty">Defter hazırlanıyor…</div>
+            </div>
+        </section>
+
+        <!-- ---------------- ayar ---------------- -->
+        <!-- ---------------- kağıt al-sat ---------------- -->
+        <section class="view" id="view-paper" hidden>
+            <div id="paper-panel"></div>
+        </section>
+
+        <section class="view" id="view-settings" hidden>
+            <div class="card">
+                <div class="card-title"><span>Bağlantı</span></div>
+                <div class="grid-2" id="settings-connection"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title"><span>Vadeler</span></div>
+                <div id="settings-horizons" class="faint">—</div>
+            </div>
+
+            <div class="card">
+                <div class="card-title"><span>Uygulama</span></div>
+
+                <div id="settings-app"></div>
+
+                <div class="note" id="settings-pwa-note" style="margin-top: 10px">
+                    Ana ekrana eklemek için tarayıcı menüsünden
+                    “Ana ekrana ekle” seçeneğini kullanın. Uygulama
+                    tam ekran çalışır ve çevrimdışıyken son görünümü
+                    korur.
+                </div>
+
+                <div class="grid-2" style="margin-top: 10px" id="settings-browser-actions">
+                    <button class="stat" id="settings-notify">
+                        <small>Bildirim</small>
+                        <strong id="settings-notify-state">Kapalı</strong>
+                    </button>
+                    <button class="stat" id="settings-refresh">
+                        <small>Önbellek</small>
+                        <strong>Yenile</strong>
+                    </button>
+                </div>
+            </div>
+
+            <p class="disclaimer">
+                EK BOT yalnızca sinyal üretir; emir göndermez,
+                cüzdana ve API anahtarına erişmez.
+            </p>
+        </section>
+    </main>
+</div>
+
+<!-- ---------------- alt gezinme ---------------- -->
+<nav class="tabbar" id="tabbar">
+    <button data-view="market" class="active">
+        <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10"/><path d="M12 20V4"/><path d="M19 20v-6"/></svg></span>
+        <span>Piyasa</span>
+    </button>
+    <button data-view="focus">
+        <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l5-6 4 3 7-9"/><circle cx="20" cy="6" r="1.5"/></svg></span>
+        <span>Odak</span>
+    </button>
+    <button data-view="score">
+        <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span>
+        <span>Defter</span>
+    </button>
+    <button data-view="paper">
+        <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>
+        <span>Kağıt</span>
+    </button>
+    <button data-view="alerts">
+        <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg></span>
+        <span id="alerts-badge-holder">Uyarı</span>
+    </button>
+</nav>
+
+<!-- ---------------- odak ekranı ---------------- -->
+<section class="focus" id="focus" aria-hidden="true">
+    <!-- Odak başlığı: geri · ortada parite ve coin adı · yıldız.
+
+         Tasarımda başlık ortada ve iki satır: üstte parite,
+         altında coinin tam adı. Kaynaklar düğmesi yıldızın
+         yanında kalır; işlevler aynı. -->
+    <header class="focus-top">
+        <button class="icon-button" id="focus-close" aria-label="Kapat">‹</button>
+
+        <div class="focus-title">
+            <strong id="focus-symbol">—</strong>
+            <span class="faint" id="focus-name">—</span>
+        </div>
+
+        <div class="focus-actions">
+            <button class="icon-button" id="focus-star"
+                    aria-label="Favori">☆</button>
+            <button class="icon-button" id="focus-links"
+                    aria-label="Kaynaklar">↗</button>
+        </div>
+    </header>
+
+    <div class="focus-body" id="focus-body">
+        <div class="loading"><div class="spinner"></div>Analiz hazırlanıyor…</div>
+    </div>
+</section>
+
+<!-- ---------------- arama ---------------- -->
+<section class="search" id="search">
+    <div class="search-field">
+        <span class="faint">⌕</span>
+        <input
+            id="search-input"
+            type="search"
+            placeholder="Coin ara (BTC, SOL, PEPE…)"
+            autocomplete="off"
+        >
+        <button class="pill neutral" id="search-close">Kapat</button>
+    </div>
+
+    <div class="search-results" id="search-results"></div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<!-- Motor: sunucu yokken analiz uygulamanın içinde çalışır -->
+<script src="/static/engine/build.js"></script>
+<script src="/static/engine/logo-index.js"></script>
+<script src="/static/engine/logos.js"></script>
+<script src="/static/engine/format.js"></script>
+<script src="/static/engine/config.js"></script>
+<script src="/static/engine/clock.js"></script>
+<script src="/static/engine/indicators.js"></script>
+<script src="/static/engine/quality.js"></script>
+<script src="/static/engine/patterns.js"></script>
+<script src="/static/engine/forecast.js"></script>
+<script src="/static/engine/links.js"></script>
+<script src="/static/engine/rules.js"></script>
+<script src="/static/engine/binance.js"></script>
+<script src="/static/engine/stream.js"></script>
+<script src="/static/engine/futures.js"></script>
+<script src="/static/engine/tape.js"></script>
+<script src="/static/engine/picks.js"></script>
+<script src="/static/engine/quotes.js"></script>
+<script src="/static/engine/timeframes.js"></script>
+<script src="/static/engine/journal.js"></script>
+<script src="/static/engine/paper.js"></script>
+<script src="/static/engine/scorecard.js"></script>
+<script src="/static/engine/notify.js"></script>
+<script src="/static/engine/lexicon.js"></script>
+<script src="/static/engine/translate.js"></script>
+<script src="/static/engine/news.js"></script>
+<script src="/static/engine/api.js"></script>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

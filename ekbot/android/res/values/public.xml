@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Kaynak kimlik haritası.
+
+    aapt2 normalde bunu kendisi üretir; burada kaynaklar elle
+    numaralandırılır çünkü yapı Android SDK gerektirmeden çalışır.
+-->
+<resources>
+    <public id="0x7f010000" type="mipmap" name="ic_launcher" />
+    <public id="0x7f020000" type="string" name="app_name" />
+</resources>

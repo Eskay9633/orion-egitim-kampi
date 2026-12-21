@@ -1,0 +1,4542 @@
+/* Signal Bot — uygulama arayüzü
+   Binance Global renk düzeni. Açık tema varsayılan,
+   koyu tema ayarlardan açılır. */
+
+:root {
+    color-scheme: light;
+
+    /* Zemin ve yüzeyler
+
+       Onaylanan tasarımda sayfa zemini beyaz değil, **açık
+       gri**; kartlar beyaz. Fark küçük ama ekranın tamamını
+       değiştiriyor: kart kenarı çizgiyle değil, zeminle
+       ayrılıyor ve arayüz kâğıt gibi değil katmanlı duruyor. */
+    --bg: #f2f4f5;
+    --bg-soft: #eceff0;
+    --surface: #ffffff;
+    /* Zeminden **ayırt edilebilir** olmalı: segment yatakları
+       ve durum kutuları bu rengi kullanıyor, zeminle aynı
+       olunca hiç görünmüyorlardı. */
+    --surface-2: #e7eaec;
+    --line: #eaecef;
+    --line-strong: #dcdfe3;
+
+    /* Metin */
+    --text: #101828;
+    --muted: #667085;
+    --faint: #98a2b3;
+
+    /* Piyasa renkleri — tasarımın mint yeşili ve mercan kırmızısı */
+    --green: #12b76a;
+    --green-soft: #e3f7ed;
+    --green-tint: #eef8f3;
+    --red: #f04438;
+    --red-soft: #fdeceb;
+    --amber: #f79009;
+    --amber-soft: #fef3e2;
+    --blue: #2e70e8;
+    --blue-soft: #eaf1fd;
+
+    /* Marka sarısı — düğme ve vurgu */
+    --brand: #fcd535;
+    --brand-ink: #101828;
+
+    /* Grafik */
+    --chart-bg: #ffffff;
+    --chart-grid: rgba(16, 24, 40, .06);
+    --chart-axis: rgba(102, 112, 133, .95);
+    --chart-label: rgba(16, 24, 40, .7);
+    --chart-ema-fast: #667085;
+    --chart-ema-slow: #b0b7c3;
+    --chart-cursor: rgba(16, 24, 40, .35);
+    --chart-tag-bg: #101828;
+    --chart-tag-ink: #ffffff;
+    --chart-legend-bg: rgba(255, 255, 255, .9);
+    --chart-legend-line: rgba(16, 24, 40, .1);
+    --chart-legend-ink: #101828;
+    --chart-counter: rgba(102, 112, 133, .10);
+
+    --glow: transparent;
+
+    --radius: 18px;
+    --radius-sm: 12px;
+
+    /* Gölge sade: iki katmanlı, çok yumuşak. */
+    --shadow: 0 1px 2px rgba(16, 24, 40, .04),
+              0 4px 14px rgba(16, 24, 40, .05);
+    --shadow-soft: 0 1px 2px rgba(16, 24, 40, .05);
+
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Mürekkep (2026-12-20): Orion'un içinde kâğıt zemin, mürekkep
+   metin, kırmızı mühür vurgusu. Piyasa renkleri koyulaştırılır ki
+   kâğıt üstünde okunsun. */
+[data-theme="ink"] {
+    color-scheme: light;
+    --bg: #f5f2ed;
+    --bg-soft: #efebe4;
+    --surface: #fbf8f2;
+    --surface-2: #ece7df;
+    --line: #e4ded4;
+    --line-strong: #d6cfc3;
+    --text: #262626;
+    --muted: #5e5a56;
+    --faint: #8c8680;
+    --green: #1f7a4d;
+    --green-soft: #e3efe6;
+    --green-tint: #eef4ef;
+    --red: #b3261e;
+    --red-soft: #f6e4e1;
+    --amber: #a86412;
+    --amber-soft: #f6ead8;
+    --blue: #3c5a7a;
+    --blue-soft: #e6ebf0;
+    --brand: #8b1e24;
+    --brand-ink: #fbf8f2;
+    --chart-bg: #fbf8f2;
+    --chart-grid: rgba(38, 38, 38, .06);
+    --chart-axis: rgba(94, 90, 86, .95);
+    --chart-label: rgba(38, 38, 38, .7);
+    --chart-ema-fast: #5e5a56;
+    --chart-ema-slow: #aaa39a;
+    --chart-cursor: rgba(38, 38, 38, .35);
+    --chart-tag-bg: #262626;
+    --chart-tag-ink: #fbf8f2;
+    --chart-legend-bg: rgba(251, 248, 242, .92);
+    --chart-legend-line: rgba(38, 38, 38, .1);
+    --chart-legend-ink: #262626;
+    --chart-counter: rgba(94, 90, 86, .10);
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Koyu tema aynı katman mantığını kullanır: zemin en koyu,
+       kart bir ton açık. */
+    --bg: #0f1216;
+    --bg-soft: #14181d;
+    --surface: #191e24;
+    --surface-2: #232a32;
+    --line: #262d35;
+    --line-strong: #39424d;
+
+    --text: #e9edf2;
+    --muted: #9aa4b2;
+    --faint: #6b7686;
+
+    --green: #2ecc8f;
+    --green-soft: rgba(46, 204, 143, .16);
+    --green-tint: rgba(46, 204, 143, .10);
+    --red: #f4685e;
+    --red-soft: rgba(244, 104, 94, .16);
+    --amber: #f6a23c;
+    --amber-soft: rgba(246, 162, 60, .16);
+    --blue: #5b90f5;
+    --blue-soft: rgba(91, 144, 245, .16);
+
+    --brand: #fcd535;
+    --brand-ink: #101828;
+
+    --chart-bg: #191e24;
+    --chart-grid: rgba(255, 255, 255, .06);
+    --chart-axis: rgba(154, 164, 178, .95);
+    --chart-label: rgba(233, 237, 242, .7);
+    --chart-ema-fast: #9aa4b2;
+    --chart-ema-slow: #5f6875;
+    --chart-cursor: rgba(233, 237, 242, .35);
+    --chart-tag-bg: #e9edf2;
+    --chart-tag-ink: #0f1216;
+    --chart-legend-bg: rgba(15, 18, 22, .9);
+    --chart-legend-line: rgba(255, 255, 255, .12);
+    --chart-legend-ink: #e9edf2;
+    --chart-counter: rgba(154, 164, 178, .12);
+
+    --glow: transparent;
+
+    --shadow: 0 1px 2px rgba(0, 0, 0, .35),
+              0 6px 18px rgba(0, 0, 0, .35);
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, .35);
+}
+
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* `hidden` niteliği her zaman kazanır.
+
+   Bileşenlerin kendi `display: flex` kuralları tarayıcının
+   varsayılan `[hidden]` kuralını eziyor ve gizlenmesi gereken
+   öğeler ekranda kalıyordu. */
+[hidden] {
+    display: none !important;
+}
+
+html,
+body {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family:
+        -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Helvetica Neue", sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    overscroll-behavior-y: none;
+    -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+a {
+    color: var(--blue);
+    text-decoration: none;
+}
+
+.app {
+    max-width: 620px;
+    margin: 0 auto;
+    min-height: 100%;
+    padding-bottom: calc(76px + var(--safe-bottom));
+}
+
+/* ---------------- üst çubuk ---------------- */
+
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: calc(12px + var(--safe-top)) 16px 10px;
+
+    /* Tasarımda başlığın altında çizgi yok: zemin ile aynı
+       renkte, kartlar altından kayar. */
+    background: var(--bg);
+    border-bottom: 0;
+}
+
+/* Ekran başlığı: başlığın hemen altında, iri ve ağır.
+   "Piyasa", "İsabet" — hangi ekranda olduğunu tek bakışta
+   söyler. */
+.screen-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 16px 12px;
+}
+
+.screen-title h1 {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.1;
+}
+
+/* Logo: koyu kare içinde sıkı harfler, yanında ağır kelime.
+   Renkler yalnızca değişkenlerden gelir. */
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.brand-mark {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: -.05em;
+}
+
+.brand-word {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: -.055em;
+    color: var(--text);
+}
+
+.topbar-spacer {
+    flex: 1;
+}
+
+.icon-button {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 16px;
+    box-shadow: var(--shadow-soft);
+    transition: transform .12s ease, color .12s ease;
+}
+
+.icon-button:active {
+    transform: scale(.92);
+}
+
+.icon-button.on {
+    color: var(--amber);
+    border-color: rgba(240, 185, 11, .4);
+}
+
+.conn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 2px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 0 rgba(22, 199, 132, .55);
+    animation: pulse 2.2s infinite;
+}
+
+.dot.bad {
+    background: var(--red);
+    animation: none;
+}
+
+@keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(22, 199, 132, .5); }
+    70% { box-shadow: 0 0 0 8px rgba(22, 199, 132, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(22, 199, 132, 0); }
+}
+
+/* ---------------- genel bileşenler ---------------- */
+
+main {
+    padding: 14px 14px 20px;
+}
+
+/* Kart: beyaz, yumuşak gölgeli, çizgisiz.
+
+   Tasarımda kartlar zeminden gölgeyle ayrılıyor, kenarlıkla
+   değil. Kenarlık kalırsa iki ayırıcı üst üste biniyor ve
+   arayüz kalabalık görünüyor. */
+.card {
+    background: var(--surface);
+    border: 0;
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow-soft);
+}
+
+/* Kart başlığı artık BÜYÜK HARF değil: tasarımda başlıklar
+   normal cümle düzeninde ve koyu. */
+.card-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    text-transform: none;
+    color: var(--text);
+}
+
+.card-title .faint,
+.card-title .pill {
+    font-weight: 600;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.faint {
+    color: var(--faint);
+    font-size: 12px;
+}
+
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--surface-2);
+    color: var(--muted);
+}
+
+.pill.positive { background: var(--green-soft); color: var(--green); }
+.pill.danger { background: var(--red-soft); color: var(--red); }
+.pill.warning { background: var(--amber-soft); color: var(--amber); }
+.pill.neutral { background: var(--surface-2); color: var(--muted); }
+
+.up { color: var(--green); }
+.down { color: var(--red); }
+
+.grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.stat {
+    padding: 10px 11px;
+    background: var(--bg-soft);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+}
+
+.stat small {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 11px;
+    color: var(--faint);
+}
+
+.stat strong {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- piyasa nabzı ---------------- */
+
+/* ---------------- piyasa nabzı ----------------
+   Tek satır şerit: durumu yer kaplamadan verir, liste ilk
+   ekranda kalır. Ayrıntı dokununca açılır. */
+
+.enter-logo { display: block; width: 26px; height: 26px; line-height: 0; }
+
+/* "Şimdi girilebilir" boş hâli: tek satır, listeyi itmez. */
+.enter-empty {
+    margin: 0 2px 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    box-shadow: var(--shadow-soft);
+    font-size: 12.5px;
+    color: var(--muted);
+}
+
+.enter-empty b { color: var(--text); }
+
+/* Piyasa görünümü kartı.
+
+   Açık yeşil zemin, solda tek kelimelik durum ve BTC satırı,
+   sağda üç parçalı dağılım. Dokununca para akışı açılır. */
+.pulse-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    width: 100%;
+    min-height: 48px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--green-tint);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+}
+
+.pulse-card-left { flex: 1; min-width: 0; }
+
+.pulse-cap {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.pulse-state {
+    display: block;
+    margin: 1px 0 2px;
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+    color: var(--green);
+
+    /* Uzun durum metni satırı üç kata çıkarmasın. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pulse-state.danger { color: var(--red); }
+.pulse-state.warning { color: var(--amber); }
+.pulse-state.neutral { color: var(--muted); }
+
+.pulse-sub {
+    display: block;
+    font-size: 12.5px;
+    color: var(--muted);
+}
+
+.pulse-sub .up { color: var(--green); }
+.pulse-sub .down { color: var(--red); }
+
+.pulse-card-right { flex: none; }
+
+/* Üç parçalı dağılım çubuğu. */
+.breadth-split {
+    display: flex;
+    gap: 3px;
+    width: 148px;
+    height: 7px;
+    margin-bottom: 7px;
+}
+
+.breadth-split i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    transition: width .3s ease;
+}
+
+.bs-up { background: var(--green); }
+.bs-flat { background: var(--line-strong); }
+.bs-down { background: var(--red); }
+
+.breadth-legend {
+    display: flex;
+    gap: 12px;
+    width: 148px;
+    justify-content: space-between;
+}
+
+.breadth-legend > span {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.breadth-legend em {
+    font-style: normal;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.breadth-legend b {
+    font-size: 12.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+}
+
+.breadth-legend b.up { color: var(--green); }
+.breadth-legend b.down { color: var(--red); }
+
+@media (max-width: 379px) {
+    /* Dar telefonda dağılım alta iner, taşma olmaz. */
+    .pulse-card { flex-direction: column; align-items: stretch; }
+    .breadth-split,
+    .breadth-legend { width: 100%; }
+}
+
+.pulse-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.breadth {
+    position: relative;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--red-soft);
+    overflow: hidden;
+}
+
+.breadth span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--green), #17d68a);
+    transition: width .5s ease;
+}
+
+.flow-bar {
+    display: flex;
+    height: 24px;
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.flow-bar div {
+    display: grid;
+    place-items: center;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.pick {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    padding: 11px 12px;
+    margin-bottom: 8px;
+    background: var(--bg-soft);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    text-align: left;
+}
+
+.pick:active {
+    border-color: var(--line-strong);
+}
+
+.pick-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.pick-head strong {
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.pick-head span:last-child {
+    margin-left: auto;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.pick-reason {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+}
+
+.pick-warning {
+    margin-top: 3px;
+    font-size: 11px;
+    color: var(--faint);
+    line-height: 1.45;
+}
+
+/* ---------------- sekmeler ---------------- */
+
+/* Sekmeler: dolgu yerine altı çizgi. Daha az mürekkep, daha
+   çok satır; hangi sıralamada olduğunuz tek bakışta belli. */
+/* Segment sekmeler: altı çizgili değil, **hap** biçiminde.
+
+   Onaylanan tasarımda sekmeler açık gri bir yatakta duruyor;
+   seçili olan beyaz/yeşil bir hap. Altı çizgi düzeni daha
+   dar ve daha zor dokunuluyordu. */
+.segment {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 12px;
+    border-bottom: 0;
+    border-radius: 14px;
+    background: var(--surface-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.segment::-webkit-scrollbar {
+    display: none;
+}
+
+.segment.sticky {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--surface-2);
+    box-shadow: 0 0 0 6px var(--bg);
+}
+
+.segment button {
+    position: relative;
+    flex: 1 0 auto;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 11px;
+    background: none;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+}
+
+.segment button.active {
+    background: var(--green-soft);
+    color: var(--green);
+    font-weight: 700;
+}
+
+/* ---------------- coin listesi ---------------- */
+
+/* Liste: ayrı kartlar yerine ince çizgiyle ayrılmış düz
+   satırlar. Aynı ekrana belirgin biçimde daha çok coin sığar. */
+/* Liste kartı: beyaz, gölgeli, çizgisiz — kartlarla aynı dil. */
+.list {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 0;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-soft);
+    overflow: hidden;
+}
+
+/* Liste altı: son güncelleme damgası. */
+.list-foot {
+    margin: 10px 2px 0;
+    font-size: 12px;
+    color: var(--faint);
+}
+
+/* Liste başlığı: # · Coin · Fiyat · 24s Değişim */
+.list-head {
+    display: grid;
+    grid-template-columns: 18px 34px 1fr auto auto;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px 9px;
+    border-bottom: 1px solid var(--line);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--faint);
+}
+
+.list-head .lh-coin { grid-column: 2 / 4; }
+.list-head .lh-price { text-align: right; }
+.list-head .lh-change { text-align: right; min-width: 70px; }
+
+/* Liste satırı: sıra · simge · kod+ad · mini grafik · fiyat.
+
+   Tasarımdaki düzen. Simge sütunu sabit genişlikte olduğu için
+   satırlar hizalı kalır; ad kodun altında, ikisi tek blok. */
+.row {
+    display: grid;
+    grid-template-columns: 18px 34px 1fr auto auto;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 64px;
+    padding: 10px 14px;
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    transition: background .12s ease;
+}
+
+/* Simge: oran korunur, bütün ekranlarda aynı boy. */
+.row-logo {
+    display: block;
+    width: 34px;
+    height: 34px;
+    line-height: 0;
+}
+
+/* Coin simgesi.
+
+   Altta marka renginde baş harf rozeti, üstünde gerçek logo
+   dosyası. Dosya yoksa ya da yüklenemezse rozet görünür —
+   kırık görsel hiçbir zaman oluşmaz ve bunun için betik
+   çalışması gerekmez.
+
+   Dosyalar yereldir (`web/icons/coins/`, APK'ya gömülü), o
+   yüzden liste kayarken yeniden indirme olmaz. */
+.coin-logo {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    overflow: hidden;
+    border-radius: 50%;
+    line-height: 0;
+}
+
+.coin-logo b {
+    font-weight: 700;
+    letter-spacing: -.02em;
+    line-height: 1;
+}
+
+.coin-logo img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* Oran korunur: kare olmayan logo kırpılmaz, sığdırılır. */
+    object-fit: contain;
+    border-radius: 50%;
+}
+
+.row:last-child {
+    border-bottom: none;
+}
+
+.row:active {
+    background: var(--bg-soft);
+}
+
+.rank {
+    color: var(--faint);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.row-main {
+    min-width: 0;
+}
+
+.row-symbol {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    line-height: 1.2;
+}
+
+.row-symbol .quote {
+    color: var(--faint);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* Kodun altındaki tam ad. */
+.row-name {
+    display: block;
+    margin-top: 1px;
+    font-size: 12.5px;
+    color: var(--faint);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.row-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--faint);
+}
+
+.row-meta:empty { display: none; }
+
+/* Mini grafik: 24 saatlik seyir.
+
+   Yüzde rozeti "ne kadar" der, bu çizgi "nasıl" der — aynı %9
+   düz bir tırmanış da olabilir, sıçrayıp geri dönmüş bir hareket
+   de. Yer ayrılmıştır: veri gelmeden de satır oynamaz. */
+.row-spark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 26px;
+}
+
+.row-spark svg {
+    display: block;
+    overflow: visible;
+}
+
+@media (max-width: 340px) {
+    /* Dar ekranda fiyat ve değişim önce gelir. */
+    .row-spark {
+        display: none;
+    }
+}
+
+.row-right {
+    text-align: right;
+}
+
+.row-right span {
+    display: block;
+}
+
+.row-price {
+    font-size: 14.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Değişim dolgulu rozet ve sabit genişlikte: göz tek sütunu
+   yukarıdan aşağı tarayabilsin. */
+/* Değişim: dolgulu rozet değil **düz renkli yazı**.
+
+   Önceki tasarımda sabit genişlikte dolgulu bir rozetti;
+   onaylanan tasarımda yüzde yalnızca renkli yazı. Sabit
+   genişlik hizayı korumak içindi, o iş artık sağa yaslamayla
+   yapılıyor. */
+.row-change {
+    display: block;
+    min-width: 72px;
+    margin-top: 2px;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    color: var(--muted);
+}
+
+.row-change.up { color: var(--green); }
+.row-change.down { color: var(--red); }
+
+.row-change.muted {
+    background: var(--muted);
+}
+
+.star {
+    padding: 2px;
+    font-size: 13px;
+    color: var(--faint);
+}
+
+.star.on {
+    color: var(--amber);
+}
+
+/* ---------------- alt gezinme ---------------- */
+
+/* Alt gezinme: aktif öğe **yeşil hap** içinde.
+
+   Tasarımda ikonlar sade çizgi biçiminde ve aktif sekme açık
+   yeşil bir hapla işaretli. İşlev aynı, yalnızca görünüm
+   tasarıma uyarlandı. */
+.tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    max-width: 620px;
+    margin: 0 auto;
+    padding: 8px 8px calc(8px + var(--safe-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+}
+
+.tabbar button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 6px 2px;
+    border-radius: 14px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--faint);
+    transition: color .16s ease, background .16s ease;
+}
+
+.tabbar button .glyph {
+    display: block;
+    width: 22px;
+    height: 22px;
+    line-height: 0;
+}
+
+.tabbar button .glyph svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+}
+
+.tabbar button.active {
+    background: var(--green-soft);
+    color: var(--green);
+    font-weight: 700;
+}
+
+.badge {
+    position: absolute;
+    transform: translate(14px, -6px);
+    min-width: 16px;
+    padding: 1px 4px;
+    border-radius: 999px;
+    background: var(--red);
+    color: white;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+}
+
+/* ---------------- odak ekranı ---------------- */
+
+.focus {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    transform: translateY(100%);
+    transition: transform .28s cubic-bezier(.22, .8, .28, 1);
+}
+
+.focus.open {
+    transform: translateY(0);
+}
+
+.focus-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: calc(10px + var(--safe-top)) 14px 10px;
+    background: var(--bg);
+    backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--line);
+}
+
+.focus-body {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px 14px calc(24px + var(--safe-bottom));
+    max-width: 620px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+/* Başlık ortada, iki satır: parite ve coin adı. */
+.focus-title {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    flex: 1;
+    line-height: 1.2;
+    text-align: center;
+}
+
+.focus-title strong,
+.focus-title span {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.focus-title strong {
+    font-size: 16.5px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+}
+
+.focus-title span { font-size: 12.5px; }
+
+.focus-actions {
+    display: flex;
+    gap: 6px;
+    flex: none;
+}
+
+.price-hero {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 4px 0 10px;
+}
+
+.price-value {
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -.025em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Yüzde: dolgulu rozet değil, iri renkli yazı. */
+.price-hero .pill {
+    padding: 0;
+    background: none;
+    font-size: 19px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.price-hero .pill.positive { color: var(--green); }
+.price-hero .pill.danger { color: var(--red); }
+
+.range-bar {
+    position: relative;
+    height: 6px;
+    margin: 10px 0 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--red-soft), var(--green-soft));
+}
+
+.range-bar i {
+    position: absolute;
+    top: -3px;
+    width: 3px;
+    height: 12px;
+    border-radius: 2px;
+    background: var(--text);
+    transition: left .4s ease;
+}
+
+.chips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    margin-bottom: 10px;
+    scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+    display: none;
+}
+
+.chip {
+    flex: 0 0 auto;
+    /* Çift dokunuşla yakınlaştırma beklenmesin: dokunuş
+       gecikmeden işlensin. */
+    touch-action: manipulation;
+    cursor: pointer;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.chip.active {
+    background: var(--surface-2);
+    border-color: var(--line-strong);
+    color: var(--text);
+}
+
+/* Basılı görünüm: dokunuşun karşılık bulduğu, ağ beklenmeden
+   görülür. */
+.chip.pressed,
+.segment button.pressed {
+    opacity: .55;
+}
+
+.segment button {
+    touch-action: manipulation;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 260px;
+    border-radius: var(--radius-sm);
+    background: var(--chart-bg);
+    touch-action: pan-y;
+}
+
+/* ---------------- tahmin blokları ---------------- */
+
+.verdict {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 12px;
+}
+
+.gauge {
+    position: relative;
+    flex: 0 0 auto;
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: conic-gradient(var(--green) 0deg, var(--red) 0deg);
+}
+
+.gauge::after {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border-radius: 50%;
+    background: var(--surface);
+}
+
+.gauge-value {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    line-height: 1.1;
+}
+
+.gauge-value b {
+    display: block;
+    font-size: 21px;
+    font-weight: 800;
+}
+
+.gauge-value span {
+    font-size: 11px;
+    color: var(--faint);
+}
+
+.prob-bar {
+    display: flex;
+    height: 26px;
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--bg-soft);
+    font-size: 11.5px;
+    font-weight: 800;
+}
+
+.prob-bar div {
+    display: grid;
+    place-items: center;
+    transition: width .5s ease;
+}
+
+.prob-up { background: var(--green-soft); color: var(--green); }
+.prob-down { background: var(--red-soft); color: var(--red); }
+
+.target {
+    display: grid;
+    grid-template-columns: 34px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 11px;
+    margin-bottom: 6px;
+    background: var(--bg-soft);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+}
+
+.target-rank {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.target-rank.up { background: var(--green-soft); color: var(--green); }
+.target-rank.down { background: var(--red-soft); color: var(--red); }
+
+.target-zone {
+    font-size: 13.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.target-source {
+    display: block;
+    font-size: 11px;
+    color: var(--faint);
+}
+
+.target-prob {
+    min-width: 74px;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.meter {
+    display: block;
+    height: 4px;
+    margin-top: 4px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    overflow: hidden;
+}
+
+.meter i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: .85;
+}
+
+.driver {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px dashed var(--line);
+    font-size: 13px;
+}
+
+.driver:last-child {
+    border-bottom: none;
+}
+
+.driver .sign {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.rule-summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 12px;
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    font-size: 11.5px;
+    text-align: left;
+    min-height: 48px;
+}
+
+.rule-summary .faint {
+    font-size: 11.5px;
+}
+
+.rule-summary #rule-summary-toggle {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.rule-score {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 10px 0;
+}
+
+.rule-score .meter {
+    height: 6px;
+    background: var(--surface-2);
+}
+
+.rule-score .meter i.up { background: var(--green); }
+.rule-score .meter i.down { background: var(--amber); }
+
+.rule-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.rule {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px dashed var(--line);
+    font-size: 13px;
+}
+
+.rule:last-child {
+    border-bottom: none;
+}
+
+.rule .pill {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    justify-content: center;
+    padding: 0;
+    font-size: 11px;
+}
+
+.rule.fail strong {
+    color: var(--muted);
+}
+
+.rule.block strong {
+    color: var(--red);
+}
+
+.note {
+    padding: 10px 11px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-soft);
+    border-left: 3px solid var(--line-strong);
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.note.danger { border-left-color: var(--red); }
+.note.positive { border-left-color: var(--green); }
+.note.warning { border-left-color: var(--amber); }
+
+/* ---------------- emir defteri ---------------- */
+
+.book-head {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 12px;
+    padding: 8px 6px 4px;
+    font-size: 11px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--faint);
+}
+
+.book-head span:nth-child(2),
+.book-head span:nth-child(3) {
+    min-width: 58px;
+    text-align: right;
+}
+
+.book-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.book-line {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 12px;
+    align-items: center;
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+}
+
+.book-line i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    opacity: .13;
+    transition: width .25s ease;
+}
+
+.book-line.bid i { background: var(--green); }
+.book-line.ask i { background: var(--red); }
+
+.book-line span {
+    position: relative;
+    z-index: 1;
+}
+
+.book-line .book-price {
+    font-weight: 700;
+}
+
+.book-line.bid .book-price { color: var(--green); }
+.book-line.ask .book-price { color: var(--red); }
+
+.book-line .book-size,
+.book-line .book-total {
+    min-width: 58px;
+    text-align: right;
+    color: var(--muted);
+}
+
+.book-line .book-total {
+    color: var(--faint);
+}
+
+.book-line.flash {
+    animation: bookflash .45s ease;
+}
+
+@keyframes bookflash {
+    from { background: var(--surface-2); }
+    to { background: transparent; }
+}
+
+.book-mid {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 6px;
+    margin: 3px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+}
+
+.book-mid strong {
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.book-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 6px 2px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.tape-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 6px 8px;
+    margin-top: 8px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--faint);
+}
+
+.tape-note {
+    padding: 7px 9px;
+    margin-top: 6px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-soft);
+    border-left: 3px solid var(--line-strong);
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+#book-walls {
+    padding: 4px 6px 0;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.book {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.book-side {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.book-row {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 7px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+}
+
+.book-row i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    opacity: .16;
+}
+
+.book-row.bid i { right: 0; background: var(--green); }
+.book-row.ask i { left: 0; background: var(--red); }
+
+.book-row span {
+    position: relative;
+    z-index: 1;
+}
+
+.depth {
+    display: flex;
+    height: 22px;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+/* ---------------- haber ---------------- */
+
+.news-item {
+    display: block;
+    padding: 11px 12px;
+    margin-bottom: 6px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left-width: 3px;
+    border-radius: var(--radius-sm);
+    color: var(--text);
+}
+
+.news-item.positive { border-left-color: var(--green); }
+.news-item.danger { border-left-color: var(--red); }
+.news-item.neutral { border-left-color: var(--line-strong); }
+
+.news-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.news-meta {
+    margin-top: 5px;
+    font-size: 11px;
+    color: var(--faint);
+}
+
+/* Coin ve olay etiketi: başlıktan önce gelir, gerekli bilgiyi
+   tek bakışta verir. Renk yalnızca değişkenlerden gelir. */
+.news-tag {
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--faint);
+}
+
+.news-item.positive .news-tag {
+    color: var(--green);
+}
+
+.news-item.danger .news-tag,
+.news-item.negative .news-tag {
+    color: var(--red);
+}
+
+/* Çeviri sözlük tabanlıdır; orijinal başlık her zaman görünür
+   kalır ki okuyucu doğrulayabilsin. */
+.news-original {
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--faint);
+    opacity: 0.75;
+}
+
+/* Giriş bölgesi: iki uç ve aralarındaki aralık. Traderın
+   "bu aralıkta alırım" dediği yer. */
+.zone-range {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.zone-bar {
+    flex: 1;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--blue-soft);
+    border: 1px dashed var(--blue);
+}
+
+.zone-edge {
+    color: var(--text);
+}
+
+/* Dilim değişiminde grafik bir an soluklaşır: dokunuşun
+   karşılık bulduğu görünür olsun. */
+#chart {
+    transition: opacity .12s ease;
+}
+
+#chart.loading {
+    opacity: .45;
+}
+
+/* Yakınlaştırma düğmeleri grafiğin üstünde durur: ayrı bir
+   satır açıp grafiği aşağı itmesinler. Sağ altta, eksen
+   etiketlerinin bittiği yerde. */
+.chart-wrap {
+    position: relative;
+}
+
+/* Tam ekran: grafik sayfa akışından çıkıp ekranı kaplar.
+   Arkadaki sayfa kaymasın diye gövde kilitlenir. */
+.chart-wrap.fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+
+    /* Sütun: tuval kalan yeri alır, dilim şeridi altta gerçek
+       bir satır olarak durur. */
+    flex-direction: column;
+    padding: 8px;
+    background: var(--bg);
+}
+
+.chart-wrap.fullscreen canvas {
+    flex: 1 1 auto;
+
+    /* Sütun düzeninde tuvalin kendi en-boy oranı onu
+       küçültmez; min-height olmadan alttaki dilim şeridini
+       ekranın dışına itiyordu. */
+    min-height: 0;
+    height: auto;
+    border-radius: 0;
+}
+
+body.chart-open {
+    overflow: hidden;
+}
+
+/* Mum imleci okuma şeridi.
+
+   Grafiğin üstünde durur ve yalnızca parmak sürüklenirken
+   görünür. Sayılar tek genişlikte: parmak kaydıkça rakamlar
+   sağa sola oynamasın. */
+.chart-readout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-bottom: 6px;
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--bg-soft);
+    color: var(--muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.chart-readout b {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.chart-readout b.up { color: var(--green); }
+.chart-readout b.down { color: var(--red); }
+
+/* Grafik araç satırı.
+
+   Geçmiş, karşı senaryo, mum sayısı ve tam ekran düğmeleri
+   tuvalin üstünde mutlak konumdaydı: dört ayrı kutu mumların
+   köşelerini örtüyor, dokunma hedefleri de 26 px'te kalıyordu.
+   Artık grafiğin dışında gerçek bir satır — hepsi 48 px. */
+/* Grafik künyesi: tek satır, sağda büyüt düğmesi. */
+.chart-cap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 4px 0 6px;
+}
+
+.chart-cap-main {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.chart-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 15px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.chart-icon.pressed { background: var(--surface-2); }
+
+/* Grafik denetimleri: kaymaz, kesilmez.
+
+   Mum sayısı solda sabit; katman düğmeleri menüde. Böylece
+   360 px'te de hiçbir denetim ekranın dışında kalmıyor. */
+.chart-tools {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 4px 0 10px;
+}
+
+.chart-menu { flex: 1; min-width: 0; }
+
+.chart-menu > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    min-height: 48px;
+    padding: 0 12px;
+
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--muted);
+
+    font-size: 13px;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.chart-menu > summary::-webkit-details-marker { display: none; }
+
+.chart-menu > summary::after {
+    content: "▾";
+    font-size: 11px;
+    color: var(--faint);
+}
+
+.chart-menu[open] > summary::after { content: "▴"; }
+
+/* Açık katman sayısı: menü kapalıyken de görünür. */
+.chart-menu > summary em {
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    margin-left: auto;
+    border-radius: 999px;
+    background: var(--green-soft);
+    color: var(--green);
+    font-style: normal;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.chart-menu-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 8px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    box-shadow: var(--shadow-soft);
+}
+
+.chart-menu-body .chart-tool {
+    width: 100%;
+    justify-content: flex-start;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* Kaydırmak yerine alt satıra sarılır: yatay kayan bir
+   satırda tam ekran düğmesi ekranın dışında kalıyor ve
+   bulunamıyordu. Sarınca hepsi görünür. */
+.chart-tools > * { flex: none; }
+
+.chart-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 12px;
+
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--muted);
+
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    white-space: nowrap;
+}
+
+.chart-tool.on {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+    color: var(--blue);
+}
+
+.chart-tool.pressed { background: var(--line); }
+
+#chart-expand { padding: 0 14px; font-size: 14px; }
+
+.chart-zoom {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+}
+
+.chart-zoom button {
+    width: 38px;
+    min-height: 48px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--chart-legend-ink);
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.chart-zoom button.pressed {
+    background: var(--line);
+}
+
+.chart-zoom span {
+    min-width: 52px;
+    color: var(--muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+/* Tam ekran kapatma: yalnızca tam ekranda görünür. */
+.chart-close { display: none; }
+
+.chart-wrap.fullscreen .chart-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 3;
+
+    width: 48px;
+    height: 48px;
+
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+/* ==============================================================
+   Derin analiz sekmeleri
+
+   Emir defterinin altındaki on bir kart dört başlıkta toplandı.
+   Sekme çubuğu kendi konumuna gelince yapışır; üstte zaten bir
+   başlık var, ikinci bir tam genişlik katman ekranı örterdi —
+   bu yüzden yalnızca çubuk yapışır, kart başlıkları değil.
+   ============================================================== */
+
+.deep-tabs {
+    /* Kaydırma kabı `.focus-body`nin kendisi; coin başlığı bu
+       kabın **dışında**. Bu yüzden yapışma noktası 0'dır —
+       başlık yüksekliği kadar aşağı itmek, çubuğu görünmez bir
+       boşluğa yapıştırıyordu. Tek katman yapışır: başlık zaten
+       kabın dışında sabit, ikinci bir tam genişlik katman
+       eklenmiyor. */
+    position: sticky;
+    top: 0;
+    z-index: 4;
+
+    display: flex;
+    gap: 2px;
+    margin: 14px 0 10px;
+    padding: 3px;
+
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+
+    /* Altından geçen içerik çubuğun arkasından görünmesin. */
+    background: var(--bg);
+    box-shadow: 0 6px 10px -8px rgba(0, 0, 0, .25);
+}
+
+.deep-tabs::before {
+    /* Yapışık çubuğun üstünde kalan 14 px'lik boşluktan
+       içerik sızıyordu. */
+    content: "";
+    position: absolute;
+    left: -14px;
+    right: -14px;
+    top: -15px;
+    height: 15px;
+    background: var(--bg);
+}
+
+.deep-tab {
+    flex: 1;
+    min-height: 48px;
+    padding: 0 6px;
+
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    min-width: 0;
+}
+
+.deep-tab.on {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+}
+
+.deep-tab.pressed { background: var(--line); }
+
+/* Kapsam şeridi: kart değil, tek satır.
+
+   Başlık + şerit + açıklama üç satırlık bir kart ediyordu ve
+   günlük/toplam kartlarını katlamanın altına itiyordu.
+   Anlatım "Bu sayılar nasıl ölçülüyor?" bölümünde. */
+.score-scope {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.score-scope .seg { flex: 1; margin-bottom: 0; }
+
+/* Yapışık çubuk ile gövde arasında nefes payı: içerik
+   çubuğun altına yapışınca kesilmiş gibi duruyordu. */
+#deep-panel { padding-top: 4px; }
+
+/* Yön ile kural kararı yan yana: ikisi ayrı sorudur. */
+.verdict-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.vs-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+}
+
+.vs-cell small {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--faint);
+}
+
+.vs-cell .pill {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.25;
+}
+
+.vs-cell em { font-style: normal; font-size: 11px; }
+
+.vs-note { margin: 0 0 8px; font-size: 12px; line-height: 1.5; }
+
+.vs-block { margin-bottom: 8px; }
+
+.target-note {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* "Geçmiş tahminler" bağlantısı. */
+.past-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+
+    margin-bottom: 10px;
+    padding: 10px 14px;
+
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.past-link strong { display: block; font-size: 14px; }
+.past-link em { font-style: normal; font-size: 12px; }
+
+/* Göstergeye dokununca açılan kısa açıklama. */
+.stat.has-help { cursor: pointer; position: relative; }
+
+.stat.has-help::after {
+    content: "ⓘ";
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    font-size: 11px;
+    color: var(--faint);
+}
+
+.stat.open { border-color: var(--line-strong); }
+
+.stat-help {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--muted);
+    text-align: left;
+    white-space: normal;
+}
+
+/* Mum aralığı / analiz vadesi etiketli seçim satırı.
+
+   Etiket üstte, şerit altta: yan yana konunca dar telefonda
+   etiket iki satıra kırılıyor ve şeride yer kalmıyordu.
+
+   Sınıf adı `picker-*`: `pick-*` zaten bot tavsiyesi
+   bileşeninin ve onun `display:flex` kuralı bu satırı da
+   yatay yapıyordu. */
+.picker-row {
+    display: block;
+    margin-top: 6px;
+}
+
+/* Dilim ve vade şeritleri segment yatağında durur. */
+.picker-row .chips {
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--surface-2);
+}
+
+.picker-row .chip {
+    flex: 1 0 auto;
+    min-height: 48px;
+    border: 0;
+    border-radius: 11px;
+    background: none;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.picker-row .chip.active {
+    background: var(--green-soft);
+    color: var(--green);
+    font-weight: 700;
+}
+
+.picker-row .chips { margin-top: 0; margin-bottom: 6px; }
+
+.picker-label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--faint);
+}
+
+/* Grafik altındaki seviye özeti.
+
+   Künye tuvalin sol üstünde yarı saydam bir kutuydu ve
+   telefonda mumların dörtte birini örtüyordu. Aynı bilgi
+   burada, yatay kaydırılabilir tek satırda. */
+.chart-levels {
+    display: flex;
+    gap: 6px;
+    margin: 6px 0 2px;
+    padding-bottom: 2px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+.chart-levels::-webkit-scrollbar { display: none; }
+
+.chart-levels .lvl {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-2, var(--surface));
+
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.chart-levels .lvl i {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex: none;
+}
+
+.chart-levels .lvl b {
+    color: var(--muted);
+    font-weight: 700;
+    letter-spacing: .03em;
+}
+
+.chart-levels .lvl em {
+    font-style: normal;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Bot tavsiyesi: iki aday da her zaman görünür, her biri tek
+   satır. Gerekçe "?" ile açılır — kaybolmaz ama listeyi de
+   aşağı itmez. */
+.pick-card {
+    margin-bottom: 10px;
+    padding: 8px 12px 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+}
+
+.section-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.section-title .faint {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.pick-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.pick-open {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    padding: 6px 0;
+    background: none;
+    border: none;
+    text-align: left;
+    cursor: pointer;
+    min-height: 48px;
+}
+
+.pick-open .pill {
+    padding: 2px 8px;
+    font-size: 11px;
+}
+
+.pick-open strong {
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.pick-open .row-change {
+    margin: 0 0 0 auto;
+    min-width: 72px;
+}
+
+.pick-why {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--bg-soft);
+    border: 1px solid var(--line);
+    color: var(--faint);
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    min-width: 48px;
+    min-height: 48px;
+}
+
+.pick-reasons {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px 0 8px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.pick-warning {
+    color: var(--faint);
+    font-size: 11px;
+}
+
+/* Hacmi sinyal eşiğinin altında kalan coin. Listede görünür
+   ama hedef üretilmez; rozet bunu dokunmadan önce söyler. */
+.pill.thin {
+    background: var(--surface-2);
+    color: var(--faint);
+    border: 1px solid var(--line-strong);
+}
+
+/* ---------------- uyarı ---------------- */
+
+.alert-item {
+    display: flex;
+    gap: 10px;
+    padding: 11px 12px;
+    margin-bottom: 6px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+}
+
+.alert-icon {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    font-size: 15px;
+}
+
+/* ---------------- arama ---------------- */
+
+.search {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: none;
+    flex-direction: column;
+    background: var(--bg);
+    backdrop-filter: blur(14px);
+    padding: calc(14px + var(--safe-top)) 14px 14px;
+}
+
+.search.open {
+    display: flex;
+}
+
+.search-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 13px;
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 13px;
+}
+
+.search-field input {
+    flex: 1;
+    border: none;
+    background: none;
+    outline: none;
+    font-size: 15px;
+}
+
+.search-results {
+    flex: 1;
+    overflow-y: auto;
+    max-width: 620px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+/* ---------------- durum ---------------- */
+
+.empty,
+.loading,
+.error {
+    padding: 26px 16px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13.5px;
+}
+
+.error {
+    color: var(--red);
+}
+
+.spinner {
+    width: 22px;
+    height: 22px;
+    margin: 0 auto 10px;
+    border: 2px solid var(--line);
+    border-top-color: var(--amber);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.skeleton {
+    height: 62px;
+    margin-bottom: 6px;
+    border-radius: var(--radius-sm);
+    background: linear-gradient(
+        100deg,
+        var(--surface) 30%,
+        var(--surface-2) 50%,
+        var(--surface) 70%
+    );
+    background-size: 220% 100%;
+    animation: shimmer 1.3s infinite;
+}
+
+@keyframes shimmer {
+    to { background-position: -220% 0; }
+}
+
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(88px + var(--safe-bottom));
+    z-index: 90;
+    transform: translate(-50%, 20px);
+    max-width: 90vw;
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow);
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .22s ease, transform .22s ease;
+}
+
+.toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.disclaimer {
+    margin: 6px 0 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--faint);
+    text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+/* ---------------------------------------------------------------
+   Borsa fiyatları — çoklu kaynak
+   --------------------------------------------------------------- */
+
+.ex-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ex-row {
+    display: grid;
+    grid-template-columns: 24px 1fr auto auto;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.ex-row:last-child {
+    border-bottom: 0;
+}
+
+/* Binance referanstır: hafifçe öne çıkar. */
+.ex-row.reference .ex-name {
+    font-weight: 600;
+}
+
+.ex-logo {
+    width: 24px;
+    height: 24px;
+    display: block;
+}
+
+.ex-name {
+    font-size: 13px;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ex-price {
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    color: var(--text);
+}
+
+/* ---------------------------------------------------------------
+   Zaman dilimi uyumu
+   --------------------------------------------------------------- */
+
+.tf-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.tf-cell {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+}
+
+.tf-name {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Defter satırı: giriş ve çıkış fiyatı alt satırda, sayı
+   hizalı. Kaydın sağlaması bu iki fiyattır. */
+.journal-levels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.journal-levels b {
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* ---------------- açık sinyal işareti ---------------- */
+
+/* Botun izlediği coin listede belli olsun: tek tek açmadan
+   "bunun sinyali var mı" görünür. Favori yıldızıyla karışmasın
+   diye sembolün önünde ve renk olarak da farklı. */
+.row-symbol .live {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--blue);
+}
+
+/* ---------------- basılı tutunca hızlı bakış ---------------- */
+
+.peek {
+    margin: -1px 10px 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--blue);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    box-shadow: 0 10px 26px -12px rgba(30, 111, 224, .55);
+    animation: peek-in .12s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .peek { animation: none; }
+}
+
+@keyframes peek-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: none; }
+}
+
+.peek h4 {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+}
+
+.peek-level {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 3px 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.peek-level i {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+}
+
+.peek-level em {
+    flex: 1;
+    font-style: normal;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.peek-level b {
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.peek-level span {
+    min-width: 52px;
+    color: var(--muted);
+    font-size: 11px;
+    text-align: right;
+}
+
+.peek footer {
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px solid var(--line);
+    color: var(--faint);
+    font-size: 11px;
+}
+
+.peek-empty {
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.peek-empty b {
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* ---------------- bildirim kısıtları ---------------- */
+
+.settings-group {
+    margin-top: 14px;
+}
+
+.settings-title {
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    margin-bottom: 8px;
+    background: var(--surface);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.setting-row strong {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.setting-row small {
+    display: block;
+    margin-top: 1px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.setting-row.pressed {
+    background: var(--bg-soft);
+}
+
+/* Anahtar: durum hem renk hem konumla anlatılır. */
+.switch {
+    position: relative;
+    flex: none;
+    width: 38px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--green);
+    transition: background .15s ease;
+}
+
+.switch.off {
+    background: var(--line-strong);
+}
+
+.switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 18px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+    transition: left .15s ease;
+}
+
+.switch.off::after {
+    left: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .switch,
+    .switch::after {
+        transition: none;
+    }
+}
+
+.hours {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.hour {
+    flex: 1;
+    padding: 9px 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.hour.pressed {
+    background: var(--bg-soft);
+}
+
+.hour-dash {
+    color: var(--faint);
+    font-size: 12px;
+}
+
+/* ---------------- senaryo şeridi ---------------- */
+
+/* "Şu an neredeyim": fiyat giriş, hedef ve geçersizleme arasına
+   tek boyutta yerleştirilir. Bildirim gelip telefonu cebinden
+   çıkardığında bakılacak tek yer burasıdır. */
+.ladder-card {
+    padding: 12px 12px 14px;
+}
+
+.ladder-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.ladder-top b {
+    font-size: 19px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.ladder-top span {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.ladder-track {
+    position: relative;
+    height: 132px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-soft);
+}
+
+.ladder-zone {
+    position: absolute;
+    left: 0;
+    right: 68px;
+    border: 1px dashed var(--blue);
+    border-radius: 3px;
+    background: var(--blue-soft);
+}
+
+.ladder-line {
+    position: absolute;
+    left: 0;
+    right: 68px;
+    height: 0;
+    border-top: 1px solid;
+}
+
+.ladder-cap {
+    position: absolute;
+    right: 0;
+    transform: translateY(-50%);
+    padding: 1px 6px;
+    border-radius: 3px;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.ladder-now {
+    position: absolute;
+    left: 0;
+    right: 68px;
+    height: 0;
+    border-top: 2px solid var(--text);
+}
+
+.ladder-now-cap {
+    position: absolute;
+    right: 0;
+    transform: translateY(-50%);
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.ladder-legend {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 9px;
+    color: var(--faint);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- vade uyumu çubukları ---------------- */
+
+.tf-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.tf-bar-row {
+    display: grid;
+    grid-template-columns: 42px 1fr 48px;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 0;
+}
+
+.tf-bar-row em {
+    font-style: normal;
+    color: var(--muted);
+    font-size: 11.5px;
+}
+
+.tf-track {
+    position: relative;
+    display: block;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--bg-soft);
+}
+
+.tf-mid {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    left: 50%;
+    width: 1px;
+    background: var(--line-strong);
+}
+
+.tf-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 4px;
+}
+
+.tf-bar-row b {
+    font-size: 11px;
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- veri güveni dökümü ---------------- */
+
+.trust-why {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 5px 0;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+}
+
+.trust-why span {
+    flex: 1;
+    color: var(--muted);
+}
+
+.trust-why b {
+    color: var(--red);
+    font-variant-numeric: tabular-nums;
+}
+
+.trust-why.ok b {
+    color: var(--green);
+}
+
+.trust-cap {
+    margin-top: 6px;
+    padding-top: 7px;
+    border-top: 1px solid var(--line);
+    color: var(--faint);
+    font-size: 11px;
+}
+
+.trust-cap b {
+    color: var(--text);
+    font-weight: 700;
+}
+
+/* ---------------- karne halkası ---------------- */
+
+/* Üç sayı yan yana kutularda duruyordu; oran ancak zihinden
+   hesaplanıyordu. Halka oranı doğrudan gösterir, boşluk payı
+   da henüz sonuçlanmamış tahminleri anlatır. */
+.donut-wrap {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin: 4px 0 12px;
+}
+
+.donut {
+    position: relative;
+    flex: none;
+    line-height: 0;
+}
+
+.donut svg {
+    display: block;
+}
+
+.donut-middle {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+}
+
+.donut-middle b {
+    font-size: 22px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.donut-middle small {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.donut-key {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.donut-key li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.donut-key i {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+}
+
+.donut-key b {
+    margin-left: auto;
+    color: var(--text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- tahmin zaman çizgisi ---------------- */
+
+/* Tek bir yüzde, oranın ne zaman kazanıldığını söylemez. Her
+   tahmin bir blok, soldan sağa zaman: üst üste kırmızılar bir
+   rejim değişimini gösterir. */
+.timeline {
+    display: flex;
+    gap: 3px;
+    margin-bottom: 10px;
+}
+
+.timeline i {
+    flex: 1;
+    min-width: 4px;
+    height: 28px;
+    border-radius: 3px;
+}
+
+.timeline i.tl-open {
+    background: repeating-linear-gradient(
+        45deg,
+        var(--line) 0 3px,
+        transparent 3px 6px
+    ) !important;
+    border: 1px solid var(--line);
+}
+
+.timeline-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 14px;
+    color: var(--faint);
+    font-size: 11px;
+}
+
+.timeline-key span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.timeline-key i {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+}
+
+.timeline-key b {
+    color: var(--text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- tahmin ayrıntısı ---------------- */
+
+.journal-row {
+    cursor: pointer;
+}
+
+.journal-row:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+}
+
+.journal-detail {
+    margin: 2px 0 10px;
+    padding: 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--bg-soft);
+}
+
+.jd-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.jd-top strong {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.jd-top span {
+    color: var(--faint);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.jd-outcome {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    margin-top: 9px;
+    padding: 8px 9px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: 11.5px;
+}
+
+.jd-outcome b {
+    font-weight: 800;
+}
+
+.jd-outcome.good b { color: var(--green); }
+.jd-outcome.bad b { color: var(--red); }
+.jd-outcome span { color: var(--muted); }
+
+.jd-note {
+    margin-top: 8px;
+    color: var(--faint);
+    font-size: 11px;
+}
+
+.jd-note b {
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* Beklenen değer kartı: oran tek başına yanıltır. */
+.ev-hero {
+    text-align: center;
+    padding: 10px 0 2px;
+}
+
+.ev-big {
+    font-size: 38px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.05;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.ev-hero.up .ev-big { color: var(--green); }
+.ev-hero.down .ev-big { color: var(--red); }
+
+.ev-cap {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 5px;
+}
+
+.ev-eq {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding-top: 11px;
+    border-top: 1px solid var(--line);
+}
+
+.ev-bit {
+    text-align: center;
+    min-width: 50px;
+}
+
+.ev-bit b {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.ev-bit b.up { color: var(--green); }
+.ev-bit b.down { color: var(--red); }
+
+.ev-bit small {
+    display: block;
+    font-size: 11px;
+    color: var(--faint);
+    margin-top: 1px;
+}
+
+.ev-op {
+    color: var(--faint);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.ev-range {
+    margin-top: 11px;
+    font-size: 11.5px;
+    color: var(--muted);
+    background: var(--surface-2);
+    border-radius: 8px;
+    padding: 8px 10px;
+}
+
+.ev-range.warn { background: var(--amber-soft); }
+.ev-range b { color: var(--text); }
+
+/* Kayıttan grafiğe: karnenin eksik yarısı "nerede olduğu". */
+.jd-open {
+    margin-top: 10px;
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    text-align: center;
+}
+
+.jd-open:active {
+    background: var(--surface-2);
+}
+
+/* Uyarı gün ayracı ve gruplama */
+.alert-day {
+    margin: 14px 2px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.alert-day:first-child {
+    margin-top: 2px;
+}
+
+.alert-group .alert-head {
+    cursor: pointer;
+    margin-bottom: 0;
+}
+
+.alert-group .alert-children {
+    margin: 0 0 6px 14px;
+    padding-left: 10px;
+    border-left: 2px solid var(--line);
+}
+
+.alert-item.nested {
+    background: transparent;
+    border: 0;
+    padding: 8px 4px;
+    margin-bottom: 0;
+}
+
+.alert-item.nested + .alert-item.nested {
+    border-top: 1px solid var(--line);
+}
+
+.alert-group + .alert-group,
+.alert-group + .alert-item {
+    margin-top: 6px;
+}
+
+/* Vade ayrımı denetimi */
+.spread-row {
+    display: grid;
+    grid-template-columns: 96px 1fr 58px;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+}
+
+.spread-name {
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.spread-name small {
+    font-weight: 400;
+    font-size: 11px;
+}
+
+.spread-track {
+    position: relative;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--line);
+    overflow: visible;
+}
+
+.spread-bar {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+    background: var(--blue);
+}
+
+.spread-tick {
+    position: absolute;
+    top: -3px;
+    width: 2px;
+    height: 16px;
+    background: var(--muted);
+    opacity: 0.65;
+}
+
+.spread-value {
+    text-align: right;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.spread-ok,
+.spread-warn {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.spread-ok {
+    background: var(--green-soft);
+    color: var(--green);
+}
+
+.spread-warn {
+    background: var(--amber-soft);
+    color: var(--text);
+}
+
+/* Güven kalibrasyonu */
+.cal-row {
+    display: grid;
+    grid-template-columns: 50px minmax(0, 1fr) 24px;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.cal-row > em {
+    font-style: normal;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.cal-row > s {
+    text-decoration: none;
+    text-align: right;
+    font-size: 11px;
+    color: var(--faint);
+}
+
+.cal-track {
+    position: relative;
+    height: 20px;
+    border-radius: 4px;
+    background: var(--surface-2);
+}
+
+.cal-band {
+    position: absolute;
+    top: 5px;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--blue-soft);
+}
+
+.cal-dot {
+    position: absolute;
+    top: 4px;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+    background: var(--blue);
+}
+
+.cal-dot.bold { background: var(--red); }
+.cal-dot.modest { background: var(--green); }
+
+.cal-said {
+    position: absolute;
+    top: 1px;
+    width: 2px;
+    height: 18px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--text);
+    opacity: 0.55;
+}
+
+.cal-scale {
+    display: flex;
+    justify-content: space-between;
+    margin: 2px 0 0 58px;
+    padding-right: 32px;
+    color: var(--faint);
+    font-size: 11px;
+}
+
+.cal-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 10px;
+    color: var(--faint);
+    font-size: 11px;
+}
+
+.cal-key span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.cal-key i.d {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--blue);
+}
+
+.cal-key i.b {
+    width: 16px;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--blue-soft);
+}
+
+.cal-key i.s {
+    width: 2px;
+    height: 12px;
+    background: var(--text);
+    opacity: 0.55;
+}
+
+.cal-note {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.cal-note b { color: var(--text); }
+
+/* Coin karnesi (odak) */
+.record {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.record-num {
+    flex: 0 0 auto;
+    text-align: center;
+}
+
+.record-num b {
+    display: block;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.record-num small {
+    color: var(--faint);
+    font-size: 11px;
+}
+
+.record-bar {
+    flex: 1;
+    min-width: 0;
+}
+
+.record-track {
+    display: flex;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--line);
+}
+
+.record-track i.h { background: var(--green); }
+.record-track i.m { background: var(--red); }
+
+.record-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 6px;
+    color: var(--faint);
+    font-size: 11px;
+}
+
+.record-note {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.record-note b { color: var(--text); }
+
+.last3 {
+    display: inline-flex;
+    gap: 3px;
+    vertical-align: -3px;
+    margin: 0 3px;
+}
+
+.last3 i {
+    display: grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 3px;
+    color: #fff;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 700;
+}
+
+.last3 i.hit { background: var(--green); }
+.last3 i.miss { background: var(--red); }
+.last3 i.expired { background: var(--muted); }
+
+/* Risk / ödül şeridi */
+.rr {
+    position: relative;
+    height: 34px;
+    margin: 6px 0 4px;
+}
+
+.rr-line {
+    position: absolute;
+    top: 15px;
+    left: 0;
+    right: 0;
+    height: 4px;
+    border-radius: 2px;
+}
+
+.rr-line.up {
+    background: linear-gradient(
+        to right,
+        var(--red) 0%,
+        var(--red-soft) 42%,
+        var(--green-soft) 58%,
+        var(--green) 100%
+    );
+}
+
+.rr-line.down {
+    background: linear-gradient(
+        to right,
+        var(--green) 0%,
+        var(--green-soft) 42%,
+        var(--red-soft) 58%,
+        var(--red) 100%
+    );
+}
+
+.rr-end {
+    position: absolute;
+    top: 8px;
+    width: 2px;
+    height: 18px;
+    background: var(--muted);
+}
+
+.rr-now {
+    position: absolute;
+    top: 4px;
+    width: 3px;
+    height: 26px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background: var(--text);
+}
+
+.rr-now::after {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: -3.5px;
+    border: 5px solid transparent;
+    border-top-color: var(--text);
+    border-bottom: 0;
+}
+
+.rr-labels {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.rr-labels span {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.rr-labels span:last-child { text-align: right; }
+
+.rr-labels em {
+    font-style: normal;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--faint);
+}
+
+.rr-labels b { font-weight: 700; }
+
+.rr-sum {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-top: 11px;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+}
+
+.rr-sum b {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+}
+
+.rr-note {
+    margin-top: 9px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.rr-note b { color: var(--text); }
+
+/* Geçmiş iz düğmesi */
+/* Tam ekran dilim seçici.
+
+   Sayfa akışındaki seçici tam ekran açılınca örtülüyor; bu
+   ikinci şerit yalnızca orada görünür. Grafiğin üstüne biner,
+   yeri sol alt: sağ üstte büyüt/kapat, sağ altta yakınlaştırma
+   düğmeleri var. */
+.chart-intervals {
+    display: none;
+}
+
+/* Kaplama değil, gerçek bir satır: hacim şeridini örtmesin.
+   Sağ uçta yakınlaştırma düğmeleri duruyor, şerit sola
+   hizalanır ve ikisi çakışmaz. */
+.chart-wrap.fullscreen .chart-intervals {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 6px 0 0;
+    padding-right: 90px;
+    overflow-x: auto;
+}
+
+.chart-wrap.fullscreen .chart-intervals .chip {
+    padding: 4px 9px;
+    font-size: 11px;
+}
+
+/* İki sayım birimi aynı ekranda: karışmasın. */
+.unit-note {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-left: 2px solid var(--amber);
+    border-radius: var(--radius-sm);
+    background: var(--amber-soft);
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.55;
+}
+
+.unit-note b { color: var(--text); }
+
+/* Şu anda girilebilir coinler */
+.enter-card { margin-bottom: 10px; }
+
+.live-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    vertical-align: 1px;
+}
+
+.enter-row {
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+}
+
+.enter-row:last-of-type { border-bottom: none; }
+
+.enter-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 8px;
+}
+
+.enter-top strong {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.enter-top .side {
+    padding: 1px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.enter-top .side.up { background: var(--green-soft); color: var(--green); }
+.enter-top .side.down { background: var(--red-soft); color: var(--red); }
+
+.enter-top .fresh {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--blue);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+.enter-top .when {
+    margin-left: auto;
+    color: var(--faint);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.enter-row .zone {
+    position: relative;
+    height: 22px;
+    margin-bottom: 6px;
+    border: 1px dashed var(--blue);
+    border-radius: 5px;
+    background: var(--blue-soft);
+}
+
+.enter-row .zone .now {
+    position: absolute;
+    top: -3px;
+    width: 3px;
+    height: 28px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background: var(--text);
+}
+
+.enter-row .zone .now::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    left: -3.5px;
+    border: 5px solid transparent;
+    border-top-color: var(--text);
+    border-bottom: 0;
+}
+
+.zone-edge {
+    display: flex;
+    justify-content: space-between;
+    color: var(--faint);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.enter-foot {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 7px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.enter-foot b {
+    color: var(--text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.enter-foot .rr {
+    margin-left: auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.enter-foot .rr.good { background: var(--green-soft); color: var(--green); }
+.enter-foot .rr.mid { background: var(--surface-2); color: var(--muted); }
+
+.enter-gone {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 11px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    color: var(--faint);
+    font-size: 11px;
+}
+
+.enter-gone i {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 600;
+}
+
+/* ==============================================================
+   İsabet ekranı — telefon düzeni
+
+   Yalnızca bu ekranı ilgilendiren kurallar. Piyasa, Haber,
+   Uyarı ve Ayar ekranlarına dokunulmadı; ortak sınıflar
+   (.card, .pill, .stat) olduğu gibi kullanılıyor, buradaki
+   eklemeler ya yeni sınıflar ya da #view-score altında.
+
+   Dokunma hedefleri en az 48 CSS px: telefonda parmak ucu
+   yaklaşık 9 mm ve 44 px altındaki hedefler ıskalanıyor.
+   Ölçüler 360–430 px genişlikte taşmayacak biçimde akışkan.
+   ============================================================== */
+
+/* -------- üst kartlar -------- */
+
+/* Giriş kartı yalnızca başlık + katlı anlatım: ilk ekranın
+   işi sayıları göstermek. */
+.score-head { padding-bottom: 4px; }
+
+.score-head .card-title { margin-bottom: 0; }
+
+/* İsabet kartlarının başlığı ve büyük sayısı. */
+.score-hero .hero-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.score-hero .hero-cap {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.score-hero .hero-count {
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: -.03em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+}
+
+.score-hero .hero-line {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* Toplam isabet: büyük oran solda, sayım sağda. */
+.score-hero .hero-rate-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.score-hero .hero-rate {
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: -.03em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    /* Oran bir başarı yargısı değil: nötr. */
+    color: var(--text);
+}
+
+.score-hero .hero-rate-side {
+    font-size: 13px;
+    color: var(--muted);
+    text-align: right;
+}
+
+.score-hero .hero-rate-side b { color: var(--text); }
+
+.score-hero .hero-note {
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* İlerleme çubuğu: başlıktaki oranla **aynı payda**.
+   Açık tahminler çubuğa girmez. */
+.score-hero .hero-bar {
+    height: 9px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    overflow: hidden;
+    margin: 2px 0 8px;
+}
+
+.score-hero .hero-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--green);
+}
+
+/* Doğrulama satırı: kehribar, dokunulabilir. */
+.verify-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 10px;
+    padding: 10px 12px;
+
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--amber-soft);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.verify-row .vr-mark {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--amber);
+    color: var(--surface);
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.verify-row span:nth-child(2) { flex: 1; min-width: 0; }
+
+.verify-row .vr-go { color: var(--muted); font-size: 17px; }
+
+/* -------- sayaçlar: dokununca süzer -------- */
+
+/* Durum kutuları: gerçek düğme, dokununca listeyi süzer.
+
+   Tasarımda üç renkli kutu (yeşil / kırmızı / gri) ve her
+   birinde büyük sayı, altında etiket, köşesinde ok.
+   "Süresi doldu" ayrı bir kutudur: başarısızla karışmaz. */
+.tally-row {
+    display: grid;
+    /* Dört paylı sütun; dar telefonda iki satıra sarılır. */
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+}
+
+@media (max-width: 419px) {
+    .tally-row { grid-template-columns: repeat(2, 1fr); }
+}
+
+.tally {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+
+    min-height: 68px;
+    padding: 10px 24px 10px 12px;
+
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--muted);
+    text-align: left;
+    cursor: pointer;
+    transition: transform .12s ease, box-shadow .12s ease;
+}
+
+.tally strong {
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+}
+
+.tally small {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.tally .tally-go {
+    position: absolute;
+    top: 50%;
+    right: 9px;
+    transform: translateY(-50%);
+    font-size: 17px;
+    color: var(--faint);
+}
+
+.tally:active { transform: scale(.97); }
+
+/* Durum renkleri: kutu zemini ve sayısı. */
+.tally.tl-hit { background: var(--green-soft); }
+.tally.tl-hit strong,
+.tally.tl-hit small { color: var(--green); }
+
+.tally.tl-miss { background: var(--red-soft); }
+.tally.tl-miss strong,
+.tally.tl-miss small { color: var(--red); }
+
+.tally.tl-expired { background: var(--amber-soft); }
+.tally.tl-expired strong,
+.tally.tl-expired small { color: var(--amber); }
+
+.tally.tl-open { background: var(--surface-2); }
+
+/* Seçili süzgeç: yalnızca renkle değil çerçeveyle de belli. */
+.tally.on {
+    box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.tally.tl-hit.on { color: var(--green); }
+.tally.tl-miss.on { color: var(--red); }
+.tally.tl-expired.on { color: var(--amber); }
+.tally.tl-open.on { color: var(--muted); }
+
+.seg {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 8px;
+
+    background: var(--surface-2);
+    border: 0;
+    border-radius: 14px;
+}
+
+.seg-item {
+    flex: 1;
+    min-height: 48px;
+    padding: 0 6px;
+
+    border: 0;
+    border-radius: calc(var(--radius-sm) - 4px);
+    background: transparent;
+    color: var(--muted);
+
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Seçili: ekranın geri kalanıyla aynı dil — yeşil hap. */
+.seg-item.on {
+    background: var(--green-soft);
+    color: var(--green);
+    font-weight: 700;
+    box-shadow: none;
+}
+
+/* Bu ekrandaki `.pill` düğmeleri gerçek dokunma hedefi.
+
+   "Yenile" ve "Temizle" 25 px yüksekliğindeydi — göz için yeterli,
+   parmak için değil. Rozet biçimi korunuyor, yalnızca hedef
+   büyüyor. Kural `button`a bağlı: kayıt satırındaki durum
+   rozetleri `span`, onlara dokunulmaz ve boyları değişmez. */
+#view-score button.pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 14px;
+}
+
+/* Vade seçiliyken ölçüm biriminin değiştiğini söyleyen not.
+   Kart içinde ayrı bir zemin: süzgecin bir yan etkisi var ve
+   bu, süzgecin yanında durmalı. */
+.unit-note {
+    margin: 10px 0 0;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--amber);
+    border-radius: 8px;
+    background: var(--amber-soft);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text);
+}
+
+.score-scope-line { margin-top: 10px; }
+
+.score-filters p {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* -------- süzgeç rozeti -------- */
+
+.filter-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 8px 10px;
+
+    background: var(--glow);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.filter-chip span { flex: 1; min-width: 0; }
+
+.filter-chip button {
+    flex: none;
+    min-height: 48px;
+    padding: 0 12px;
+
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* -------- açılır bölümler -------- */
+
+/* Uzun açıklamalar ilk ekranı kaplamasın: sayılar üstte, gerekçe
+   bir dokunuş uzakta ama gizli değil. */
+.score-more > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    min-height: 48px;
+    padding: 2px 0;
+
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    list-style: none;
+
+    -webkit-tap-highlight-color: transparent;
+}
+
+.score-more > summary::-webkit-details-marker { display: none; }
+
+.score-more > summary::after {
+    content: "▾";
+    color: var(--muted);
+    font-size: 12px;
+    transition: transform .15s ease;
+}
+
+.score-more[open] > summary::after { transform: rotate(180deg); }
+
+/* Özetteki sayı: bölümü açmadan da okunabilsin.
+
+   Getiri açılır bölüme taşındı; başlıktaki sayı da onunla
+   birlikte kaybolsaydı kullanıcı her bakışında bölümü açmak
+   zorunda kalırdı. Etiket sola, sayı ok işaretinin soluna. */
+.score-more > summary > span { flex: 1; min-width: 0; }
+
+.score-more > summary .sum-value {
+    font-style: normal;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.score-more > summary .sum-value.up { color: var(--green); }
+.score-more > summary .sum-value.down { color: var(--red); }
+
+.ev-scope { font-size: 12px; margin-bottom: 8px; }
+
+.score-more-body {
+    padding-top: 6px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--muted);
+}
+
+.score-more-body p { margin: 0 0 10px; }
+.score-more-body p:last-child { margin-bottom: 0; }
+.score-more-body b { color: var(--text); }
+
+/* Doğrulama uyarısı: kısa satır, ayrıntı katlı.
+
+   Uzun bir uyarı metni ilk ekranı dolduruyordu; sayı ve
+   "Ayrıntılar" yeter. */
+.verify-note > summary { min-height: 48px; }
+
+.verify-note > summary > span { font-weight: 700; }
+
+.verify-note .score-more-body p { color: var(--text); }
+
+.verify-note .pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    margin-top: 4px;
+}
+
+/* Coin süzgeci rozeti. */
+.coin-chip { margin-top: 10px; }
+
+/* -------- uyarı kartı -------- */
+
+.warn-card {
+    border-color: var(--amber);
+    background: var(--amber-soft);
+}
+
+.warn-card p { margin: 0; font-size: 12.5px; line-height: 1.55; }
+
+/* -------- ikincil menü: defter bakımı -------- */
+
+/* "Defteri sil" ana listeden kalktı: tek dokunuşla ulaşılan bir
+   silme düğmesi, telefonda kazayla basılan bir düğmedir. */
+.danger-zone > summary { color: var(--muted); }
+
+.danger-button {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 4px;
+
+    border: 1px solid var(--red);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--red);
+
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.danger-button:active { background: var(--red-soft); }
+
+.build-line {
+    margin: 0 0 4px;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
+}
+
+/* -------- zaman şeridi blokları artık dokunulabilir -------- */
+
+.timeline { flex-wrap: wrap; }
+
+.timeline .tl-block {
+    flex: 1 1 10px;
+    min-width: 10px;
+
+    /* Şeridin kendisi ince ama dokunma alanı yüksek. */
+    height: 48px;
+    padding: 0;
+
+    border: 0;
+    border-radius: 3px;
+    cursor: pointer;
+
+    -webkit-tap-highlight-color: transparent;
+}
+
+.timeline .tl-block.tl-open {
+    background: repeating-linear-gradient(
+        45deg,
+        var(--line) 0 3px,
+        transparent 3px 6px
+    ) !important;
+    border: 1px solid var(--line);
+}
+
+.timeline .tl-block:active { opacity: .7; }
+
+.donut-note {
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* -------- kayıt satırı ve ayrıntı -------- */
+
+/* Satır bir dokunma hedefi: yükseklik parmak ölçüsünde. */
+#view-score .journal-row {
+    min-height: 56px;
+    align-items: center;
+}
+
+#view-score .journal-row .pill i {
+    font-style: normal;
+    margin-right: 2px;
+}
+
+.jd-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.jd-fact {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+
+    padding: 7px 9px;
+    background: var(--surface-2);
+    border-radius: 9px;
+}
+
+.jd-fact small {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.jd-fact b {
+    font-size: 12.5px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.jd-reason {
+    margin-top: 8px;
+    padding: 8px 10px;
+
+    background: var(--surface-2);
+    border-radius: 9px;
+
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--muted);
+}
+
+.jd-reason small {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--faint);
+}
+
+.jd-reason b { color: var(--text); }
+.jd-reason b.up { color: var(--green); }
+.jd-reason b.down { color: var(--red); }
+
+.jd-reason.warn {
+    background: var(--amber-soft);
+    color: var(--text);
+}
+
+/* -------- dar telefonlar (360 px ve altı) -------- */
+
+@media (max-width: 380px) {
+    .score-hero .hero-big { font-size: 34px; }
+
+    .tally { min-height: 58px; }
+    .tally strong { font-size: 17px; }
+    .tally small { font-size: 11px; }
+
+    .seg-item { font-size: 12px; padding: 0 4px; }
+
+    .jd-facts { grid-template-columns: 1fr; }
+}
+
+/* Kağıt al-sat kartı: son işlemler ve atlanan sinyaller. */
+.paper-trades,
+.paper-skips {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    font-size: 13px;
+}
+.paper-trades li,
+.paper-skips li {
+    padding: 4px 0;
+    border-bottom: 1px solid var(--line);
+}
+.paper-trades li:last-child,
+.paper-skips li:last-child { border-bottom: 0; }
+.paper-trades .up { color: var(--green); }
+.paper-trades .down { color: var(--red); }
+
+.view-link svg { display: block; }

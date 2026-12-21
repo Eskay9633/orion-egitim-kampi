@@ -1,0 +1,51 @@
+ORION LİSANSI 1.0
+
+Lisans veren: Orion
+
+Eser: Bu lisansın eklendiği depo, dosya, veri kümesi ya da modelde yer alan
+ve Orion'un kendisinin ürettiği kod, veri, belge ve modeller. Üçüncü kişilere
+ait içerik Eser'e dahil değildir.
+
+1. Bireysel ve ticari olmayan kullanım serbesttir.
+   Bu lisansın şartlarına uyan herkes Eser'i ücretsiz olarak inceleyebilir,
+   kullanabilir, çoğaltabilir, değiştirebilir, yapay zekâ modeli eğitmek için
+   kullanabilir ve ticari olmayan amaçla paylaşabilir. Kişisel kullanım,
+   öğrenme, öğretme ve kâr amacı gütmeyen araştırma bu kapsamdadır.
+
+2. Ticari kullanım Orion'un yazılı iznine bağlıdır.
+   Eser'in ya da ondan türetilen herhangi bir şeyin (değiştirilmiş sürüm,
+   Eser'le eğitilmiş model, Eser'den üretilmiş veri dahil) satılması, ücretli
+   bir ürün ya da hizmette kullanılması, reklam geliri sağlamak için
+   kullanılması veya bir şirketin kazanç amaçlı işinde kullanılması ticari
+   kullanımdır. Ticari kullanım için önce Orion'dan yazılı izin alınır.
+   İzin olmadan yapılan ticari kullanım bu lisansın ihlalidir.
+
+3. Kaynak belirtilir: "Kaynak: Orion".
+   Eser ya da Eser'den türetilen her şey paylaşılırken "Kaynak: Orion" ifadesi
+   ve bu lisansın metni birlikte verilir. Eser'den alındığı açıkça
+   anlaşılmalıdır. Değişiklik yapıldıysa bu da belirtilir.
+
+4. Türevler aynı şartlarla paylaşılır.
+   Eser'den türetilen içerik paylaşılırsa bu lisansın şartları ona da
+   uygulanır. Türev, daha geniş haklar veren başka bir lisansla
+   yayınlanamaz.
+
+5. Orion adı ve kimliği.
+   Orion adı ve Orion'un ajan kimlikleri, değiştirilmiş bir sürümün Orion
+   tarafından yapıldığı ya da onaylandığı izlenimini verecek biçimde
+   kullanılamaz.
+
+6. Kurgu verisi.
+   Kurgu verisindeki kişi, yer ve kurumlar uydurmadır. Bu veri, gerçek
+   kişiler hakkında bilgi gibi sunulamaz.
+
+7. Garanti yoktur.
+   Eser "olduğu gibi" verilir. Orion, Eser'in kullanımından doğan hiçbir
+   zarardan sorumlu değildir.
+
+8. Sona erme.
+   Bu şartlara uymayan kişinin lisansı kendiliğinden sona erer. İhlal fark
+   edildikten sonra 30 gün içinde giderilirse lisans yeniden başlar. Ticari
+   kullanım ihlali için bu süre işlemez.
+
+9. Uygulanacak hukuk: Türkiye Cumhuriyeti hukuku.

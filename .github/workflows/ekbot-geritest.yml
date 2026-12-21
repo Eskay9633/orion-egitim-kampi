@@ -1,0 +1,63 @@
+name: ekbot-geritest
+
+# EK BOT geri testi (sahibin kararı 2026-12-21: EK BOT açık depoda, Orion Lisansı ile).
+# Geçmiş Binance mumlarını indirir (veri depoya GİRMEZ), ayar adaylarını öğrenme/sınav dönemlerinde yarıştırır,
+# yalnız sonuç JSON'unu "ekbot-geritest" Release'ine koyar. Eşiği kimse otomatik değiştirmez: karar sahibindir.
+# Tetik: kaggle/ekbot-geritest-istek.txt değişikliği. Biçim:
+#   1. satır: Unix zamanı   2. satır: semboller (virgüllü)   3. satır: aylar (2024-01..2025-11)
+#   sonraki satırlar: aday "AD:SIGNALBOT_X=değer,SIGNALBOT_Y=değer" (boş/# satır atlanır; "mevcut" her zaman koşar)
+on:
+  push:
+    branches: [main]
+    paths: ['kaggle/ekbot-geritest-istek.txt']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ekbot-geritest
+  cancel-in-progress: false
+
+jobs:
+  geritest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Testler (internetsiz)
+        working-directory: ekbot
+        run: ./run_tests.sh
+      - name: İsteği oku
+        id: istek
+        run: |
+          F=kaggle/ekbot-geritest-istek.txt
+          SYM=$(sed -n 2p "$F" | tr -d ' \r'); MON=$(sed -n 3p "$F" | tr -d ' \r')
+          [ -n "$SYM" ] || SYM="BTCUSDT,ETHUSDT,SOLUSDT"
+          [ -n "$MON" ] || MON="2024-01..2025-11"
+          echo "sym=$SYM" >> "$GITHUB_OUTPUT"; echo "mon=$MON" >> "$GITHUB_OUTPUT"
+          ARGS=""
+          while IFS= read -r L; do
+            L=$(echo "$L" | tr -d '\r'); case "$L" in ''|'#'*) continue ;; esac
+            echo "$L" | grep -qE '^[a-z0-9-]+:SIGNALBOT_[A-Z_]+=[0-9.]+(,SIGNALBOT_[A-Z_]+=[0-9.]+)*$' \
+              || { echo "::error::geçersiz aday satırı: $L"; exit 1; }
+            ARGS="$ARGS --candidate $L"
+          done < <(tail -n +4 "$F")
+          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
+          echo "semboller $SYM, aylar $MON, adaylar:$ARGS"
+      - name: Geçmiş mumları indir
+        run: python3 -I ekbot/tools/geritest_veri.py --out "$RUNNER_TEMP/veri" --symbols "${{ steps.istek.outputs.sym }}" --months "${{ steps.istek.outputs.mon }}"
+      - name: Geri test
+        working-directory: ekbot
+        run: python3 tools/geritest.py --data "$RUNNER_TEMP/veri" --symbols "${{ steps.istek.outputs.sym }}" ${{ steps.istek.outputs.args }} --out "$RUNNER_TEMP/geritest-sonuc.json"
+      - name: Sonucu yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "$RUNNER_TEMP/geritest-sonuc.json" geritest-sonuc.json
+          NOTES="EK BOT geri testi (Orion Lisansı 1.0). Yalnız sonuç; ham mum verisi yayınlanmaz. Geçmişte tutan ayarın gelecekte tutacağı garanti değildir; yatırım tavsiyesi değildir. Kaynak EK BOT: $(cat ekbot/KAYNAK.txt)."
+          gh release view ekbot-geritest >/dev/null 2>&1 || gh release create ekbot-geritest --prerelease --title "EK BOT: geri test" --notes "$NOTES"
+          gh release edit ekbot-geritest --notes "$NOTES"
+          gh release upload ekbot-geritest geritest-sonuc.json --clobber
