@@ -73,13 +73,41 @@ def fake_entry(horizon: str, regime: str, created: int, gross: float, reach: flo
         "symbol": "X", "created_at": created, "horizon": horizon, "rejim": regime, "direction": "up",
         "rule_action": "ALIM İZLENEBİLİR", "entry_low": 99.0, "entry_high": 101.0, "price": 100.0,
         "outcome_price": 100.0 + gross, "target": 100.0 + reach,
+        "entered": True, "rule_version": _rule_version(),
     }
+
+
+def _rule_version() -> int:
+    from signals import journal
+    return journal.RULE_VERSION
 
 
 class HorizonAnalysisTest(unittest.TestCase):
     def setUp(self):
         from signals import journal
         self.journal = journal
+
+    def test_record_crossing_the_split_belongs_to_neither_period(self):
+        cut = 1_000
+        self.assertEqual(geritest.period_of(100, 900, cut), "ogrenme")
+        # sınırdan önce açılıp sınav döneminde sonuçlanan: sınavın fiyatını taşır, öğrenmeye giremez
+        self.assertIsNone(geritest.period_of(900, 1_200, cut))
+        self.assertIsNone(geritest.period_of(900, None, cut))
+        self.assertEqual(geritest.period_of(1_000, 1_500, cut), "sinav")
+
+    def test_horizon_analysis_counts_only_what_paper_could_trade(self):
+        good = [fake_entry("medium", "yatay-olagan", i, 2.0, 3.0) for i in range(40)]
+        # bölgeye hiç girilmedi: fiyat bölgenin dışında doğdu ve sonra uğramadı
+        missed = [{**fake_entry("medium", "yatay-olagan", 100 + i, 9.0, 3.0), "entered": False, "price": 110.0} for i in range(40)]
+        unproven = [{**fake_entry("medium", "yatay-olagan", 200 + i, 9.0, 3.0), "outcome_unproven": True} for i in range(40)]
+        for e in missed:
+            self.assertEqual(geritest.tradable_like_paper(e, self.journal), "girilemedi")
+        for e in unproven:
+            self.assertEqual(geritest.tradable_like_paper(e, self.journal), "dogrulanmadi")
+        out = geritest.horizon_analysis(good + missed + unproven, [], 0.3, self.journal)
+        self.assertEqual(out["vade"]["ogrenme"]["medium"]["brut"]["n"], 40)
+        self.assertAlmostEqual(out["vade"]["ogrenme"]["medium"]["brut"]["ort"], 2.0)
+        self.assertEqual(out["elenen"]["ogrenme"], {"girilemedi": 40, "dogrulanmadi": 40})
 
     def test_cost_is_round_trip_fee_and_slippage(self):
         self.assertAlmostEqual(geritest.round_trip_cost({"fee_rate": 0.001, "slippage": 0.0005}), 0.3)

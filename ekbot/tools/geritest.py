@@ -161,6 +161,39 @@ def mean_ci(values: list[float]) -> dict:
     return {"n": len(values), "ort": round(avg, 4), "alt": round(avg - err, 4), "ust": round(avg + err, 4)}
 
 
+def period_of(created_at: int, resolved_at: int | None, cut: int) -> str | None:
+    """Kaydın dönemi: öğrenme, sınav ya da hiçbiri.
+
+    Öğrenme kaydı sınırdan önce açılıp **sınırdan önce sonuçlanmış** olmalıdır. Sınırdan önce
+    açılıp sınav döneminde sonuçlanan kayıt, sınav döneminin fiyatını taşır; öğrenme tarafına
+    (vade seçicinin tablosuna) girerse seçici sınavı önceden görmüş olur. Böyle kayıt iki
+    döneme de girmez (None) ve sayısı rapora yazılır.
+    """
+
+    if created_at >= cut:
+        return "sinav"
+    if resolved_at is None or resolved_at >= cut:
+        return None
+    return "ogrenme"
+
+
+def tradable_like_paper(e: dict, journal) -> str | None:
+    """Kağıt hesabın bir kapanmış kayda girerken baktığı denetimler; geçerse None, geçmezse neden.
+
+    Vade analizi kağıt hesapla aynı kayıtları saymalıdır: giriş bölgesine hiç girilemeyen ya da
+    sonucu doğrulanmamış kayıt, kağıt hesapta işlem değildir; analizde sayılırsa "iyi görünen
+    vade" işlem yapılabilir vade demek olmaz.
+    """
+
+    if e.get("direction") != "up":
+        return "yukselis_degil"
+    if not journal.was_enterable(e):
+        return "girilemedi"
+    if journal.verification_of(e) != journal.VERIFIED or (e.get("outcome_price") or 0) <= 0:
+        return "dogrulanmadi"
+    return None
+
+
 GATES = (0.0, 1.0, 2.0, 3.0)  # hedef uzaklığı ≥ kat × gidiş-dönüş maliyeti
 MIN_CELL = 30                  # vade seçicinin güveneceği en küçük öğrenme hücresi
 
@@ -178,10 +211,16 @@ def horizon_analysis(learn: list[dict], test: list[dict], cost: float, journal) 
     yapmaz**. Tablo sınav verisini hiç görmez.
     """
 
-    def tradable(part: list[dict]) -> list[dict]:
+    dropped = {"ogrenme": {}, "sinav": {}}
+
+    def tradable(part: list[dict], name: str) -> list[dict]:
         out = []
         for e in part:
             if not journal.is_signal(e) or e.get("direction") != "up":
+                continue
+            why = tradable_like_paper(e, journal)
+            if why:
+                dropped[name][why] = dropped[name].get(why, 0) + 1
                 continue
             gross = journal.record_return(e)
             reach = target_reach(e)
@@ -190,7 +229,7 @@ def horizon_analysis(learn: list[dict], test: list[dict], cost: float, journal) 
             out.append({**e, "_brut": gross, "_net": gross - cost, "_reach": reach})
         return out
 
-    tl, tt = tradable(learn), tradable(test)
+    tl, tt = tradable(learn, "ogrenme"), tradable(test, "sinav")
     horizons = sorted({e["horizon"] for e in tl + tt})
 
     def by_horizon(part: list[dict]) -> dict:
@@ -239,7 +278,8 @@ def horizon_analysis(learn: list[dict], test: list[dict], cost: float, journal) 
 
     return {
         "maliyet_gidis_donus": round(cost, 4),
-        "kapsam": "kural onaylı yükseliş (spot), birim kayıt",
+        "kapsam": "kural onaylı yükseliş (spot), kağıt hesabın girdiği kayıtlar (girilebilir + doğrulanmış), birim kayıt",
+        "elenen": dropped,
         "vade": {"ogrenme": by_horizon(tl), "sinav": by_horizon(tt)},
         "rejim_net": {"ogrenme": by_regime(tl), "sinav": by_regime(tt)},
         "secici_tablo": {f"{r}|{h}": round(v, 4) for (r, h), v in sorted(learned.items())},
@@ -261,6 +301,7 @@ def run_one(data: Path, symbols: list[str], step_hours: float, split: float) -> 
     entries: list[dict] = []
     started = time.time()
     steps = 0
+    crossed = 0  # sınırdan önce açılıp sınav döneminde sonuçlanan, iki döneme de girmeyen kayıt
 
     for symbol in symbols:
         series = {}
@@ -334,7 +375,11 @@ def run_one(data: Path, symbols: list[str], step_hours: float, split: float) -> 
                 entry["outcome_reason"] = outcome["reason"]
                 entry["outcome_unproven"] = outcome["unproven"]
                 entry["entered"] = bool(outcome.get("entered"))
-                entry["donem"] = "ogrenme" if now < cut else "sinav"
+                period = period_of(entry["created_at"], outcome["at"], cut)
+                if period is None:
+                    crossed += 1
+                    continue
+                entry["donem"] = period
                 entry["rejim"] = regime
                 entries.append(entry)
             now += step_ms
@@ -363,6 +408,7 @@ def run_one(data: Path, symbols: list[str], step_hours: float, split: float) -> 
     return {
         "adim": steps,
         "sure_sn": round(time.time() - started, 1),
+        "sinir_disi": crossed,
         "ogrenme": summary(learn),
         "sinav": summary(test),
         "analiz": horizon_analysis(learn, test, cost, journal),
