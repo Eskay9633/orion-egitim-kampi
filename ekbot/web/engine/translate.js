@@ -221,14 +221,6 @@
     }
 
     /**
-     * Başlığı Türkçeye çevirir.
-     *
-     * Önce bilinen başlık kalıpları denenir: İngilizce
-     * "X plans to Y" yapısı Türkçede "X, Y planlıyor" olur ve
-     * sözcük sözlüğü bunu tek başına kuramaz. Kalıp tutmazsa
-     * doğrudan sözlük geçişi uygulanır.
-     */
-    /**
      * Fiilin Türkçe çekimi ("{2:fut}" -> "satacak"). Tabloda yoksa
      * sözlük geçişi uygulanır.
      */
@@ -272,6 +264,14 @@
         return gloss(text);
     }
 
+    /**
+     * Başlığı Türkçeye çevirir.
+     *
+     * Önce bilinen başlık kalıpları denenir: İngilizce
+     * "X plans to Y" yapısı Türkçede "X, Y planlıyor" olur ve
+     * sözcük sözlüğü bunu tek başına kuramaz. Kalıp tutmazsa
+     * doğrudan sözlük geçişi uygulanır.
+     */
     function translate(title) {
         const source = tidy(String(title || ""));
 
