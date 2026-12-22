@@ -129,7 +129,7 @@ class ScreenTitleTest(unittest.TestCase):
 
     def test_both_screens_have_a_title(self) -> None:
         self.assertIn("<h1>Piyasa</h1>", HTML)
-        self.assertIn("<h1>İsabet</h1>", HTML)
+        self.assertIn("<h1>Defter</h1>", HTML)
 
     def test_the_title_is_large(self) -> None:
         found = re.search(r"font-size:\s*(\d+)px", rule(".screen-title h1"))
@@ -160,7 +160,7 @@ class MarketRowTest(unittest.TestCase):
         self.assertIn("color: var(--muted)", body)
 
     def test_the_header_row_names_the_columns(self) -> None:
-        for label in ("#", "Coin", "Fiyat", "24s Değişim"):
+        for label in ("#", "Varlık", "Grafik", "Fiyat / 24 sa"):
             self.assertIn(label, HTML)
 
     def test_the_sparkline_uses_real_history(self) -> None:

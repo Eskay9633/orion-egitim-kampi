@@ -1,0 +1,112 @@
+/* EK BOT • Telefon yerleşimi. Sistem çubukları için WebView güvenli alanları. */
+:root{--head:calc(56px + var(--safe-top));--foot:calc(66px + var(--safe-bottom));--accent:#ffb500;--active:#ad6700}
+:root[data-theme=light]{--bg:#fff;--surface:#fff;--text:#191b20;--bg-soft:#f2f5f8;--surface-2:#eef2f6;--muted:#535e69;--faint:#65717e;--green:#008958;--red:#e23342;--line:#e5eaee;--shadow-soft:none}
+:root[data-theme=dark]{--active:#ffd044}
+body{font:14px/1.4 Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,select,a{touch-action:manipulation}
+main{padding:12px 12px 20px}
+.app{padding-bottom:calc(var(--foot) + 8px)}
+.topbar{height:var(--head);gap:4px;padding:var(--safe-top) 12px 0;background:var(--surface);border-bottom:1px solid var(--line);z-index:63}
+.conn{font-size:12px;max-width:100px;line-height:1.15}
+.topbar .icon-button,.crow,.focus-actions .icon-button,#focus-close{display:grid;place-items:center;width:39px;height:42px;border:0;box-shadow:none;background:none;color:var(--text);padding:0}
+.crow img{width:34px;height:34px;padding:2px;border-radius:9px;background:#ffcb31}
+#notify-toggle{display:none}
+.brand{gap:5px}.brand-mark{font-size:16px}.brand-word{font-size:18px}
+.screen-title{padding:3px 3px 13px}.screen-title h1,#mode-name{font-size:22px;font-weight:700;letter-spacing:-.4px}
+.card,.pick-card,.list{background:var(--surface);border-radius:10px;box-shadow:none}
+.card,.pick-card{padding:12px 6px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.card-title,.section-title{font-size:16px;font-weight:650;text-transform:none;letter-spacing:0}
+.faint,.card-title .faint{font-size:12px;color:var(--muted)}
+.pulse-card{display:block;padding:11px 12px;background:var(--bg-soft);border-radius:10px;margin-bottom:6px}
+.pulse-card-left{display:grid;align-items:center;grid-template-columns:1fr auto;gap:8px}
+.pulse-cap,.pulse-state{margin:0;font-size:14px;letter-spacing:0;color:var(--text);font-weight:650;text-transform:none}
+.pulse-state{color:var(--green);text-align:right}
+.pulse-state:after{content:" ⌄";color:var(--muted)}
+[aria-expanded=true] .pulse-state:after{content:" ⌃"}
+.pulse-sub{grid-column:1/-1;border-top:1px solid var(--line-strong);padding-top:7px;font-size:14px;margin:0}
+.pulse-card-right{display:block;margin-top:10px}
+.breadth-split,.breadth-legend{width:100%;gap:3px}
+.breadth-legend>span{flex-direction:row;align-items:center;gap:3px;flex-wrap:wrap}
+.breadth-legend em,.breadth-legend b{font-size:12px;color:var(--muted);font-weight:500}
+.pulse-detail .breadth{display:none}
+.m-flow{display:grid;grid-template-columns:1.2fr 1.2fr 1fr 1fr;gap:4px;color:var(--muted);font-size:12px}
+.m-flow b{display:block;color:var(--text);font-size:clamp(13px,3.9vw,17px);margin-top:4px;overflow-wrap:anywhere}
+.m-flow .up{color:var(--green)}.m-flow .down{color:var(--red)}
+#money-flow .faint{line-height:1.8;border-top:1px solid var(--line);padding-top:6px}
+.segment.sticky,.m-tabs,#deep-tabs{display:flex;align-items:stretch;gap:1px;background:var(--surface);padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;margin:4px 0 8px}
+.segment.sticky{top:var(--head)}
+#deep-tabs:before{display:none}
+#market-segment button,.m-tabs button,#deep-tabs button{flex:1;min-width:0;padding:6px 2px;min-height:44px;color:var(--muted);font-size:14px;border:0;border-radius:0;background:transparent;font-weight:500}
+#market-segment button.active,.m-tabs .chosen,#deep-tabs button.on{color:var(--text);font-weight:700;box-shadow:inset 0 -3px var(--accent)}
+.pick-open{gap:6px;color:var(--text)}
+.pick-open strong{order:2;min-width:0;flex:1;font-weight:650}
+.pick-open small,.trade-line span{display:block;font-size:12px;color:var(--muted);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-open .pill{order:3;white-space:normal;padding:3px 5px;max-width:30%}
+.pick-open .row-change{order:4;min-width:auto;font-size:14px}
+.pick-why{height:32px;width:32px}
+#market-list .row,.list-head{grid-template-columns:30px minmax(0,1fr) minmax(48px,22%) minmax(88px,29%);gap:6px;padding:7px 5px;min-height:50px}
+#market-list .rank,.list-head>span:first-child{display:none}
+.list-head{padding:5px;min-height:26px;border-radius:6px;background:var(--bg-soft);font-size:12px;text-transform:none;letter-spacing:0}
+.list-head .lh-coin{grid-column:1/3}.list-head .lh-price{text-align:center}
+#market-list .row-logo,#market-list .coin-logo{width:28px!important;height:28px!important}
+.row-spark,.row-spark svg{width:100%;max-width:100%}
+.row-name,.row-meta{font-size:12px;color:var(--muted)}
+.row-price,.row-symbol{font-size:14px;font-weight:650;overflow-wrap:anywhere}
+.row-right{min-width:0;overflow-wrap:anywhere}.row-right .row-change{font-size:13px;padding:0;background:none}
+#search-results .row{grid-template-columns:34px 1fr auto}
+.tabbar{z-index:63;height:var(--foot);padding:2px 4px var(--safe-bottom);gap:0}
+.tabbar button{font-weight:500;font-size:12px;border-radius:0;color:var(--text);padding:2px 0 5px;gap:4px;position:relative}
+.tabbar button.active{color:var(--active);background:transparent}
+.tabbar button.active:after{content:"";position:absolute;bottom:2px;width:62%;height:3px;border-radius:3px;background:var(--accent)}
+.tabbar button .glyph,.tabbar button .glyph svg{width:24px;height:24px}
+#alerts-badge-holder .badge{right:4px;top:2px;transform:none}
+body.coin-open{overflow:hidden}
+body.coin-open .topbar{position:fixed;left:0;right:0;max-width:620px;margin:auto}
+.focus{top:var(--head);bottom:var(--foot);visibility:hidden}
+.focus.open{visibility:visible;transform:none}
+.focus-top{padding:5px 10px;gap:3px;width:100%;max-width:620px;margin:auto;background:var(--surface)}
+.focus-top #focus-close{order:-1;width:26px}
+.focus-title strong{font-size:15px}
+.focus-body{padding:8px 12px 20px;overscroll-behavior:contain}
+.focus-body .price-value{font-size:26px}
+.focus-body .price-hero{padding:0;gap:10px;align-items:center}
+.focus-body .range-bar{display:none}
+#interval-chips,#chart-wrap.fullscreen #chart-intervals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;width:100%;margin:0}
+#interval-chips .chip,#chart-intervals .chip{padding:5px 0;border-radius:8px;font-size:13px;min-width:0;border:0;min-height:35px;background:none;color:var(--text)}
+#interval-chips .active,#chart-intervals .active,#horizon-chips .active{background:#ffe7a0;color:#332300}
+.chart-wrap:not(.fullscreen) #chart{height:clamp(245px,36vh,420px)}
+.focus:has(.fullscreen){inset:0;z-index:83}
+.focus:has(.fullscreen) .focus-body{overflow:visible}
+.focus.trade-mode #deep-tabs,.trade-mode #deep-panel,.trade-mode .disclaimer{display:none}
+.focus:not(.trade-mode)[data-section=teknik] .chart-tools,.focus:not(.trade-mode)[data-section=teknik] .chart-wrap:not(.fullscreen),.focus:not(.trade-mode)[data-section=teknik] .chart-cap,.focus:not(.trade-mode)[data-section=teknik] #chart-levels{display:none}
+.m-ind,.trade-head,.m-route,.trade-line{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;border:0;border-bottom:1px solid var(--line);width:100%;background:none;color:var(--text);text-decoration:none;padding:6px 2px;text-align:left}
+.m-route{min-height:49px;font-weight:600}.m-route span{color:var(--muted)}.m-hint{padding:0 4px}
+.m-ind svg{height:28px;width:33%}.m-ind b{min-width:28%;text-align:right}
+.trade-head{flex-wrap:wrap;font-size:13px}.trade-head a{color:var(--active);font-weight:600}
+.trade-head select{background:var(--bg-soft);border:none;color:var(--text);padding:7px;border-radius:7px}
+.trade-line{flex-wrap:wrap}.trade-line span{width:100%;white-space:normal}
+#trade-summary small{color:var(--muted)}
+#best-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));font-size:13px;text-align:right;gap:3px;margin:7px 0;overflow-wrap:anywhere}
+#best-levels small{color:var(--muted);font-size:12px}
+#best-levels .up{background:linear-gradient(to left,var(--green-soft) var(--depth),transparent var(--depth))}
+#best-levels .down{background:linear-gradient(to right,var(--red-soft) var(--depth),transparent var(--depth))}
+.order-panel:not(.expanded) :is(.book-head,.book-stack,.book-foot,#book-walls,#tape-reading),.order-panel.expanded #best-levels{display:none}
+.book-toggle{border:0;background:var(--bg-soft);color:var(--text);border-radius:7px;min-height:38px;width:100%}
+#view-score:not(.stats) .stats-only,#view-score.stats .records-only,#theme-toggle{display:none}
+@media(max-width:370px){
+ .conn #conn-text{display:none}
+ .topbar{gap:1px;padding-inline:7px}
+ main,.focus-body{padding-inline:8px}
+ .pick-open .pill{font-size:10px}
+ .m-flow{grid-template-columns:1fr 1fr;row-gap:10px}
+ .breadth-legend em,.breadth-legend b{font-size:11px}
+ .focus-actions .icon-button{width:30px}
+ #mode-name{font-size:17px}
+}
+.signal-levels {margin-top:12px;font-size:13px;font-variant-numeric:tabular-nums}
+.signal-levels div {display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:5px 0}
+.signal-levels small {opacity:.76}
+
+/* Orion'a özel parçalar (Trader, karga, katalog) tek başına EK BOT'ta ve tarayıcıda görünmez. */
+html:not(.in-orion) .orion-only { display: none !important; }
+html:not(.in-orion) .tabbar { grid-template-columns: repeat(4, 1fr); }

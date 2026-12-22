@@ -42,7 +42,7 @@
        Çok mum = geniş bağlam. Kademe listesi sabittir ki
        yakınlaştırma her dokunuşta aynı miktarda değişsin. */
     const ZOOM_STEPS = [20, 30, 45, 70, 110, 160];
-    const ZOOM_DEFAULT = 3;
+    const ZOOM_DEFAULT = 1;
     const ZOOM_KEY = "signalbot.zoom";
 
     function readZoom() {
@@ -150,7 +150,7 @@
         ),
         focus: {
             symbol: null,
-            interval: localStorage.getItem("signalbot.interval") || "15m",
+            interval: localStorage.getItem("signalbot.interval") || "5m",
             horizon: "short",
             data: null,
             lastPrice: 0,
@@ -714,6 +714,8 @@
     // ----------------------------------------------------------
 
     function showView(view) {
+        if (state.focus.symbol) closeFocus();
+        if (state.view === "alerts" && view !== "alerts") unread.clear();
         state.view = view;
 
         ["market", "alerts", "score", "paper", "settings"].forEach((name) => {
@@ -727,6 +729,7 @@
             );
         });
 
+        selectNav(view === "paper" ? "score" : view);
         if (view === "alerts") {
             state.unseenAlerts = 0;
             renderAlerts();
@@ -1125,7 +1128,7 @@
     }
 
     function restorePulseDetail() {
-        if (localStorage.getItem("signalbot.pulse") !== "1") return;
+        if (localStorage.getItem("signalbot.pulse") === "0") return;
 
         $("pulse-detail").hidden = false;
         $("pulse-strip").setAttribute("aria-expanded", "true");
@@ -1169,34 +1172,12 @@
                     </span>
                 </div>
 
-                <div class="flow-bar">
-                    <div class="prob-up" style="width:${
-                        50 + flow.net_percent / 2
-                    }%">
-                        giren ${compact(flow.inflow)} $
-                    </div>
-                    <div class="prob-down" style="width:${
-                        50 - flow.net_percent / 2
-                    }%">
-                        çıkan ${compact(flow.outflow)} $
-                    </div>
+                <div class="m-flow">
+                    <span>Giren<b class="up">${compact(flow.inflow)} $</b></span>
+                    <span>Çıkan<b class="down">${compact(flow.outflow)} $</b></span>
+                    <span>Net yön<b class="${changeClass(flow.net_percent)}">${percent(flow.net_percent,0)}</b></span>
+                    <span>BTC payı<b>%${flow.btc_share_percent.toFixed(0)}</b></span>
                 </div>
-
-                <div class="grid-2" style="margin-top:10px">
-                    <div class="stat">
-                        <small>Net yön</small>
-                        <strong class="${
-                            flow.net_percent >= 0 ? "up" : "down"
-                        }">${percent(flow.net_percent, 0)}</strong>
-                    </div>
-                    <div class="stat">
-                        <small>BTC payı</small>
-                        <strong>${flow.btc_share_percent.toFixed(
-                            0
-                        )}%</strong>
-                    </div>
-                </div>
-
                 <div class="faint" style="margin-top:8px">
                     Para giren: ${leaders || "—"}<br>
                     Para çıkan: ${bleeders || "—"}
@@ -1225,7 +1206,8 @@
                         <span class="pill ${pick.tone}">
                             ${escapeHtml(pick.title)}
                         </span>
-                        <strong>${escapeHtml(pick.base_asset)}</strong>
+                        ${coinLogo(pick.base_asset,26)}
+                    <strong>${escapeHtml(pick.base_asset)}<small>${escapeHtml(coinName(pick.base_asset))}</small></strong>
                         <span class="${changeClass(
                             pick.change_percent
                         )}">${percent(pick.change_percent)}</span>
@@ -1814,7 +1796,14 @@
         return null;
     }
 
-    function openFocus(symbol) {
+    function openFocus(symbol, trader = false) {
+        traderMode = trader;
+        $("focus").classList.toggle("trade-mode",trader);
+        $("mode-name").textContent = trader ? "Trader" : "Analiz";
+        selectNav(trader ? "trader" : "focus");
+        document.body.classList.add("coin-open");
+        $("focus-body").scrollTop = 0;
+        if (trader) setTimeout(refreshTrades,0);
         state.focus.symbol = symbol;
         state.lastFocus = symbol;
         state.focus.data = null;
@@ -1982,6 +1971,9 @@
     }
 
     function closeFocus() {
+        traderMode = false;
+        document.body.classList.remove("coin-open");
+        selectNav(state.view === "paper" ? "score" : state.view);
         const panel = $("focus");
         panel.classList.remove("open");
         panel.setAttribute("aria-hidden", "true");
@@ -2000,7 +1992,9 @@
     function startFocusStream(symbol) {
         if (state.mode !== "local" || !window.SBApi) return;
 
-        SBApi.startFocusStream(symbol, state.focus.interval, (patch) => {
+        const key = state.focus.interval;
+        SBApi.startFocusStream(symbol, periods.source(key), (patch) => {
+            if (key !== state.focus.interval) return;
             if (state.focus.symbol !== symbol) return;
 
             applyStreamPatch(patch);
@@ -2040,35 +2034,27 @@
         }
 
         if (patch.candle) {
-            const candles = data.candles;
-            const candle = patch.candle;
-            const last = candles[candles.length - 1];
-
-            if (last && last.open_time === candle.open_time) {
-                candles[candles.length - 1] = candle;
-            } else if (!last || candle.open_time > last.open_time) {
-                candles.push(candle);
-
-                if (candles.length > 240) candles.shift();
-            }
-
+            periods.merge(data,state.focus.interval,[patch.candle]);
             drawChart();
         }
     }
 
+    let focusRequest = 0;
     async function loadFocus() {
         const symbol = state.focus.symbol;
 
         if (!symbol) return;
 
+        const request = ++focusRequest;
+        const key = state.focus.interval;
         try {
-            const data = await api(
-                `/api/coin/${symbol}?interval=${state.focus.interval}`
-            );
+            const data = {...await api(
+                `/api/coin/${symbol}?interval=${periods.source(key)}`
+            )};
 
-            if (state.focus.symbol !== symbol) return;
+            if (request !== focusRequest || state.focus.symbol !== symbol || key !== state.focus.interval) return;
 
-            data.candles = toCandles(data.candles);
+            periods.merge(data,key,toCandles(data.candles),true);
 
             /* Değişmediyse ekrana dokunma.
 
@@ -2087,16 +2073,22 @@
 
             if (same) {
                 drawChart();
+                // gövde kurulmaz; yalnız fiyat şeridi ve defter tazelenir
+                updatePriceHero(data);
+                updateOrderBook(data);
                 return;
             }
 
             renderFocus(data);
         } catch (error) {
-            if (state.focus.symbol !== symbol) return;
+            if (request !== focusRequest || state.focus.symbol !== symbol || key !== state.focus.interval) return;
 
             if (!state.focus.data) {
                 $("focus-body").innerHTML =
-                    `<div class="error">${escapeHtml(error.message)}</div>`;
+                    `<div class="error">${escapeHtml(error.message)} <button id="focus-retry">Tekrar dene</button></div>` +
+                    (traderMode ? '<div id="trade-summary"></div><div id="trades"></div>' : "");
+                $("focus-retry").onclick = loadFocus;
+                if (traderMode) { paintTrades(); refreshTrades(); }
             } else {
                 toast(error.message);
             }
@@ -2112,13 +2104,14 @@
         if (streamIsLive()) return;
 
         try {
+            const key = state.focus.interval;
             const live = await api(
-                `/api/live/${symbol}?interval=${state.focus.interval}`
+                `/api/live/${symbol}?interval=${periods.source(key)}`
             );
 
             if (state.focus.symbol !== symbol) return;
 
-            applyLive(live);
+            if (key === state.focus.interval) applyLive(live);
         } catch (error) {
             /* canlı güncelleme başarısızsa sessiz geç */
         }
@@ -2168,20 +2161,7 @@
         data.trade_summary = live.trade_summary;
 
         // Son mumu güncelle, yeni mum açıldıysa ekle.
-        toCandles(live.candles).forEach((candle) => {
-            const last = data.candles[data.candles.length - 1];
-
-            if (last && last.open_time === candle.open_time) {
-                data.candles[data.candles.length - 1] = candle;
-            } else if (!last || candle.open_time > last.open_time) {
-                data.candles.push(candle);
-
-                if (data.candles.length > 240) {
-                    data.candles.shift();
-                }
-            }
-        });
-
+        periods.merge(data,state.focus.interval,toCandles(live.candles));
         updatePriceHero(data);
         drawChart();
         updateOrderBook(data);
@@ -2228,7 +2208,149 @@
     // Odak içeriği
     // ----------------------------------------------------------
 
-    const INTERVALS = ["1m", "5m", "15m", "30m", "1h", "2h", "4h"];
+    /* Orion içinde mi? Orion EK BOT'u aynı adreste (signalbot.local)
+       açar ama EK BOT'un kendi köprüsünü (SignalBotNative) vermez.
+       Trader sekmesi, karga, Orion kataloğu ve /__controls yalnız
+       Orion'da vardır; tek başına EK BOT'ta ve tarayıcıda gizlenir
+       (`.orion-only`). EK BOT kendisi emir göndermez. */
+    const IN_ORION = location.hostname === "signalbot.local" && !window.SignalBotNative;
+    document.documentElement.classList.toggle("in-orion", IN_ORION);
+
+    const periods = window.EkChart;
+    const INTERVALS = Object.keys(periods.intervals);
+    if (!INTERVALS.includes(state.focus.interval)) state.focus.interval = "5m";
+    const spanName = {short:"4 saat", medium:"2 gün", long:"10 gün"};
+    const displayMoney = (n, digits=2) => Number.isFinite(n)
+        ? n.toLocaleString("tr-TR", {maximumFractionDigits:digits, minimumFractionDigits:2}) : "—";
+    const nativeView = async name => {
+        const response = await fetch("/__" + name, {cache:"no-store", headers:{"X-Orion-View":"1"}});
+        if (!response.ok) throw Error("Yerel veri alınamadı");
+        return response.json();
+    };
+
+    let loadingCatalog = false;
+    async function catalog(force = false) {
+        if (loadingCatalog || !IN_ORION) return;
+        loadingCatalog = true;
+        try {
+            const entries = await nativeView(force ? "catalog-refresh" : "catalog");
+            const count = SBLogos.install(entries);
+            $("catalog-info").textContent = count ? count+" varlık • Yerel kopya kullanıma hazır" : "Dahili katalog kullanılıyor.";
+            if (state.market) { renderMarketList(); renderPicks(); renderEnterable(); }
+            const data = state.focus.data;
+            if (data && state.focus.symbol) $("focus-name").textContent = coinName(data.base_asset);
+        } catch (_) {
+            $("catalog-info").textContent = "Güncelleme bekliyor. Yerel simgeler korunuyor.";
+        } finally { loadingCatalog = false; }
+    }
+
+    let traderMode = false, tradeGroup = "open", tradeBook = "medium", snapshot = null;
+    let refreshing = false;
+    const tradeLabels = {...spanName, main:"Gerçek", test:"Deneme"};
+    function selectNav(name) {
+        document.querySelectorAll("#tabbar button").forEach(el => {
+            const selected = name === el.dataset.view;
+            el.classList.toggle("active", selected);
+            if (selected) el.setAttribute("aria-current","page");
+            else el.removeAttribute("aria-current");
+        });
+    }
+
+    async function refreshTrades() {
+        if (refreshing || !traderMode || !state.focus.symbol || document.hidden) return;
+        refreshing = true;
+        try { snapshot = await nativeView("trader"); }
+        catch (_) { snapshot = null; }
+        finally { refreshing = false; }
+        paintTrades();
+    }
+
+    function paintTrades() {
+        const holder = $("trades"), header = $("trade-summary");
+        if (!holder || !header || !traderMode) return;
+        const books = snapshot?.books || {};
+        const book = books[tradeBook];
+        const live = tradeBook === "main" || tradeBook === "test";
+        const keys = Object.keys(tradeLabels).filter(k => spanName[k] || books[k]);
+        header.innerHTML = `
+            <div class="trade-head"><select aria-label="Hesap ve vade" id="trade-account">
+                ${keys.map(k=>`<option value="${k}" ${tradeBook===k?"selected":""}>${spanName[k]?"Sanal · ":""}${tradeLabels[k]}</option>`).join("")}
+            </select><a href="/__controls">Trader ayarları ›</a></div>
+            <div class="trade-head">
+                <span>${live?"Kalan bütçe":"Sanal nakit"} <b>${displayMoney(book?.cash)} USDT</b></span>
+                <span>Günlük K/Z <b class="${book ? changeClass(book.day):""}">${displayMoney(book?.day)}</b></span>
+            </div>
+            <small>${!snapshot?"Durum okunamadı":snapshot.running?"İzleme açık":"Trader kapalı"}${snapshot?.lastTick?" · Son tur "+timeAgo(snapshot.lastTick):""}${snapshot?.approved?" · Gerçek mod onayı var":""}</small>`;
+        $("trade-account").onchange = e => { tradeBook = e.target.value; paintTrades(); };
+        const rows = book?.rows || [];
+        const groups = {open:"Pozisyonlar", pending:"Bekleyen", past:"Geçmiş"};
+        holder.innerHTML = `<div class="m-tabs">${Object.keys(groups).map(k =>
+            `<button data-group="${k}" class="${k===tradeGroup?"chosen":""}">${groups[k]} ${rows.filter(t=>t.group===k).length}</button>`).join("")}</div>
+            ${rows.filter(t=>t.group===tradeGroup).map(t=>{
+                const symbol = escapeHtml(t.symbol);
+                return `<button class="trade-line" data-pair="${symbol}">
+                    <strong>${symbol}</strong>
+                    ${t.uncertain?"Durum belirsiz":t.time?escapeHtml(timeAgo(t.time))+" · "+displayMoney(t.pnl)+" USDT":""}
+                    <span>Giriş ${t.entry ? displayMoney(t.entry,8):"—"} · Hedef ${displayMoney(t.target,8)} · Stop ${displayMoney(t.stop,8)}</span>
+                </button>`;
+            }).join("") || '<p class="m-hint">Bu bölümde kayıt yok.</p>'}
+            <button class="m-route" id="go-paper">Kağıt hesap <span>›</span></button>
+            <a class="m-route" href="/__controls">Performans, sınırlar ve elle alım <span>›</span></a>`;
+        holder.querySelectorAll("[data-group]").forEach(el=>el.onclick=()=>{tradeGroup=el.dataset.group;paintTrades();});
+        holder.querySelectorAll("[data-pair]").forEach(el=>el.onclick=()=>openFocus(el.dataset.pair,true));
+        $("go-paper").onclick=()=>{closeFocus();showView("paper");};
+    }
+
+    function indicatorLines(data) {
+        const xs = data.candles.filter(c=>c.close_time < Date.now());
+        if (xs.length < 51 || !window.SBIndicators) return "";
+        const prices = xs.map(x=>x.close), I = window.SBIndicators;
+        const rows = [
+            ["RSI (14)",I.rsiSeries(prices,14),"#9954db"],
+            ["EMA 20",I.emaSeries(prices,20),"#ed9700"],
+            ["EMA 50",I.emaSeries(prices,50),"#4384d9"],
+            ["ATR (14)",xs.slice(-24).map((_,i)=>I.atr(xs.slice(0,xs.length-23+i),14)),"var(--text)"]
+        ];
+        return '<div class="card"><b>Teknik göstergeler · '+ periods.intervals[data.interval]+'</b>'+rows.map(([label,line,color])=>{
+            const vals = line.filter(Number.isFinite).slice(-24);
+            const min = Math.min(...vals), range = Math.max(...vals)-min || 1;
+            const points = vals.map((v,i)=>i*4+","+(22-(v-min)/range*20)).join(" ");
+            return `<div class="m-ind"><span>${label}</span><svg viewBox="0 0 94 24"><polyline points="${points}" fill="none" stroke="${color}" stroke-width="1.6"/></svg><b>${displayMoney(vals[vals.length-1],label.startsWith("RSI")?2:data.price_precision)}</b></div>`;
+        }).join("")+'</div>';
+    }
+
+    const unread = new Set();
+    let onlyNew = false;
+    function mobileEvents() {
+        $("orion-home").onclick=()=>{if(state.focus.symbol)closeFocus();showView("market");};
+        $("catalog-retry").onclick=()=>catalog(true);
+        catalog();
+        setInterval(()=>{if(!document.hidden)catalog();},3600000);
+        if (IN_ORION) setInterval(refreshTrades,15000);
+        document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshTrades();});
+        const palette = $("palette");
+        const media = matchMedia("(prefers-color-scheme: dark)");
+        function colors(mode) {
+            localStorage.setItem("ek.themeMode",mode);
+            applyTheme(mode==="system" ? (media.matches?"dark":"light") : mode);
+            palette.querySelectorAll("button").forEach(b=>b.classList.toggle("chosen",b.dataset.color===mode));
+        }
+        palette.onclick=e=>{if(e.target.dataset.color) colors(e.target.dataset.color);};
+        media.addEventListener?.("change",()=>{if(localStorage.getItem("ek.themeMode")==="system")colors("system");});
+        const saved=localStorage.getItem("ek.themeMode");
+        colors(["light","dark","system"].includes(saved)?saved:currentTheme());
+        $("ledger").onclick=e=>{
+            if(!e.target.dataset.ledger)return;
+            $("view-score").classList.toggle("stats",e.target.dataset.ledger==="stats");
+            $("ledger").querySelectorAll("button").forEach(b=>b.classList.toggle("chosen",b===e.target));
+        };
+        $("alert-filter").onclick=e=>{
+            if(!e.target.dataset.alert)return;
+            onlyNew=e.target.dataset.alert==="new";
+            $("alert-filter").querySelectorAll("button").forEach(b=>b.classList.toggle("chosen",b===e.target));
+            renderAlerts();
+        };
+    }
 
     /* Ekranın yeniden kurulmasını gerektiren her şey.
 
@@ -2282,6 +2404,15 @@
            seçimi Senaryo sekmesinde; özet onu izler. */
         const horizon = activeHorizon();
         const risks = horizon && !horizon.error ? horizon.risks : [];
+        const entry = horizon?.entry_zone, target = horizon?.primary_targets?.[0];
+        const fmt = n => Number.isFinite(n) ? price(n, data.price_precision) : "—";
+        const levels = horizon && !horizon.error ? `
+            <div class="signal-levels">
+                <small>${spanName[state.focus.horizon]} · Tahmin seviyeleri</small>
+                <div>Giriş bölgesi <b>${entry ? fmt(entry.low)+" – "+fmt(entry.high) : "—"}</b></div>
+                <div>İlk hedef <b>${target?.zone_low != null && target.zone_high != null ? fmt(target.zone_low)+" – "+fmt(target.zone_high) : fmt(target?.price)}</b></div>
+                <div>Geçersizleme <b>${fmt(horizon.invalidation?.price)}</b></div>
+            </div>` : "";
 
         return `
             <div class="card">
@@ -2312,6 +2443,7 @@
                     </div>
                 </div>
 
+                ${levels}
                 <p class="faint vs-note">
                     Bu ikisi ayrı sorudur. <b>Yön</b> fiyatın
                     nereye gittiğini, <b>kural kararı</b> bu coine
@@ -2423,10 +2555,9 @@
     }
 
     const DEEP_TABS = [
-        ["ozet", "Özet"],
-        ["senaryo", "Senaryo"],
-        ["teknik", "Teknik"],
-        ["piyasa", "Piyasa"],
+        ["ozet", "Sinyal"],
+        ["senaryo", "Tahmin"],
+        ["teknik", "Detay"],
     ];
 
     /* Sekme gövdesi.
@@ -2443,11 +2574,13 @@
         if (!panel || !data) return;
 
         const tab = state.focus.tab;
+        $("focus").dataset.section = tab;
+        if (traderMode) { paintTrades(); return; }
 
         if (tab === "senaryo") {
             panel.innerHTML = `
                 <div class="picker-row">
-                    <span class="picker-label">Analiz vadesi</span>
+                    <span class="picker-label">Tahmin vadesi</span>
 
                     <div class="chips" id="horizon-chips">
                         ${["short", "medium", "long"]
@@ -2461,7 +2594,7 @@
                                             ? "active"
                                             : ""
                                     }" data-horizon="${key}">${escapeHtml(
-                                    horizon ? horizon.title : key
+                                    spanName[key] || (horizon ? horizon.title : key)
                                 )}</button>
                                 `;
                             })
@@ -2476,6 +2609,7 @@
             renderHorizon();
         } else if (tab === "teknik") {
             panel.innerHTML = `
+                ${indicatorLines(data)}
                 ${technicalCards()}
 
                 <div class="card">
@@ -2484,12 +2618,6 @@
                 </div>
 
                 ${renderTimeframes(data)}
-            `;
-
-            renderIndicators(data);
-            bindIndicatorHelp();
-        } else if (tab === "piyasa") {
-            panel.innerHTML = `
                 ${renderMarketLink(data)}
                 ${renderFutures(data)}
                 ${renderQuotes(data)}
@@ -2518,6 +2646,8 @@
                     </div>
                 </div>
             `;
+            renderIndicators(data);
+            bindIndicatorHelp();
         } else {
             panel.innerHTML = summaryCards(data);
             bindRuleSummary();
@@ -2576,20 +2706,8 @@
 
                 renderDeepPanel();
 
-                /* Sekme değişince gövdenin başı çubuğun altında
-                   olsun: yapışık çubuk, altındaki ilk kartı
-                   örtüyordu. Kaydırma kabı `.focus-body`. */
-                const body = $("focus-body");
-
-                if (body) {
-                    const top =
-                        bar.offsetTop - parseInt(
-                            getComputedStyle(bar).marginTop || "0",
-                            10
-                        );
-
-                    body.scrollTo({ top: Math.max(0, top) });
-                }
+                $("focus-body").scrollTop = 0;
+                drawChart();
             });
         });
     }
@@ -2602,7 +2720,7 @@
         /* Dilim, hacim ve analiz süresi künyeden kalkmadı:
            grafiğin üstündeki şeride taşındı (bkz. chart-cap). */
         state.focus.caption =
-            `${data.interval} mum • hacim ` +
+            `${periods.intervals[data.interval]} mum • hacim ` +
             `${compact(data.ticker.quote_volume)} $` +
             (timing.total_ms ? ` • analiz ${duration(timing.total_ms)}` : "");
 
@@ -2649,7 +2767,7 @@
                         (item) => `
                             <button class="chip ${
                                 item === data.interval ? "active" : ""
-                            }" data-interval="${item}">${item}</button>
+                            }" data-interval="${item}">${periods.intervals[item]}</button>
                         `
                     ).join("")}
                 </div>
@@ -2692,7 +2810,7 @@
                         (item) => `
                             <button class="chip ${
                                 item === data.interval ? "active" : ""
-                            }" data-interval="${item}">${item}</button>
+                            }" data-interval="${item}">${periods.intervals[item]}</button>
                         `
                     ).join("")}
                 </div>
@@ -2787,6 +2905,24 @@
             </p>
         `;
 
+        const body = $("focus-body");
+        body.querySelector(".price-hero").after($("deep-tabs"));
+        const book = $("book-panel").parentElement;
+        const toggle = document.createElement("button");
+        toggle.className = "book-toggle";
+        toggle.textContent = "Kademeleri göster";
+        toggle.onclick = () => {
+            const full = book.classList.toggle("expanded");
+            toggle.textContent = full ? "Özeti göster" : "Kademeleri göster";
+        };
+        book.appendChild(toggle);
+        book.classList.add("order-panel");
+        if (traderMode) {
+            body.insertAdjacentHTML("afterbegin",'<div id="trade-summary"></div>');
+            book.insertAdjacentHTML("afterend",'<div id="trades"></div>');
+        } else {
+            book.before($("deep-panel"));
+        }
         renderChartCaption();
 
         bindZoom();
@@ -4112,6 +4248,7 @@
                 <div class="prob-down" id="book-ask-share"></div>
             </div>
 
+            <div id="best-levels"></div>
             <div class="book-head">
                 <span>Fiyat</span>
                 <span>Miktar</span>
@@ -4233,6 +4370,19 @@
             }
         };
 
+        const preview = $("best-levels");
+        if (preview) {
+            const bids = (book.bids || []).slice(0,3), asks = (book.asks || []).slice(0,3);
+            const max = Math.max(1e-12,...bids.concat(asks).map(x=>x.quantity));
+            const cell = (v,side) => {
+                if (!v) return "<span>—</span><span>—</span>";
+                const size = '<span>'+displayMoney(v.quantity,5)+'</span>';
+                const quote = `<b class="${side}" style="--depth:${Math.round(100*v.quantity/max)}%">${price(v.price,precision)}</b>`;
+                return side==="up" ? size+quote : quote+size;
+            };
+            preview.innerHTML = '<small>Miktar</small><small>Alış</small><small>Satış</small><small>Miktar</small>'+
+                [0,1,2].map(i=>cell(bids[i],"up")+cell(asks[i],"down")).join("");
+        }
         fill("bid", book.bids || []);
         fill("ask", book.asks || []);
 
@@ -4458,7 +4608,7 @@
 
         try {
             const data = await api(
-                `/api/candles/${symbol}?interval=${interval}&limit=180`
+                `/api/candles/${symbol}?interval=${periods.source(interval)}&limit=${periods.source(interval)===interval?180:362}`
             );
 
             // Kullanıcı bu sırada başka dilime ya da coine geçmiş
@@ -4470,14 +4620,19 @@
                 return;
             }
 
-            if (state.focus.data && data.candles && data.candles.length) {
-                state.focus.data.candles = data.candles;
-                state.focus.data.interval = interval;
+            if (!data.candles?.length) throw Error("Mum yok");
+            if (state.focus.data) {
+                periods.merge(state.focus.data,interval,toCandles(data.candles),true);
+                renderChartCaption();
+                if (state.focus.tab === "teknik") renderDeepPanel();
 
                 drawChart();
             }
         } catch (error) {
-            /* mum alınamadı: eski grafik ekranda kalır */
+            if (symbol === state.focus.symbol && interval === state.focus.interval && state.focus.data) {
+                applyInterval(state.focus.data.interval);
+                toast("Mumlar alınamadı. Önceki aralığa dönüldü.");
+            }
         } finally {
             if (chart) chart.classList.remove("loading");
         }
@@ -4596,6 +4751,32 @@
      * değiştirilemiyordu. İkisi tek karar noktasından yönetilir
      * ki seçim ayrışmasın.
      */
+    /* Dilim seçiminin tek karar noktası.
+
+       Hem şeritteki dokunuş hem "mumlar alınamadı, önceki
+       aralığa dön" aynı yoldan geçer; iki ayrı yazım seçimi
+       birinde değiştirip diğerinde bırakırdı. */
+    function applyInterval(value) {
+        state.focus.interval = value;
+        state.focus.cursor = null;
+
+        document
+            .querySelectorAll("#interval-chips .chip, #chart-intervals .chip")
+            .forEach((chip) =>
+                chip.classList.toggle("active", chip.dataset.interval === value)
+            );
+
+        try {
+            localStorage.setItem("signalbot.interval", value);
+        } catch (error) {
+            /* depolama kapalı olabilir */
+        }
+
+        if (state.focus.symbol) {
+            startFocusStream(state.focus.symbol);
+        }
+    }
+
     function bindIntervals() {
         const rows = [$("interval-chips"), $("chart-intervals")].filter(
             Boolean
@@ -4615,25 +4796,14 @@
         const choose = (value) => {
             if (value === state.focus.interval) return;
 
-            state.focus.interval = value;
-
             // Seçim anında görünsün: ağ beklenmez.
+            applyInterval(value);
             paint(value);
-
-            try {
-                localStorage.setItem("signalbot.interval", value);
-            } catch (error) {
-                /* depolama kapalı olabilir */
-            }
-
-            if (state.focus.symbol) {
-                startFocusStream(state.focus.symbol);
-            }
 
             /* Grafik dilimi vade tahminlerini değiştirmez; tam
                analizi yeniden çalıştırmak boşuna altı istek
                demekti. Yalnızca mumlar indirilir. */
-            loadChartCandles();
+            if (state.focus.data) loadChartCandles(); else loadFocus();
         };
 
         rows.forEach((row) => {
@@ -5153,7 +5323,7 @@
 
         if (!canvas || !data || !data.candles.length) return;
 
-        const horizon = activeHorizon();
+        const horizon = traderMode && !state.focus.allLevels ? null : activeHorizon();
         const rect = canvas.getBoundingClientRect();
 
         if (!rect.width) return;
@@ -5337,7 +5507,7 @@
             padding.top + ((maximum - value) / scale) * plotHeight;
 
         const step = plotWidth / candles.length;
-        const bodyWidth = Math.max(1.5, step * 0.62);
+        const bodyWidth = Math.max(1.5, step * 0.76);
 
         /* Seviyeler ileriye bakar, geriye değil.
 
@@ -5980,7 +6150,7 @@
             horizon && !horizon.error ? horizon.title : "—";
 
         cell.textContent =
-            `${data.interval} mum • ${vade}` +
+            `${periods.intervals[data.interval]} mum • ${vade}` +
             (state.focus.caption ? "" : "");
 
         cell.title = state.focus.caption || "";
@@ -6069,6 +6239,7 @@
 
         if (!yeni.length) return 0;
 
+        yeni.forEach(item=>unread.add(item.id));
         state.alerts = [...yeni, ...state.alerts]
             .sort((a, b) => (b.created_at || 0) - (a.created_at || 0))
             .slice(0, 60);
@@ -6106,6 +6277,7 @@
 
                 if (state.view !== "alerts") {
                     state.unseenAlerts += taze.length;
+                    taze.forEach(item=>unread.add(item.id));
                 }
 
                 taze
@@ -6141,8 +6313,8 @@
 
         holder.innerHTML =
             state.unseenAlerts > 0
-                ? `Uyarı<span class="badge">${state.unseenAlerts}</span>`
-                : "Uyarı";
+                ? `Uyarılar<span class="badge">${state.unseenAlerts}</span>`
+                : "Uyarılar";
     }
 
     /**
@@ -6939,7 +7111,13 @@
             return;
         }
 
-        container.innerHTML = groupAlerts(state.alerts)
+        const shown = onlyNew ? state.alerts.filter(item=>unread.has(item.id)) : state.alerts;
+        if (!shown.length) {
+            container.innerHTML='<div class="empty">Okunmamış uyarı yok.</div>';
+            updateAlertBadge();
+            return;
+        }
+        container.innerHTML = groupAlerts(shown)
             .map((row, index) =>
                 row.kind === "day"
                     ? `<div class="alert-day">${escapeHtml(row.label)}</div>`
@@ -8887,7 +9065,7 @@
             }
 
             ${todayCard(entries)}
-            ${totalCard(stats, signals)}
+            <div class="stats-only">${totalCard(stats, signals)}</div>
 
             <div class="card score-filters">
                 <div class="card-title">
@@ -8905,7 +9083,8 @@
 
             ${unprovenNote(stats)}
 
-            ${recordListCard(shown, listed, status)}
+            <div class="records-only">${recordListCard(shown, listed, status)}</div>
+            <div class="stats-only">
 
             ${expectancyCard(stats, signals)}
 
@@ -8950,7 +9129,7 @@
                 </div>
             </details>
 
-            ${methodNote(stats, signals, entries)}
+            ${methodNote(stats, signals, entries)}</div>
 
             <div class="card">
                 <p class="faint build-line" id="score-build">—</p>
@@ -9000,6 +9179,7 @@
         document.querySelectorAll("[data-status]").forEach((button) => {
             button.addEventListener("click", () => {
                 const next = button.dataset.status;
+                document.querySelector('[data-ledger="records"]')?.click();
 
                 // Aynı sayaca ikinci dokunuş süzgeci kaldırır.
                 updateScore({
@@ -9565,14 +9745,12 @@
                       .map(
                           (item) => `
                             <button class="row" data-symbol="${item.symbol}">
-                                <span class="rank">${escapeHtml(
-                                    item.base_asset.slice(0, 2)
-                                )}</span>
+                                ${coinLogo(item.base_asset,30)}
                                 <span class="row-main">
                                     <span class="row-symbol">
                                         ${escapeHtml(item.base_asset)}
                                         <span class="quote">/USDT</span>
-                                    </span>
+                                    </span><small>${escapeHtml(coinName(item.base_asset))}</small>
                                 </span>
                                 <span class="faint">aç ›</span>
                             </button>
@@ -9586,7 +9764,7 @@
                 .forEach((row) => {
                     row.addEventListener("click", () => {
                         closeSearch();
-                        openFocus(row.dataset.symbol);
+                        openFocus(row.dataset.symbol,traderMode);
                     });
                 });
         } catch (error) {
@@ -9648,8 +9826,8 @@
             button.addEventListener("click", () => {
                 /* Odak bir sekme değil, son açılan coinin ekranıdır
                    (2026-12-20); hiç coin açılmadıysa BTC açılır. */
-                if (button.dataset.view === "focus") {
-                    openFocus(state.lastFocus || "BTCUSDT");
+                if (["focus","trader"].includes(button.dataset.view)) {
+                    openFocus(state.lastFocus || "SOLUSDT",button.dataset.view === "trader");
                     return;
                 }
 
@@ -9711,6 +9889,7 @@
             await api("/api/alerts/clear", { method: "POST" }).catch(() => {});
 
             state.alerts = [];
+            unread.clear();
             state.unseenAlerts = 0;
 
             // Temizlemek "hepsini gördüm" demektir: işaret
@@ -9813,6 +9992,7 @@
         applyTheme(currentTheme());
 
         bindEvents();
+        mobileEvents();
         restorePulseDetail();
         updateNotifyButton();
         updateAlertBadge();

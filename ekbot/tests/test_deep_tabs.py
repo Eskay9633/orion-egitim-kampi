@@ -164,7 +164,7 @@ class IntervalAndHorizonTest(unittest.TestCase):
 
     def test_each_picker_is_labelled(self) -> None:
         self.assertIn("Mum aralığı", APP_JS)
-        self.assertIn("Analiz vadesi", APP_JS)
+        self.assertIn("Tahmin vadesi", APP_JS)
 
     def test_the_interval_does_not_rerun_the_analysis(self) -> None:
         """Dilim değişimi yalnızca mumları indirir."""
@@ -198,8 +198,12 @@ class DeepTabTest(unittest.TestCase):
                        APP_JS.index("function summaryCards(") > start
                        else start + 400]
 
-        for key in ("ozet", "senaryo", "teknik", "piyasa"):
+        # 2026-12-23 (sahibin mobil tasarımı): Piyasa sekmesi Detay'a
+        # (teknik) katıldı; üç sekme: Sinyal, Tahmin, Detay.
+        for key in ("ozet", "senaryo", "teknik"):
             self.assertIn(f'"{key}"', table)
+
+        self.assertNotIn('"piyasa"', table)
 
         self.assertIn('tab: "ozet",', APP_JS)
 
@@ -313,8 +317,8 @@ class CoinChangeTest(unittest.TestCase):
     """Yeni coin açılınca eskisinin izleri kalmamalı."""
 
     def test_the_signature_and_levels_are_cleared(self) -> None:
-        start = APP_JS.index("    function openFocus(symbol) {")
-        body = APP_JS[start : start + 1500]
+        start = APP_JS.index("    function openFocus(symbol, trader = false) {")
+        body = APP_JS[start : start + 2200]
 
         self.assertIn('state.focus.signature = "";', body)
         self.assertIn("state.focus.cursor = null;", body)

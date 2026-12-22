@@ -478,6 +478,13 @@ göndermez, cüzdana ve API anahtarına erişmez. Bu kapsamın dışına
 
 ## Arayüz
 
+- **Orion'a özel parçalar yalnız Orion'da görünür** (2026-12-23).
+  Trader sekmesi, karga düğmesi, Orion coin kataloğu ve
+  `/__controls` bağlantısı `.orion-only` sınıfındadır; Orion
+  EK BOT'u aynı adreste açar ama `SignalBotNative` köprüsünü
+  vermez (`IN_ORION`). Tek başına EK BOT ve tarayıcı modu
+  bunları göstermez, ağdan görsel çekmez.
+
 - Uygulamanın adı **EK BOT**'tur; kullanıcıya görünen her yerde
   bu ad kullanılır (paket adı `com.signalbot.app` olarak kalır).
 - Liste düzeni OKX'inkine yakındır: altı çizgili sekmeler, ince
@@ -540,11 +547,15 @@ göndermez, cüzdana ve API anahtarına erişmez. Bu kapsamın dışına
   aynıysa yalnızca grafik yeniden çizilir.
 - Grafik çizimi kareye sıkıştırılır: akıştan gelen her tik ayrı
   bir tam çizim yaptırmaz.
-- Grafik zaman dilimleri 1m, 5m, 15m, 30m, 1h, 2h, 4h'tir.
+- Grafik zaman dilimleri 1 dk, 2 dk, 5 dk, 10 dk, 15 dk, 30 dk,
+  60 dk, 2 saat, 4 saat, 24 saattir (sahibin mobil tasarımı
+  2026-12-23; tek kaynak `web/market-ui.js`). 2 dk ve 10 dk
+  borsada yoktur: 1 dk ve 5 dk kapanmış mumlarından UTC
+  sınırıyla toplanır, eksik yarıdan sahte mum üretilmez.
   **Seçici tam ekranda da bulunur:** tam ekran sayfayı örttüğü
   için sayfa akışındaki şerit erişilemez olur, grafiğin içinde
   ikinci bir şerit durur. İkisi tek karar noktasından yönetilir
-  (`bindIntervals`), yoksa seçim birinde değişip diğerinde
+  (`applyInterval`), yoksa seçim birinde değişip diğerinde
   kalır. Vade
   tahminleri kendi dilimlerini kullanır; grafikteki seçim onları
   değiştirmez — bu yüzden dilim değişimi tam analizi yeniden

@@ -1008,7 +1008,8 @@
 
             const contains = symbols.filter(
                 (symbol) =>
-                    symbol.indexOf(upper) > 0 &&
+                    (symbol.indexOf(upper) > 0 ||
+                        (root.SBLogos && root.SBLogos.coinName(symbol.replace(/USDT$/, "")).toUpperCase().includes(upper))) &&
                     starts.indexOf(symbol) === -1
             );
 

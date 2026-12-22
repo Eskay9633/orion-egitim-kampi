@@ -20,7 +20,14 @@
    (BTCUSDT -> BTC). Aynı sembolü taşıyan farklı ağlardaki
    coinler karışmasın diye anahtar borsanın kendi künyesinden
    gelir; uydurma bir eşleme yapılmaz. Tanınmayan bir kod
-   sessizce baş harf rozetine düşer. */
+   sessizce baş harf rozetine düşer.
+
+   Orion içinde (2026-12-23) üçüncü katman: Orion'un kendi
+   katalogu `install(entries)` ile yüklenir ve simgeyi
+   **cihazdaki yerel kopyadan** (`/__logo/KOD`) okur; ağ ve
+   disk işi Orion'daki EkCatalog'dadır, bu dosya ağa çıkmaz.
+   Tek başına EK BOT'ta ve tarayıcıda `install` çağrılmaz,
+   yukarıdaki iki katman aynen geçerlidir. */
 
 (function (root) {
     "use strict";
@@ -127,6 +134,7 @@
        ağdan çekilmez. Bilinmeyen coin için kodun kendisi
        gösterilir — uydurma ad yazılmaz. */
     var NAMES = {
+        BANK: "Lorenzo Protocol", MIRA: "Mira", BMT: "Bubblemaps", BNCB: "CEA Industries bStock",
         BTC: "Bitcoin",
         ETH: "Ethereum",
         BNB: "BNB",
@@ -275,6 +283,19 @@
         return "icons/coins/";
     })();
 
+    var catalog = Object.create(null);
+    function install(entries) {
+        var next = Object.create(null);
+        Object.keys(entries || {}).forEach(function(code) {
+            var item = entries[code];
+            if (!/^[A-Z0-9]{1,24}$/.test(code) || !item || typeof item.name !== "string") return;
+            var name = item.name.trim().slice(0,80);
+            if (!name || /[<>&]/.test(name)) return;
+            next[code] = {name:name,logo:item.logo === true};
+        });
+        if (Object.keys(next).length) catalog = next;
+        return Object.keys(catalog).length;
+    }
     function logoFile(code) {
         var files = root.SBLogoFiles;
 
@@ -308,11 +329,16 @@
             Math.round(box * (text.length > 2 ? 0.3 : 0.38)) +
             'px">' + escapeText(text) + "</b>";
 
+        var remote = catalog[code] && catalog[code].logo;
         var image = file
             ? '<img src="' + escapeText(file) + '" alt="" ' +
               'decoding="async" onerror="this.remove()">'
             : "";
 
+        if (remote) {
+            image += '<img loading="lazy" decoding="async" alt="" src="/__logo/' + code +
+                '" onload="this.previousElementSibling.tagName===&quot;IMG&quot;&amp;&amp;this.previousElementSibling.remove()" onerror="this.remove()">';
+        }
         return (
             '<span class="coin-logo" style="width:' + box +
             "px;height:" + box + "px;background:" + color + '"' +
@@ -333,12 +359,15 @@
     function coinName(asset) {
         var code = String(asset || "").toUpperCase().trim();
 
-        return NAMES[code] || code;
+        var item = catalog[code];
+        if (item && item.name.toUpperCase() !== code) return item.name;
+        return NAMES[code] || (item && item.name) || code;
     }
 
     root.SBLogos = {
         coinLogo: coinLogo,
         coinName: coinName,
+        install: install,
         brandColor: function (asset) {
             var code = String(asset || "").toUpperCase().trim();
 

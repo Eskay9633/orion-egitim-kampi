@@ -2,12 +2,14 @@
    Uygulama kabuğu önbelleğe alınır, piyasa verisi her zaman
    ağdan gelir. Ağ yoksa son görünüm korunur. */
 
-const VERSION = "signal-bot-v4";
+const VERSION = "signal-bot-v5";
 
 const SHELL = [
     "/",
     "/static/app.css",
     "/static/app.js",
+    "/static/mobile.css",
+    "/static/market-ui.js",
     "/manifest.webmanifest",
     "/static/icons/icon-192.png",
     "/static/icons/icon-512.png",

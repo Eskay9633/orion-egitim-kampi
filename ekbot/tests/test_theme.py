@@ -97,20 +97,24 @@ class ThemeTest(unittest.TestCase):
         )
 
     def test_one_minute_candles_available(self) -> None:
-        intervals = re.search(
-            r"const INTERVALS = \[(.*?)\]",
-            APP,
-            re.S,
-        )
+        """Grafik dilimleri tek yerde: `market-ui.js` (EkChart).
 
-        self.assertIsNotNone(intervals)
+        2026-12-23 (sahibin mobil tasarımı): 2 dk ve 10 dk, 1 dk ve
+        5 dk mumlarından UTC sınırıyla toplanır; 1 gün eklendi.
+        `app.js` listeyi oradan okur, ikinci bir kopya tutmaz."""
 
-        listed = re.findall(r'"([^"]+)"', intervals.group(1))
+        self.assertIn("const INTERVALS = Object.keys(periods.intervals);", APP)
 
-        # Kullanıcının çalıştığı yedi dilim, sırayla.
+        ui = (WEB / "market-ui.js").read_text(encoding="utf-8")
+        block = re.search(r"const intervals = \{(.*?)\};", ui, re.S)
+
+        self.assertIsNotNone(block)
+
+        listed = re.findall(r'"([^"]+)":', block.group(1))
+
         self.assertEqual(
             listed,
-            ["1m", "5m", "15m", "30m", "1h", "2h", "4h"],
+            ["1m", "2m", "5m", "10m", "15m", "30m", "1h", "2h", "4h", "1d"],
         )
 
     def test_engine_allows_one_minute(self) -> None:
