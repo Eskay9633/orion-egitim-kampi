@@ -28,6 +28,14 @@ from news import translate
 
 RUNNER = Path(__file__).resolve().parent / "parity_runner.js"
 
+# Gerçek haber başlıkları (2026-12-22, dört kripto haber sitesinin
+# RSS akışından): yeni kalıplarda iki motorun ayrışmadığını bağlar.
+REAL_HEADLINES = json.loads(
+    (Path(__file__).resolve().parent / "haber_basliklari.json").read_text(
+        encoding="utf-8"
+    )
+)
+
 NODE = shutil.which("node") or shutil.which("nodejs")
 
 # Ekranda görülmüş gerçek başlıklar.
@@ -77,8 +85,35 @@ class LexiconTest(unittest.TestCase):
             # Her yer tutucunun kalıpta bir karşılığı olmalı.
             groups = re.compile(rule["match"]).groups
 
-            for slot in re.findall(r"\{(\d)\}", rule["build"]):
-                self.assertLessEqual(int(slot), groups, rule["match"])
+            # {n} sözlükten, {n:biçim} fiil tablosundan, <n> yan cümle.
+            for slot in re.findall(r"\{(\d)(?::\w+)?\}|<(\d)>", rule["build"]):
+                number = slot[0] or slot[1]
+                self.assertLessEqual(int(number), groups, rule["match"])
+
+    def test_table_keys_have_word_edges(self) -> None:
+        """Anahtar harf/rakamla başlar ve biter.
+
+        "now what?" gibi noktalamayla biten anahtarda Python'un
+        \\b sınırı ile JS'in harf bakışı farklı karar verir; iki
+        motor aynı başlığı farklı çevirirdi.
+        """
+
+        for table in ("words", "phrases", "function_words"):
+            for key in translate.LEXICON[table]:
+                self.assertRegex(key, r"^\w(.*\w)?$", table + " " + key)
+
+    def test_verb_forms_are_complete(self) -> None:
+        """Kalıbın istediği fiil biçimi tabloda bulunmalı."""
+
+        forms = ("past", "fut", "abil", "vn", "acc", "dat")
+
+        for verb, table in translate.LEXICON["verbs"].items():
+            for form in forms:
+                self.assertTrue(table.get(form), verb + " " + form)
+
+        for rule in translate.LEXICON["patterns"]:
+            for form in re.findall(r"\{\d:(\w+)\}", rule["build"]):
+                self.assertIn(form, forms, rule["match"])
 
     def test_event_tags_are_turkish_and_toned(self) -> None:
         for event in translate.LEXICON["events"]:
@@ -175,6 +210,34 @@ class TranslationTest(unittest.TestCase):
             translate.translate("Analyst sets $140 price target"),
         )
 
+    def test_money_suffixes_are_spelled_out(self) -> None:
+        """$45K, $1.2B: kısaltma Türkçe yazılır, ayırıcı Türkçedir."""
+
+        self.assertIn("45 bin dolar", translate.localize_numbers("$45K"))
+        self.assertIn("1,2 milyar dolar", translate.localize_numbers("$1.2B"))
+        self.assertIn("300 milyon dolar", translate.localize_numbers("$300M"))
+        self.assertIn("45.000 dolar", translate.localize_numbers("$45,000"))
+        # Sözcük ortasındaki harf birim sayılmaz.
+        self.assertIn("5 dolar mark", translate.localize_numbers("$5 mark"))
+
+    def test_clause_after_puts_cause_first(self) -> None:
+        """"X after Y": yan cümle de kendi kalıbıyla kurulur."""
+
+        produced = translate.translate(
+            "Bitcoin slips below $46k after $900M in weekly ETF outflows"
+        )
+
+        self.assertTrue(produced.startswith("900 milyon dolar"), produced)
+        self.assertIn("46 bin dolar seviyesinin altına geriledi", produced)
+
+    def test_verb_goes_to_the_end(self) -> None:
+        produced = translate.translate(
+            "South Korea's top Bitcoin treasury firm plans to sell all its Bitcoin"
+        )
+
+        self.assertTrue(produced.endswith("satmayı planlıyor"), produced)
+        self.assertTrue(produced.startswith("Güney Kore"), produced)
+
     def test_headline_pattern_builds_turkish_order(self) -> None:
         """Devrik cümle: "X plans to Y" -> "X, Y planlıyor"."""
 
@@ -208,13 +271,16 @@ class TranslateParityTest(unittest.TestCase):
     """İki motor aynı başlığı aynı çevirmeli."""
 
     def test_all_headlines_match(self) -> None:
+        titles = HEADLINES + REAL_HEADLINES
         js = run({
             "mode": "translate",
-            "titles": HEADLINES,
+            "titles": titles,
             "tone": "",
         })
 
-        for headline, produced in zip(HEADLINES, js["results"]):
+        self.assertEqual(len(js["results"]), len(titles))
+
+        for headline, produced in zip(titles, js["results"]):
             tag = translate.label(headline)
 
             self.assertEqual(tag["text"], produced["label"], headline)

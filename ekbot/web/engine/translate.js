@@ -173,17 +173,32 @@
      * İngilizcede "99.4%" ve "$140", Türkçede "%99,4" ve
      * "140 dolar" olur. Ondalık ayırıcı virgüldür.
      */
+    /**
+     * İngilizce sayı yazımını Türkçeye çevirir: binlik ayırıcı
+     * nokta, ondalık virgül ("45,000" -> "45.000", "1.2" -> "1,2").
+     */
+    function trNumber(value) {
+        return value
+            .replace(/,/g, "\u0000")
+            .replace(/\./g, ",")
+            .replace(/\u0000/g, ".");
+    }
+
     function localizeNumbers(text) {
         return text
-            .replace(/\$\s?([\d.,]+)\s?(billion|milyar)/gi, "$1 milyar dolar")
-            .replace(/\$\s?([\d.,]+)\s?(million|milyon)/gi, "$1 milyon dolar")
-            .replace(/\$\s?([\d.,]+)/g, "$1 dolar")
-            .replace(/([\d.,]+)\s?%/g, "%$1")
+            .replace(/\$\s?([\d.,]*\d)\s?(billion|milyar|bn|b)(?![\p{L}\p{N}_])/giu, (w, n) => trNumber(n) + " milyar dolar")
+            .replace(/\$\s?([\d.,]*\d)\s?(million|milyon|mn|m)(?![\p{L}\p{N}_])/giu, (w, n) => trNumber(n) + " milyon dolar")
+            .replace(/\$\s?([\d.,]*\d)\s?(thousand|k)(?![\p{L}\p{N}_])/giu, (w, n) => trNumber(n) + " bin dolar")
+            .replace(/\$\s?([\d.,]*\d)/g, (w, n) => trNumber(n) + " dolar")
+            .replace(/(\d[\d.,]*)\s?%/g, "%$1")
             .replace(/%(\d+)\.(\d)/g, "%$1,$2");
     }
 
     function tidy(text) {
-        return localizeNumbers(text)
+        // İngilizce iyelik eki atılır: "Bitcoin's quantum dilemma"
+        // -> "Bitcoin kuantum ikilemi" (Türkçe tamlama gibi okunur;
+        // ünlü uyumu bilinmeyen özel adlara ek uydurulmaz).
+        return localizeNumbers(text.replace(/(\p{L})['’]s(?![\p{L}\p{N}_])/gu, "$1"))
             .replace(/\s+/g, " ")
             .replace(/\s+([,.;:!?])/g, "$1")
             .trim();
@@ -213,28 +228,56 @@
      * sözcük sözlüğü bunu tek başına kuramaz. Kalıp tutmazsa
      * doğrudan sözlük geçişi uygulanır.
      */
+    /**
+     * Fiilin Türkçe çekimi ("{2:fut}" -> "satacak"). Tabloda yoksa
+     * sözlük geçişi uygulanır.
+     */
+    function verbForm(value, form) {
+        const forms = (lexicon().verbs || {})[value.trim().toLowerCase()];
+
+        return forms && forms[form] ? forms[form] : gloss(value);
+    }
+
+    /**
+     * Bir cümleyi kalıplarla kurar. Kalıpta "{n}" grubu sözlükten
+     * geçirir; "<n>" grubu bir yan cümle sayar ve kalıpları onda
+     * da dener ("X after Y" -> "Y sonrası X", Y'nin içindeki
+     * fiil de sona gider). Derinlik sınırlıdır.
+     */
+    function clause(text, depth) {
+        const patterns = lexicon().patterns;
+
+        if (depth < 3) {
+            for (let index = 0; index < patterns.length; index += 1) {
+                const rule = patterns[index];
+                const found = text.match(new RegExp(rule.match, "i"));
+
+                if (!found) continue;
+
+                const built = rule.build.replace(
+                    /\{(\d)(?::(\w+))?\}|<(\d)>/g,
+                    (whole, glossGroup, form, clauseGroup) => {
+                        if (glossGroup === undefined) {
+                            return clause((found[Number(clauseGroup)] || "").trim(), depth + 1);
+                        }
+                        const value = found[Number(glossGroup)] || "";
+                        return form ? verbForm(value, form) : gloss(value);
+                    }
+                );
+
+                return tidy(built);
+            }
+        }
+
+        return gloss(text);
+    }
+
     function translate(title) {
         const source = tidy(String(title || ""));
 
         if (!source) return "";
 
-        const patterns = lexicon().patterns;
-
-        for (let index = 0; index < patterns.length; index += 1) {
-            const rule = patterns[index];
-            const found = source.match(new RegExp(rule.match, "i"));
-
-            if (!found) continue;
-
-            const built = rule.build.replace(
-                /\{(\d)\}/g,
-                (whole, group) => gloss(found[Number(group)] || "")
-            );
-
-            return capitalize(tidy(built));
-        }
-
-        return capitalize(gloss(source));
+        return capitalize(clause(source, 0));
     }
 
     /** Bir haber öğesini Türkçeleştirir; orijinali korur. */

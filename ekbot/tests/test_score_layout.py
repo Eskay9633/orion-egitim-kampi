@@ -494,8 +494,20 @@ class BrandTest(unittest.TestCase):
         self.assertIn("BOT", INDEX)
 
     def test_the_other_screens_keep_their_tabs(self) -> None:
-        for view in ("market", "news", "alerts", "score", "settings"):
+        for view in ("market", "alerts", "score", "paper", "settings"):
             self.assertIn(f'data-view="{view}"', INDEX)
+
+    def test_news_is_not_on_the_screen(self) -> None:
+        """Haber ekrandan kalktı (sahibin kararı 2026-12-22).
+
+        Kripto haberleri Orion'da Vera'nın işidir; EK BOT ekranı
+        haber göstermez ve analiz isteği haber çekmez. Haber
+        sinyal kararına hiç girmediği için defter ve karne
+        değişmez."""
+        self.assertNotIn('data-view="news"', INDEX)
+        self.assertNotIn('id="view-news"', INDEX)
+        self.assertNotIn('coin-news', APP_JS)
+        self.assertIn('news: false', APP_JS)
 
 
 class BuildStampTest(unittest.TestCase):

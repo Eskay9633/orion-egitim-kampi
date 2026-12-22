@@ -398,6 +398,13 @@ göndermez, cüzdana ve API anahtarına erişmez. Bu kapsamın dışına
   Liste piyasayı olduğu gibi göstermelidir; ince piyasadaki coin
   listede görünür, işaretlenir ve K2 tarafından engellenir.
 
+## EK BOT Trader (sahibin kararı 2026-12-22)
+
+- Trader EK BOT'un parçası değil, onun **okuyucusudur**: Orion'da (`Jarvis-/orion-core/trader/`) durur, adaylarını
+  bu deponun defterinden (`signalbot.journal`) okur. EK BOT'un analizi, kuralları ve eşikleri Trader için değişmez;
+  EK BOT kendisi yine emir göndermez.
+- Şu an yalnız gölge mod; gerçek emir yetkisi sahibin ayrı onayına bağlıdır. Ayrıntı `Jarvis-/docs/TRADER.md`.
+
 ## Bildirim
 
 - **Kapatılan bildirim, hiç olmayan bildirimdir.** Sürekli izleme

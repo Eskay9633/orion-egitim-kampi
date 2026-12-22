@@ -610,9 +610,12 @@ Vadeler `config.py` içinde tanımlıdır (varsayılan):
   üç vadeli tahmin, grafiğin hemen altında **saniyelik emir
   defteri**, **borsa fiyatları** (altı borsa, logolu), **zaman
   dilimi uyumu**, mum formasyonları, göstergeler, kural toplam notu
-  (tek satır — dokununca ayrıntı açılır), o coine ait haberler,
+  (tek satır — dokununca ayrıntı açılır),
   Binance / TradingView / CoinMarketCap bağlantıları.
-- **Haber**: açık kaynak RSS beslemeleri, olumlu/olumsuz etiketi.
+- **Haber** ekranı yoktur (2026-12-22): uygulama haber çekmez,
+  kripto haberlerini Orion'da Vera okur. Python sunucusunun
+  `/api/news` ucu ve motordaki haber kodu duruyor; sinyal
+  kararına haber hiç girmez.
 - **Uyarı**: arka plan tarayıcının ürettiği hızlı yükseliş, sert
   düşüş, hacim patlaması ve ilk 20 listesine giriş uyarıları.
   İzin verilirse favori coinler için telefon bildirimi gönderilir.

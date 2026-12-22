@@ -22,7 +22,6 @@
         alerts: 8000,
         focusLive: 5000,
         focusBook: 1000,
-        news: 300000,
 
         /* Defter ölçümü.
 
@@ -226,7 +225,6 @@
 
         // Coin başına en son ne zaman bildirildi.
         notifiedAt: readNotifiedAt(),
-        news: null,
         health: null,
         online: true,
 
@@ -634,7 +632,8 @@
 
         if (pathname.indexOf("/api/coin/") === 0) {
             return SBApi.coin(symbolOf("/api/coin/"), query.interval, {
-                news: query.news !== "0",
+                // Haber ekrandan kalktı (sahibin kararı 2026-12-22): analiz haber çekmez
+                news: false,
                 fast: query.fast === "1",
             });
         }
@@ -717,7 +716,7 @@
     function showView(view) {
         state.view = view;
 
-        ["market", "news", "alerts", "score", "paper", "settings"].forEach((name) => {
+        ["market", "alerts", "score", "paper", "settings"].forEach((name) => {
             $(`view-${name}`).hidden = name !== view;
         });
 
@@ -727,10 +726,6 @@
                 button.dataset.view === view
             );
         });
-
-        if (view === "news" && !state.news) {
-            loadNews();
-        }
 
         if (view === "alerts") {
             state.unseenAlerts = 0;
@@ -759,7 +754,7 @@
        Tek sayfalık arayüzde WebView'in gezinme geçmişi hiç
        oluşmuyor; native taraf `canGoBack()` sorduğunda her zaman
        "hayır" alıyor ve geri tuşu doğrudan uygulamadan çıkıyordu
-       — açık bir coin ekranı ya da Haber sekmesi varken bile.
+       — açık bir coin ekranı ya da Uyarı sekmesi varken bile.
 
        Arayüz nerede olduğunu biliyor: kapatacak bir şeyi varsa
        native tarafa bildirir, geri tuşuna basılınca onu kapatır.
@@ -2500,24 +2495,6 @@
                 ${renderQuotes(data)}
 
                 <div class="card">
-                    <div class="card-title">
-                        <span>${escapeHtml(data.base_asset)} haberleri</span>
-                        <span class="pill ${
-                            data.news && data.news.sentiment
-                                ? data.news.sentiment.tone
-                                : "neutral"
-                        }">
-                            ${
-                                data.news && data.news.sentiment
-                                    ? escapeHtml(data.news.sentiment.label)
-                                    : "—"
-                            }
-                        </span>
-                    </div>
-                    <div id="coin-news"></div>
-                </div>
-
-                <div class="card">
                     <div class="card-title"><span>Kaynaklar</span></div>
                     <div class="grid-3">
                         <a class="stat" href="${
@@ -2541,8 +2518,6 @@
                     </div>
                 </div>
             `;
-
-            renderCoinNews(data);
         } else {
             panel.innerHTML = summaryCards(data);
             bindRuleSummary();
@@ -4444,69 +4419,6 @@
         `;
     }
 
-    function renderCoinNews(data) {
-        const panel = $("coin-news");
-
-        if (!panel) return;
-
-        const news = data.news || {};
-        const specific = news.items && news.items.length ? news.items : null;
-        const items = (specific || news.general || []).slice(0, 6);
-
-        if (!items.length) {
-            panel.innerHTML =
-                '<div class="empty">Bu coin için güncel haber bulunamadı.</div>';
-            return;
-        }
-
-        const prefix = specific
-            ? ""
-            : `<div class="faint" style="margin-bottom:8px">
-                   ${escapeHtml(data.base_asset)} için özel haber yok —
-                   genel piyasa akışı gösteriliyor.
-               </div>`;
-
-        panel.innerHTML = prefix + items.map(newsItemHtml).join("");
-    }
-
-    /**
-     * Haber kartı.
-     *
-     * Başlık Türkçe gösterilir; çeviri sözlük tabanlı olduğu için
-     * kusursuz değildir, bu yüzden orijinal başlık atılmaz ve
-     * kartın altında küçük punto ile durur. Etiket (coin + olay)
-     * kalıp eşleşmesine dayanır ve çeviriden daha güvenilirdir.
-     */
-    function newsItemHtml(item) {
-        const shown = item.title_tr || item.title;
-        const original = item.title_original || item.title;
-
-        return `
-            <a class="news-item ${item.label_tone || item.tone}"
-               href="${escapeHtml(item.link)}"
-               target="_blank" rel="noopener">
-                ${
-                    item.label
-                        ? `<div class="news-tag">${escapeHtml(
-                              item.label
-                          )}</div>`
-                        : ""
-                }
-                <div class="news-title">${escapeHtml(shown)}</div>
-                ${
-                    original && original !== shown
-                        ? `<div class="news-original">${escapeHtml(
-                              original
-                          )}</div>`
-                        : ""
-                }
-                <div class="news-meta">
-                    ${escapeHtml(item.source)} • ${timeAgo(item.published_at)}
-                </div>
-            </a>
-        `;
-    }
-
     // ----------------------------------------------------------
     // Grafik
     // ----------------------------------------------------------
@@ -6100,43 +6012,6 @@
                 `
             )
             .join("");
-    }
-
-    // ----------------------------------------------------------
-    // Haber sekmesi
-    // ----------------------------------------------------------
-
-    async function loadNews() {
-        try {
-            const data = await api("/api/news");
-
-            state.news = data;
-
-            const badge = $("news-sentiment");
-            badge.textContent = data.sentiment.label;
-            badge.className = `pill ${data.sentiment.tone}`;
-
-            $("news-sources").textContent =
-                `${data.sources.join(" • ")} — ` +
-                `${data.items.length} başlık, ${timeAgo(data.updated_at)}`;
-
-            if (data.items.length) {
-                $("news-list").innerHTML = data.items
-                    .map(newsItemHtml)
-                    .join("");
-            } else {
-                // Besleme arka planda çekiliyor; kısa süre sonra dene.
-                $("news-list").innerHTML =
-                    '<div class="loading"><div class="spinner"></div>' +
-                    "Haber beslemeleri alınıyor…</div>";
-
-                clearTimeout(timers.newsRetry);
-                timers.newsRetry = setTimeout(loadNews, 3000);
-            }
-        } catch (error) {
-            $("news-list").innerHTML =
-                `<div class="error">${escapeHtml(error.message)}</div>`;
-        }
     }
 
     // ----------------------------------------------------------
@@ -9910,9 +9785,6 @@
 
         timers.market = setInterval(loadMarket, REFRESH.market);
         timers.alerts = setInterval(pollAlerts, REFRESH.alerts);
-        timers.news = setInterval(() => {
-            if (state.view === "news") loadNews();
-        }, REFRESH.news);
 
         timers.journal = setInterval(tickJournal, REFRESH.journal);
 
@@ -9928,13 +9800,11 @@
     function stopBackgroundTimers() {
         clearInterval(timers.market);
         clearInterval(timers.alerts);
-        clearInterval(timers.news);
         clearInterval(timers.journal);
         clearInterval(timers.enterable);
 
         timers.market = null;
         timers.alerts = null;
-        timers.news = null;
         timers.journal = null;
         timers.enterable = null;
     }

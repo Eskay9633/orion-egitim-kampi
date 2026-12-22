@@ -186,32 +186,48 @@ def gloss(text: str) -> str:
     return tidy(output)
 
 
+def tr_number(value: str) -> str:
+    """Binlik ayırıcı nokta, ondalık virgül ("45,000" -> "45.000", "1.2" -> "1,2")."""
+
+    return value.replace(",", "\0").replace(".", ",").replace("\0", ".")
+
+
+# JS tarafındaki (?![\p{L}\p{N}_]) karşılığı: ardından harf/rakam/alt çizgi gelmez
+_WORD_END = r"(?!\w)"
+
+
 def localize_numbers(text: str) -> str:
     """Sayı ve para birimini Türkçe yazıma çevirir."""
 
-    output = re.sub(
-        r"\$\s?([\d.,]+)\s?(billion|milyar)",
-        r"\1 milyar dolar",
-        text,
-        flags=re.IGNORECASE,
-    )
+    output = text
+
+    for units, word in (
+        ("billion|milyar|bn|b", "milyar"),
+        ("million|milyon|mn|m", "milyon"),
+        ("thousand|k", "bin"),
+    ):
+        output = re.sub(
+            r"\$\s?([\d.,]*\d)\s?(?:" + units + ")" + _WORD_END,
+            lambda match, word=word: tr_number(match.group(1)) + " " + word + " dolar",
+            output,
+            flags=re.IGNORECASE,
+        )
 
     output = re.sub(
-        r"\$\s?([\d.,]+)\s?(million|milyon)",
-        r"\1 milyon dolar",
+        r"\$\s?([\d.,]*\d)",
+        lambda match: tr_number(match.group(1)) + " dolar",
         output,
-        flags=re.IGNORECASE,
     )
-
-    output = re.sub(r"\$\s?([\d.,]+)", r"\1 dolar", output)
-    output = re.sub(r"([\d.,]+)\s?%", r"%\1", output)
+    output = re.sub(r"(\d[\d.,]*)\s?%", r"%\1", output)
     output = re.sub(r"%(\d+)\.(\d)", r"%\1,\2", output)
 
     return output
 
 
 def tidy(text: str) -> str:
-    output = localize_numbers(text)
+    # İngilizce iyelik eki atılır: "Bitcoin's quantum dilemma" ->
+    # "Bitcoin kuantum ikilemi"; özel ada ek uydurulmaz.
+    output = localize_numbers(re.sub(r"([^\W\d_])['’]s(?!\w)", r"\1", text))
     output = re.sub(r"\s+", " ", output)
     output = re.sub(r"\s+([,.;:!?])", r"\1", output)
 
@@ -244,21 +260,52 @@ def translate(title: str) -> str:
     if not source:
         return ""
 
-    for rule in LEXICON["patterns"]:
-        found = re.search(rule["match"], source, re.IGNORECASE)
+    return capitalize(clause(source, 0))
 
-        if not found:
-            continue
 
-        built = re.sub(
-            r"\{(\d)\}",
-            lambda match: gloss(found.group(int(match.group(1))) or ""),
-            rule["build"],
-        )
+def verb_form(value: str, form: str) -> str:
+    """Fiilin Türkçe çekimi ("{2:fut}" -> "satacak"); yoksa sözlük."""
 
-        return capitalize(tidy(built))
+    forms = LEXICON.get("verbs", {}).get(value.strip().lower())
 
-    return capitalize(gloss(source))
+    if forms and forms.get(form):
+        return forms[form]
+
+    return gloss(value)
+
+
+def clause(text: str, depth: int) -> str:
+    """Bir cümleyi kalıplarla kurar.
+
+    Kalıpta "{n}" grubu sözlükten geçirir; "<n>" grubu yan cümle
+    sayılır ve kalıplar onda da denenir ("X after Y" -> "Y sonrası
+    X", Y'nin fiili de sona gider). Derinlik sınırlıdır.
+    """
+
+    if depth < 3:
+        for rule in LEXICON["patterns"]:
+            found = re.search(rule["match"], text, re.IGNORECASE)
+
+            if not found:
+                continue
+
+            def fill(match: re.Match, found: re.Match = found) -> str:
+                if match.group(1) is not None:
+                    value = found.group(int(match.group(1))) or ""
+                    if match.group(2):
+                        return verb_form(value, match.group(2))
+                    return gloss(value)
+
+                return clause(
+                    (found.group(int(match.group(3))) or "").strip(),
+                    depth + 1,
+                )
+
+            return tidy(
+                re.sub(r"\{(\d)(?::(\w+))?\}|<(\d)>", fill, rule["build"])
+            )
+
+    return gloss(text)
 
 
 def localize(item: dict) -> dict:
