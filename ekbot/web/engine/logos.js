@@ -7,14 +7,9 @@
    anahtar gerekmez. Liste kayarken indirilecek bir şey
    olmadığı için tekrar indirme ya da yavaşlama da olmaz.
 
-   İki katman var:
-
-     1. Tanınan coinler için **marka rengi + çizilebilir
-        işaret**. İşaret ancak sadakatle çizilebiliyorsa
-        çizilir; yaklaşık bir taklit, yanlış logodan farksızdır.
-     2. Geri kalan her şey için **marka renginde disk + baş
-        harfler**. Kırık görsel hiçbir zaman oluşmaz çünkü
-        yüklenecek bir dosya yoktur.
+   logo-index.js, çevrimdışı simgeyi baz varlık koduyla bulur.
+   Orion'da seçilmiş simgeler korunur, diğerleri katalogdan yenilenir.
+   İki kaynak da yoksa okunabilir bir harf rozeti kalır.
 
    Eşleme **Binance'in baz varlık kodu** üzerinden yapılır
    (BTCUSDT -> BTC). Aynı sembolü taşıyan farklı ağlardaki
@@ -134,7 +129,7 @@
        ağdan çekilmez. Bilinmeyen coin için kodun kendisi
        gösterilir — uydurma ad yazılmaz. */
     var NAMES = {
-        BANK: "Lorenzo Protocol", MIRA: "Mira", BMT: "Bubblemaps", BNCB: "CEA Industries bStock",
+        BANK: "Lorenzo Protocol", MIRA: "Mira", BMT: "Bubblemaps", BNCB: "BNB Standard Corporation (bStocks)",
         BTC: "Bitcoin",
         ETH: "Ethereum",
         BNB: "BNB",
@@ -288,10 +283,14 @@
         var next = Object.create(null);
         Object.keys(entries || {}).forEach(function(code) {
             var item = entries[code];
-            if (!/^[A-Z0-9]{1,24}$/.test(code) || !item || typeof item.name !== "string") return;
+            if (!/^[A-Z0-9\u4E00-\u9FFF]{1,24}$/.test(code) || !item || typeof item.name !== "string") return;
             var name = item.name.trim().slice(0,80);
-            if (!name || /[<>&]/.test(name)) return;
-            next[code] = {name:name,logo:item.logo === true};
+            if (!name || /[<>]/.test(name)) return;
+            var revision = String(item.revision || "");
+            next[code] = {
+                name: name, logo: item.logo === true,
+                revision: /^-?\d{1,12}-\d{1,16}$/.test(revision) ? revision : ""
+            };
         });
         if (Object.keys(next).length) catalog = next;
         return Object.keys(catalog).length;
@@ -329,16 +328,21 @@
             Math.round(box * (text.length > 2 ? 0.3 : 0.38)) +
             'px">' + escapeText(text) + "</b>";
 
-        var remote = catalog[code] && catalog[code].logo;
-        var image = file
-            ? '<img src="' + escapeText(file) + '" alt="" ' +
-              'decoding="async" onerror="this.remove()">'
+        // Kullanıcının onayladığı marka simgeleri katalog güncellemesinde değişmez.
+        // Diğerlerinde yeni simge yüklenemezse paketli dosyaya yalnız bir kez dön.
+        var pinned = ["BTC","ETH","SOL","LINK","AVAX","NEAR"].indexOf(code) !== -1;
+        var item = catalog[code];
+        var remote = item && item.logo ? "/__logo/" + encodeURIComponent(code) +
+            (item.revision ? "?v=" + item.revision : "") : "";
+        var src = pinned ? file || remote : remote || file;
+        var backup = file && remote ? (pinned ? remote : file) : "";
+        var fallback = backup ? ' data-next="' + escapeText(backup) + '"' : "";
+        var image = src
+            ? '<img src="' + escapeText(src) + '" alt="" decoding="async"' + fallback +
+              ' onload="if(this.parentElement)this.parentElement.classList.add(&quot;loaded&quot;)"' +
+              ' onerror="if(this.dataset.next){this.src=this.dataset.next;delete this.dataset.next}else{this.remove()}">'
             : "";
 
-        if (remote) {
-            image += '<img loading="lazy" decoding="async" alt="" src="/__logo/' + code +
-                '" onload="this.previousElementSibling.tagName===&quot;IMG&quot;&amp;&amp;this.previousElementSibling.remove()" onerror="this.remove()">';
-        }
         return (
             '<span class="coin-logo" style="width:' + box +
             "px;height:" + box + "px;background:" + color + '"' +

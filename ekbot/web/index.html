@@ -68,7 +68,7 @@
         <button class="crow orion-only" id="orion-home" aria-label="Piyasaya dön"><img src="/static/crow.svg" alt="Orion"></button>
 
         <!-- Ayar üst çubukta (2026-12-20). Haber 2026-12-22 kalktı: kripto haberleri Orion'da Vera'da -->
-        <button class="icon-button view-link" data-view="settings" aria-label="Ayar">
+        <button class="icon-button view-link" data-view="settings" aria-label="Ayarlar">
             <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="3.4"/><path d="M10 2h4l.7 2.4 2 .9 2.4-1.1 2 3.6-1.8 2v4.4l1.8 2-2 3.6-2.4-1.1-2 .9L14 22h-4l-.7-2.4-2-.9-2.4 1.1-2-3.6 1.8-2V9.8l-1.8-2 2-3.6 2.4 1.1 2-.9Z"/></svg>
         </button>
 
@@ -182,6 +182,7 @@
 
         <!-- ---------------- uyarı ---------------- -->
         <section class="view" id="view-alerts" hidden>
+            <div class="screen-title"><h1>Uyarılar</h1></div>
             <nav class="m-tabs" id="alert-filter"><button class="chosen" data-alert="all">Tümü</button><button data-alert="new">Okunmamış</button></nav>
             <div class="card">
                 <div class="card-title">
@@ -240,15 +241,19 @@
         <!-- ---------------- ayar ---------------- -->
         <!-- ---------------- kağıt al-sat ---------------- -->
         <section class="view" id="view-paper" hidden>
+            <div class="screen-title"><h1>Kağıt hesap</h1><button class="view-link pill neutral" data-view="score">Deftere dön</button></div>
             <div id="paper-panel"></div>
         </section>
 
         <section class="view" id="view-settings" hidden>
             <div class="screen-title"><h1>Ayarlar</h1></div>
+            <h2 class="mobile-group">Görünüm</h2>
             <div class="m-tabs" id="palette"><button data-color="light">Açık</button><button data-color="dark">Koyu</button><button data-color="system">Sistem</button></div>
+            <h2 class="mobile-group orion-only">Trader</h2>
             <a class="m-route orion-only" href="/__controls">Trader ve Binance API <span>›</span></a>
             <p class="faint m-hint orion-only">İzleme, performans, deneme ağı, işlem sınırları ve ayrı gerçek işlem onayı Android ekranında.</p>
             <button class="view-link m-route" data-view="paper">Kağıt hesap <span>›</span></button>
+            <h2 class="mobile-group orion-only">Varlıklar</h2>
             <button id="catalog-retry" class="m-route orion-only">Coin kataloğunu yenile <span>↻</span></button>
             <p class="faint m-hint orion-only" id="catalog-info"></p>
             <div class="card">
@@ -295,7 +300,7 @@
 
 <!-- ---------------- alt gezinme ---------------- -->
 <nav class="tabbar" id="tabbar">
-<button class="active" data-view="market"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="#079664" stroke-width="3" d="M4 20v-5m5 5V9m5 11V12m5 8V4"/></svg></span><span>Piyasa</span></button>
+<button class="active" data-view="market"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="#eda900" stroke-width="3" d="M4 20v-5m5 5V9m5 11V12m5 8V4"/></svg></span><span>Piyasa</span></button>
 <button data-view="focus"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="#00955a" d="M2 18l7-9m6 6 7-12"/><path stroke="#ec4650" d="M9 9l6 6"/><g fill="#ffae00" stroke="none"><circle cx="2.5" cy="18" r="2.3"/><circle cx="9" cy="9" r="2.3"/><circle cx="15" cy="15" r="2.3"/><circle cx="21.5" cy="3" r="2.3"/></g></svg></span><span>Analiz</span></button>
 <button class="orion-only" data-view="trader"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g fill="#f23943" stroke="#f23943"><path stroke-width="1.4" d="M4 11v12"/><rect x="2" y="14" width="4" height="6"/></g><g fill="#00ab59" stroke="#00ab59"><path stroke-width="1.4" d="M12 6v12"/><rect x="10" y="9" width="4" height="6"/></g><g fill="#f23943" stroke="#f23943"><path stroke-width="1.4" d="M20 1v12"/><rect x="18" y="4" width="4" height="6"/></g></svg></span><span>Trader</span></button>
 <button data-view="score"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path fill="#ffcd27" stroke="#956000" d="M2 5Q7 2 12 6Q17 2 22 5V20Q17 17 12 21Q7 17 2 20ZM12 6V21"/><path stroke="#ad7400" stroke-width="1.4" d="M5 9h4m6 0h4M5 13h4m6 0h4"/></svg></span><span>Defter</span></button>

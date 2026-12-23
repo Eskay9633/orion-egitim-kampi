@@ -2,7 +2,7 @@
    Uygulama kabuğu önbelleğe alınır, piyasa verisi her zaman
    ağdan gelir. Ağ yoksa son görünüm korunur. */
 
-const VERSION = "signal-bot-v5";
+const VERSION = "signal-bot-v6";
 
 const SHELL = [
     "/",

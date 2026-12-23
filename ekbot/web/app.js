@@ -396,8 +396,9 @@
     function percent(value, digits = 2) {
         if (!isFinite(value)) return "—";
 
-        const sign = value > 0 ? "+" : "";
-        return `${sign}${Number(value).toFixed(digits)}%`;
+        if (value == null) return "—";
+        const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+        return sign + "%" + Math.abs(value).toFixed(digits).replace(".", ",");
     }
 
     function compact(value) {
@@ -412,7 +413,7 @@
 
         for (const [size, suffix] of units) {
             if (Math.abs(value) >= size) {
-                return (value / size).toFixed(2) + suffix;
+                return (value / size).toFixed(2).replace(".", ",") + " " + suffix;
             }
         }
 
@@ -991,8 +992,8 @@
                    title="Favorilerin ve bot tavsiyesi arka planda
                           taranıyor; fiyat bölgeye girdiğinde
                           burada belirir.">
-                    <b>Şimdi girilebilir:</b> bölgede coin yok ·
-                    ${(data.pool || []).length} coin izleniyor
+                    <b>Giriş fırsatları</b>
+                    <span>Aday yok · ${(data.pool || []).length} varlık izleniyor</span>
                 </p>
             `;
             return;
@@ -1001,7 +1002,7 @@
         box.innerHTML = `
             <div class="card enter-card">
                 <div class="card-title">
-                    <span><i class="live-dot"></i>Şimdi girilebilir</span>
+                    <span><i class="live-dot"></i>Giriş fırsatları</span>
                     <span class="faint">${coins.length} coin · canlı</span>
                 </div>
 
@@ -1168,7 +1169,7 @@
                 <div class="card-title">
                     <span>Para akışı</span>
                     <span class="pill ${flow.tone}">
-                        ${escapeHtml(flow.label)}
+                        ${escapeHtml(flow.label === "PARA DENGEDE" ? "Dengede" : flow.label)}
                     </span>
                 </div>
 
@@ -1179,8 +1180,8 @@
                     <span>BTC payı<b>%${flow.btc_share_percent.toFixed(0)}</b></span>
                 </div>
                 <div class="faint" style="margin-top:8px">
-                    Para giren: ${leaders || "—"}<br>
-                    Para çıkan: ${bleeders || "—"}
+                    <div><b>Para giren</b><span>${leaders || "—"}</span></div>
+                    <div><b>Para çıkan</b><span>${bleeders || "—"}</span></div>
                 </div>
             </div>
         `;
@@ -1197,38 +1198,6 @@
             return;
         }
 
-        const card = (pick) => {
-            if (!pick) return "";
-
-            return `
-                <button class="pick" data-symbol="${pick.symbol}">
-                    <span class="pick-head">
-                        <span class="pill ${pick.tone}">
-                            ${escapeHtml(pick.title)}
-                        </span>
-                        ${coinLogo(pick.base_asset,26)}
-                    <strong>${escapeHtml(pick.base_asset)}<small>${escapeHtml(coinName(pick.base_asset))}</small></strong>
-                        <span class="${changeClass(
-                            pick.change_percent
-                        )}">${percent(pick.change_percent)}</span>
-                    </span>
-
-                    ${pick.reasons
-                        .map(
-                            (reason) =>
-                                `<span class="pick-reason">${escapeHtml(
-                                    reason
-                                )}</span>`
-                        )
-                        .join("")}
-
-                    <span class="pick-warning">${escapeHtml(
-                        pick.warning
-                    )}</span>
-                </button>
-            `;
-        };
-
         // Tavsiye görünür kalmalı: iki aday da tek satır olarak
         // her zaman ekranda. Gerekçeler dokununca açılır, böylece
         // ne kaybolur ne de listeyi aşağı iter.
@@ -1241,7 +1210,10 @@
                         <span class="pill ${pick.tone}">
                             ${escapeHtml(pick.title)}
                         </span>
-                        <strong>${escapeHtml(pick.base_asset)}</strong>
+                        ${coinLogo(pick.base_asset, 30)}
+                        <strong>${escapeHtml(pick.base_asset)}
+                            <small>${escapeHtml(coinName(pick.base_asset))}</small>
+                        </strong>
                         <span class="row-change ${changeClass(
                             pick.change_percent
                         )}">${percent(pick.change_percent)}</span>
@@ -1249,7 +1221,7 @@
 
                     <button class="pick-why"
                             data-symbol="${pick.symbol}"
-                            aria-label="Gerekçe">?</button>
+                            aria-label="Gerekçe" aria-expanded="false">ⓘ</button>
                 </div>
 
                 <div class="pick-reasons"
@@ -1272,8 +1244,8 @@
         holder.innerHTML = `
             <section class="pick-card">
                 <div class="section-title">
-                    <span>Bot tavsiyesi</span>
-                    <span class="faint">favoriler dışından</span>
+                    <span>EK BOT önerileri</span>
+                    <span class="faint">Favoriler dışında</span>
                 </div>
 
                 ${row(picks.momentum)}
@@ -1293,7 +1265,10 @@
                     `.pick-reasons[data-for="${button.dataset.symbol}"]`
                 );
 
-                if (panel) panel.hidden = !panel.hidden;
+                if (panel) {
+                    panel.hidden = !panel.hidden;
+                    button.setAttribute("aria-expanded", String(!panel.hidden));
+                }
             });
         });
     }
@@ -1355,6 +1330,7 @@
         container.innerHTML = items
             .map((item, index) => {
                 const favorite = state.favorites.has(item.symbol);
+                const amount = price(item.price, item.price_precision);
 
                 return `
                     <button class="row" data-symbol="${item.symbol}">
@@ -1381,28 +1357,25 @@
                                 coinName(item.base_asset)
                             )}</span>
 
-                            <span class="row-meta">
-                                ${
+                            <span class="row-meta">${
                                     item.thin
                                         ? `<span class="pill thin"
                                                  title="Hacim sinyal eşiğinin altında;
                                                         hedef üretilmez">İNCE</span>`
                                         : ""
-                                }
-                                ${
+                                }${
                                     signalNote(item)
                                         ? `<span>${signalNote(item)}</span>`
                                         : ""
-                                }
-                            </span>
+                                }</span>
                         </span>
 
                         <span class="row-spark"
                               data-spark="${item.symbol}"></span>
 
                         <span class="row-right">
-                            <span class="row-price">
-                                ${price(item.price, item.price_precision)}
+                            <span class="row-price${amount.length > 10 ? " long-price" : ""}">
+                                ${amount}
                             </span>
                             <span class="row-change ${changeClass(
                                 item.change_percent
@@ -1844,6 +1817,7 @@
 
         $("focus-body").innerHTML = `
             <div class="price-hero">
+                ${coinLogo(seed?.base_asset || symbol.replace(/USDT$/, ""), 32)}
                 <div>
                     <div class="price-value">
                         ${seed ? price(seed.price, seed.price_precision) : "—"}
@@ -2232,13 +2206,32 @@
     async function catalog(force = false) {
         if (loadingCatalog || !IN_ORION) return;
         loadingCatalog = true;
+        const info = $("catalog-info");
+        if (force) info.textContent = "Katalog yenileniyor…";
         try {
-            const entries = await nativeView(force ? "catalog-refresh" : "catalog");
+            const response = await nativeView(force ? "catalog-refresh" : "catalog");
+            const entries = response.assets || response;
             const count = SBLogos.install(entries);
-            $("catalog-info").textContent = count ? count+" varlık • Yerel kopya kullanıma hazır" : "Dahili katalog kullanılıyor.";
+            const stateLabel = {
+                updated: "Binance kataloğu yenilendi",
+                saved: "Kayıtlı katalog",
+                bundled: "Dahili katalog",
+                stale: "Güncelleme başarısız · Son kayıt kullanılıyor",
+                recent: "Son dakika içinde güncellendi"
+            }[response.status] || "Yerel katalog";
+            const stamp = response.updatedAt > 0
+                ? " · " + new Date(response.updatedAt).toLocaleString("tr-TR", {
+                    day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"
+                }) : "";
+            info.textContent = count ? stateLabel + " · " + count + " varlık" + stamp
+                                     : "Dahili simgeler kullanılıyor.";
             if (state.market) { renderMarketList(); renderPicks(); renderEnterable(); }
             const data = state.focus.data;
-            if (data && state.focus.symbol) $("focus-name").textContent = coinName(data.base_asset);
+            if (data && state.focus.symbol) {
+                $("focus-name").textContent = coinName(data.base_asset);
+                const logo = document.querySelector("#focus-body .price-hero .coin-logo");
+                if (logo) logo.outerHTML = coinLogo(data.base_asset, 32);
+            }
         } catch (_) {
             $("catalog-info").textContent = "Güncelleme bekliyor. Yerel simgeler korunuyor.";
         } finally { loadingCatalog = false; }
@@ -2271,7 +2264,7 @@
         const books = snapshot?.books || {};
         const book = books[tradeBook];
         const live = tradeBook === "main" || tradeBook === "test";
-        const keys = Object.keys(tradeLabels).filter(k => spanName[k] || books[k]);
+        const keys = Object.keys(tradeLabels).filter(k => spanName[k] || books[k] || k === tradeBook);
         header.innerHTML = `
             <div class="trade-head"><select aria-label="Hesap ve vade" id="trade-account">
                 ${keys.map(k=>`<option value="${k}" ${tradeBook===k?"selected":""}>${spanName[k]?"Sanal · ":""}${tradeLabels[k]}</option>`).join("")}
@@ -2280,8 +2273,8 @@
                 <span>${live?"Kalan bütçe":"Sanal nakit"} <b>${displayMoney(book?.cash)} USDT</b></span>
                 <span>Günlük K/Z <b class="${book ? changeClass(book.day):""}">${displayMoney(book?.day)}</b></span>
             </div>
-            <small>${!snapshot?"Durum okunamadı":snapshot.running?"İzleme açık":"Trader kapalı"}${snapshot?.lastTick?" · Son tur "+timeAgo(snapshot.lastTick):""}${snapshot?.approved?" · Gerçek mod onayı var":""}</small>`;
-        $("trade-account").onchange = e => { tradeBook = e.target.value; paintTrades(); };
+            <small>${!snapshot?"Durum okunamadı":snapshot.running?"İzleme açık":"Trader kapalı"}${snapshot?.lastTick?" · Son güncelleme "+timeAgo(snapshot.lastTick):""}${snapshot?.approved?" · Gerçek mod onayı var":""}</small>`;
+        $("trade-account").onchange = e => { tradeBook = e.target.value; paintTrades(); renderChartCaption(); };
         const rows = book?.rows || [];
         const groups = {open:"Pozisyonlar", pending:"Bekleyen", past:"Geçmiş"};
         holder.innerHTML = `<div class="m-tabs">${Object.keys(groups).map(k =>
@@ -2289,7 +2282,7 @@
             ${rows.filter(t=>t.group===tradeGroup).map(t=>{
                 const symbol = escapeHtml(t.symbol);
                 return `<button class="trade-line" data-pair="${symbol}">
-                    <strong>${symbol}</strong>
+                    <strong class="trade-pair">${coinLogo(t.symbol.replace(/USDT$/, ""),24)}${symbol}</strong>
                     ${t.uncertain?"Durum belirsiz":t.time?escapeHtml(timeAgo(t.time))+" · "+displayMoney(t.pnl)+" USDT":""}
                     <span>Giriş ${t.entry ? displayMoney(t.entry,8):"—"} · Hedef ${displayMoney(t.target,8)} · Stop ${displayMoney(t.stop,8)}</span>
                 </button>`;
@@ -2380,7 +2373,7 @@
        Ekranda "GÜÇLÜ YUKARI" ile "UZAK DUR" iki ayrı kartta,
        birbirinden habersiz duruyordu. İkisi farklı sorunun
        cevabı: yön "fiyat nereye gidiyor", kural kararı "bu
-       coine girilir mi". Bir coin yukarı gidiyor olabilir ve
+       coine kural kararı". Bir coin yukarı gidiyor olabilir ve
        yine de aşırı uzamış, ince ya da veri kalitesi düşük
        olduğu için girilmemesi gerekebilir. Yan yana konunca
        çelişki gibi görünen şey, aslında iki bilgidir — ve
@@ -2433,13 +2426,13 @@
                     </div>
 
                     <div class="vs-cell">
-                        <small>Kural kararı</small>
+                        <small>Sinyal durumu</small>
                         <span class="pill ${
                             verdict ? verdict.tone : "neutral"
                         }">
                             ${escapeHtml(verdict ? verdict.action : "—")}
                         </span>
-                        <em class="faint">girilir mi</em>
+                        <em class="faint">kural kararı</em>
                     </div>
                 </div>
 
@@ -2729,12 +2722,13 @@
 
         $("focus-body").innerHTML = `
             <div class="price-hero">
+                ${coinLogo(data.base_asset, 32)}
                 <div>
                     <div class="price-value" id="hero-price">
                         ${price(data.ticker.price, data.price_precision)}
                     </div>
                     <div class="faint">
-                        24s ${price(data.ticker.low, data.price_precision)}
+                        24 sa · ${price(data.ticker.low, data.price_precision)}
                         – ${price(data.ticker.high, data.price_precision)}
                     </div>
                 </div>
@@ -2861,7 +2855,7 @@
                 </details>
             </div>
 
-            <div class="card" style="margin-top: 12px">
+            <div class="card">
                 <div class="card-title">
                     <span>Emir defteri</span>
                     <span class="pill neutral" id="book-live">—</span>
@@ -2906,20 +2900,22 @@
         `;
 
         const body = $("focus-body");
-        body.querySelector(".price-hero").after($("deep-tabs"));
+        body.querySelector(".price-hero").before($("deep-tabs"));
         const book = $("book-panel").parentElement;
         const toggle = document.createElement("button");
         toggle.className = "book-toggle";
-        toggle.textContent = "Kademeleri göster";
+        toggle.textContent = "Kademeler";
         toggle.onclick = () => {
             const full = book.classList.toggle("expanded");
-            toggle.textContent = full ? "Özeti göster" : "Kademeleri göster";
+            toggle.textContent = full ? "Özet" : "Kademeler";
+            toggle.setAttribute("aria-expanded", String(full));
         };
-        book.appendChild(toggle);
+        book.querySelector(".card-title").appendChild(toggle);
+        toggle.setAttribute("aria-controls", "book-panel");
+        toggle.setAttribute("aria-expanded", "false");
         book.classList.add("order-panel");
         if (traderMode) {
-            body.insertAdjacentHTML("afterbegin",'<div id="trade-summary"></div>');
-            book.insertAdjacentHTML("afterend",'<div id="trades"></div>');
+            book.insertAdjacentHTML("afterend",'<div id="trades"></div><div id="trade-summary"></div>');
         } else {
             book.before($("deep-panel"));
         }
@@ -6146,12 +6142,11 @@
 
         const horizon = activeHorizon();
 
-        const vade =
-            horizon && !horizon.error ? horizon.title : "—";
-
-        cell.textContent =
-            `${periods.intervals[data.interval]} mum • ${vade}` +
-            (state.focus.caption ? "" : "");
+        const vade = spanName[state.focus.horizon] || horizon?.title || "—";
+        const label = traderMode
+            ? (spanName[tradeBook] ? "Sanal · " : "") + tradeLabels[tradeBook]
+            : "Tahmin · " + vade;
+        cell.textContent = `${periods.intervals[data.interval]} mum  ·  ${label}`;
 
         cell.title = state.focus.caption || "";
     }
@@ -7042,9 +7037,9 @@
         return `
             <div class="alert-item${nested ? " nested" : ""}"
                  data-symbol="${alert.symbol}">
-                <span class="alert-icon pill ${alert.tone}">
-                    ${ALERT_ICONS[alert.type] || "•"}
-                </span>
+                ${alert.symbol && alert.symbol.endsWith("USDT")
+                    ? coinLogo(alert.symbol.slice(0, -4), 30)
+                    : `<span class="alert-icon pill ${alert.tone}">${ALERT_ICONS[alert.type] || "•"}</span>`}
                 <span>
                     <div style="font-weight:700">
                         ${escapeHtml(alert.title)}
@@ -9340,7 +9335,7 @@
                     ${escapeHtml(outcome[0])}
                 </span>
                 <span>
-                    <strong>${escapeHtml(entry.base_asset)}</strong>
+                    <strong class="journal-asset">${coinLogo(entry.base_asset,24)}${escapeHtml(entry.base_asset)}</strong>
                     <span class="faint">
                         — ${escapeHtml(entry.horizon_title || "")},
                         ${up ? "yukarı" : "aşağı"},

@@ -260,10 +260,11 @@ class CoinLogoTest(unittest.TestCase):
     def test_the_fallback_badge_sits_behind_the_image(self) -> None:
         """Dosya gelmezse rozet kalır; kırık görsel oluşmaz.
 
-        Yedek betikle değil **yerleşimle** çalışır: resim
-        rozetin üstünü örter, yüklenemezse rozet görünür."""
+        İlk hata yedek kaynağı dener, son hata yalnız resmi kaldırır."""
 
-        self.assertIn('onerror="this.remove()"', LOGOS)
+        self.assertIn("this.src=this.dataset.next", LOGOS)
+        self.assertIn("delete this.dataset.next", LOGOS)
+        self.assertIn("this.remove()", LOGOS)
         self.assertIn("function initials(code)", LOGOS)
 
         image = rule(".coin-logo img")
@@ -366,7 +367,10 @@ class CoinLogoTest(unittest.TestCase):
 
         # Tanınan coin gerçek dosyayı gösterir.
         self.assertIn("<img", data["known"])
-        self.assertIn("SOL.svg", data["known"])
+        filename = self.index()["SOL"]
+        self.assertEqual(filename, "SOL.png")
+        self.assertIn(f'src="{filename}"', data["known"])
+        self.assertLess(data["known"].index("<b "), data["known"].index("<img"))
 
         # Tanınmayan coinde resim etiketi hiç üretilmez.
         self.assertNotIn("<img", data["unknown"])
@@ -395,8 +399,10 @@ class DeepScreenTest(unittest.TestCase):
         start = APP.index("function renderChartCaption()")
         body = APP[start : APP.index("function renderChartLevels(")]
 
-        self.assertIn("mum •", body)
-        self.assertIn("horizon.title", body)
+        self.assertIn("periods.intervals[data.interval]", body)
+        self.assertIn("spanName[state.focus.horizon]", body)
+        self.assertIn("tradeLabels[tradeBook]", body)
+        self.assertRegex(body, r"mum\s+·\s+\$\{label\}")
 
     def test_the_order_book_keeps_its_depth(self) -> None:
         """Tasarımda üç satır görünüyor diye derinlik kalkmaz."""

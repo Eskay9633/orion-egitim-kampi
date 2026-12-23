@@ -281,8 +281,13 @@ class SummarySplitTest(unittest.TestCase):
     def test_both_are_shown_side_by_side(self) -> None:
         body = self.body()
 
-        self.assertIn("<small>Yön</small>", body)
-        self.assertIn("<small>Kural kararı</small>", body)
+        cells = re.findall(r'<div class="vs-cell">(.*?)</div>', body, re.S)
+        self.assertEqual(len(cells), 2)
+        self.assertIn("<small>Yön</small>", cells[0])
+        self.assertIn("consensus.label", cells[0])
+        self.assertIn("<small>Sinyal durumu</small>", cells[1])
+        self.assertIn("verdict.action", cells[1])
+        self.assertIn("kural kararı", cells[1])
 
     def test_the_screen_says_they_are_different_questions(self) -> None:
         body = self.body()

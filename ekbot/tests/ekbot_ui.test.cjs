@@ -39,3 +39,101 @@ test("Katalog geçersiz kayıtları ve uzak resim adreslerini sayfaya taşımaz"
     assert.equal(logos.coinName("ABC"),"Alpha");
     assert.equal(logos.coinName("BTC"),"Bitcoin");
 });
+
+test("Paketli renkli SOL ve gri ETH, katalog güncellendiğinde korunur", () => {
+    require("../web/engine/logo-index.js");
+    const fs = require("node:fs");
+    const dir = require("node:path").join(__dirname, "../web/icons/coins");
+    // Açık kopyada üçüncü kişi simgeleri ve dizin dosyası bulunmaz.
+    if (!fs.existsSync(dir)) return;
+    const entries = require("../web/icons/coins/index.json");
+    assert.deepEqual(globalThis.SBLogoFiles, entries);
+    logos.install({SOL:{name:"Solana",logo:true},ETH:{name:"Ethereum",logo:true}});
+    for (const symbol of ["SOL","ETH"]) {
+        const html = logos.coinLogo(symbol);
+        assert.equal(entries[symbol], symbol + ".png");
+        assert.ok(html.includes('src="' + logos.logoFile(symbol) + '"'));
+        assert.ok(html.includes('data-next="/__logo/' + symbol + '"'));
+        assert.equal((html.match(/<img /g) || []).length,1);
+        assert.equal(fs.readFileSync(dir + "/" + entries[symbol]).subarray(0,8).toString("hex"),"89504e470d0a1a0a");
+    }
+});
+
+test("Katalog olmadan da isim ve harf rozeti kullanılabilir", () => {
+    assert.equal(logos.coinName("BMT"), "Bubblemaps");
+    assert.equal(logos.coinName("MIRA"), "Mira");
+    assert.doesNotMatch(logos.coinLogo("UNKNOWN"), /<img/);
+    assert.match(logos.coinLogo("UNKNOWN"), /<b /);
+});
+
+test("Orion güncel logoyu önce dener ve paketli logoyu yedek tutar", () => {
+    require("../web/engine/logo-index.js");
+    logos.install({ADA:{name:"Cardano",logo:true,revision:"-123-456"}});
+    const html = logos.coinLogo("ADA");
+    assert.ok(html.includes('src="/__logo/ADA?v=-123-456"'));
+    assert.ok(html.includes('data-next="' + logos.logoFile("ADA") + '"'));
+    logos.install({ADA:{name:"Cardano",logo:true,revision:'" onload="bad'}});
+    assert.doesNotMatch(logos.coinLogo("ADA"), /bad/);
+});
+
+test("Binance simge ve tam adları güvenle gösterilir", () => {
+    assert.equal(logos.install({
+        "币安人生":{name:"币安人生",logo:true},
+        "牛来":{name:"牛来",logo:true},
+        TEST:{name:"A & B",logo:true},
+        "A/B":{name:"geçersiz",logo:true},
+        "Z":{name:"<img>",logo:true},
+    }),3);
+    assert.equal(logos.coinName("TEST"),"A & B");
+    assert.ok(logos.coinLogo("牛来").includes("/__logo/" + encodeURIComponent("牛来")));
+    assert.equal(logos.coinName("BNCB"),"BNB Standard Corporation (bStocks)");
+});
+
+test("İlk resim hatasında yedeğe geçilir, son hatada yalnız resim kaldırılır", () => {
+    require("../web/engine/logo-index.js");
+    logos.install({SOL:{name:"Solana",logo:true}});
+    const html = logos.coinLogo("SOL");
+    const next = html.match(/data-next="([^"]+)"/)[1];
+    const handler = html.match(/onerror="([^"]+)"/)[1];
+    const image = {dataset:{next}, removed:false, remove(){this.removed=true;}};
+    // Uygulamanın kendi ürettiği olay işleyicisini ağ kullanmadan çalıştır.
+    const fail = require("node:vm").runInNewContext("(function(){" + handler + "})");
+    fail.call(image);
+    assert.equal(image.src,"/__logo/SOL");
+    assert.equal(image.removed,false);
+    assert.equal(image.dataset.next,undefined);
+    fail.call(image);
+    assert.equal(image.removed,true);
+});
+
+test("Grafik başlığı analiz vadesini ve Trader hesabını birbirinden ayırır", () => {
+    const fs = require("node:fs");
+    const app = fs.readFileSync(require.resolve("../web/app.js"), "utf8");
+    const start = app.indexOf("function renderChartCaption()");
+    const end = app.indexOf("function renderChartLevels(",start);
+    assert.ok(start >= 0 && end > start);
+    const cell = {};
+    const context = {
+        $: id => id === "chart-cap" ? cell : null,
+        periods: globalThis.EkChart,
+        state:{focus:{data:{interval:"15m"},horizon:"short"}},
+        activeHorizon:()=>({title:"Kısa vade"}),
+        spanName:{short:"4 saat",medium:"2 gün"},
+        tradeLabels:{medium:"2 gün",test:"Deneme"},
+        traderMode:false,tradeBook:"medium"
+    };
+    const render = require("node:vm").runInNewContext(
+        app.slice(start,end) + "\nrenderChartCaption", context
+    );
+    render();
+    assert.match(cell.textContent,/15 dk mum\s+·\s+Tahmin · 4 saat/);
+    context.state.focus.data.interval = "2m";
+    render();
+    assert.match(cell.textContent,/2 dk mum\s+·\s+Tahmin · 4 saat/);
+    context.traderMode = true;
+    render();
+    assert.match(cell.textContent,/2 dk mum\s+·\s+Sanal · 2 gün/);
+    context.tradeBook = "test";
+    render();
+    assert.match(cell.textContent,/2 dk mum\s+·\s+Deneme$/);
+});

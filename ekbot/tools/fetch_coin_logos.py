@@ -54,7 +54,7 @@ WEB3 = (
 
 # spothq (CC0). Sembol -> dosya adı.
 FROM_SPOT = [
-    "BTC", "ETH", "BNB", "XRP", "SOL", "ADA", "DOGE", "TRX", "LINK",
+    "BTC", "BNB", "XRP", "ADA", "DOGE", "TRX", "LINK",
     "MATIC", "DOT", "AVAX", "LTC", "UNI", "ATOM", "XLM", "ETC", "FIL",
     "ICP", "VET", "ALGO", "AAVE", "MKR", "CRV", "GRT", "SAND", "MANA",
     "XTZ", "EOS", "MTL", "ZEC", "ONE", "THETA", "CHZ", "ENJ", "ZIL",
@@ -64,6 +64,8 @@ FROM_SPOT = [
 
 # Trust Wallet (MIT). Sembol -> (zincir/yol, kimlik notu).
 FROM_TRUST = {
+    "ETH":  ("ethereum/info/logo.png", "Ethereum zinciri, yerel varlık"),
+    "SOL":  ("solana/info/logo.png", "Solana zinciri, yerel varlık"),
     "TON":  ("ton/info/logo.png", "TON zinciri, yerel varlık"),
     "APT":  ("aptos/info/logo.png", "Aptos zinciri, yerel varlık"),
     "ARB":  ("arbitrum/info/logo.png", "Arbitrum zinciri"),
