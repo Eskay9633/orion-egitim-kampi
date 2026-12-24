@@ -20,6 +20,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from . import yeni_bakis
+from .kurgu_ters import okuma_karnesi, okuma_sinavi
 from .sinav_salonu import karne, score
 
 AJANLAR = ("chloe", "luna", "maya", "grace", "emma", "david", "mike", "leo", "nora", "iris", "jack", "zoe", "vera", "lexi",
@@ -82,6 +83,8 @@ ALAN_AJAN = {
     # ortak problem birden çok ajanındır; ajan karnesinde katılan HER ajana sayılır (bolum_karnesi), aile çarpanında
     # zayıf ajan payı için takımın lideri Mike'a bağlanır
     "ortak": "mike",
+    # 2026-12-24 okuma (kurgu_ters.py): ikiz sorular ve tarayıcıya uzanmak Sophia'nın (araştırma); karnede ayrı "okuma"
+    "ters": "sophia", "arac": "sophia", "okuma": "sophia",
     "iliski": "emma", "zaman": "chloe", "yanlis": "sophia", "sahne": "lexi", "kisi": "emma", "baglam": "lexi", "olay": "lexi",
 }
 DEFAULT_AJAN = "emma"
@@ -245,6 +248,20 @@ def carpanlar(alan: dict[str, dict], ajan: dict[str, dict]) -> tuple[dict[str, f
 
 
 def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -> dict:
+    # Okuma bölümü (ikiz sorular) ajan karnesine karışmaz: oturumlar arası kıyas bozulmasın; kendi çift puanı var
+    ok = [(it, a) for it, a in zip(items, answers) if "cift" in it]
+    if ok:
+        kalan = [(it, a) for it, a in zip(items, answers) if "cift" not in it]
+        res = sonuc([x for x, _ in kalan], [a for _, a in kalan], toplam, log)
+        o = okuma_karnesi([x for x, _ in ok], [a for _, a in ok])
+        res["okuma"] = o
+        res["soru"] = len(items)
+        tk = tur_karnesi([x for x, _ in ok], [a for _, a in ok])
+        res["tur"].update(tk)
+        if o["cift"] is not None:  # zayıfsa sonraki sette daha çok yer (çift puanla; [0,75; 1,5])
+            m = round(min(HI, max(LO, 1 + K * (0.8 - o["cift"]))), 3)
+            res["carpan"].update({"ters": m, "arac": m})
+        return res
     alan = karne(items, answers)
     ajan = ajan_karnesi(alan)
     carp, weak = carpanlar(alan, ajan)
@@ -370,9 +387,10 @@ def main(argv: list[str] | None = None) -> None:
         ap.add_argument("--per-agent", type=int, default=PER_AGENT)
         ap.add_argument("--seed", type=int, default=7)
         ap.add_argument("--yeni-pay", type=float, default=yeni_bakis.YENI_PAY, help="yeni bakışa çevrilen pay (0: hepsi çapa)")
+        ap.add_argument("--okuma", type=int, default=40, help="okuma bölümü: ikiz soru sayısı (her ikiz 2 soru)")
         a = ap.parse_args(argv[1:])
         items = yeni_bakis.uygula(ajan_sinavi(_jsonl(a.salon), kopru_items(_jsonl(a.motor)), a.per_agent, a.seed), a.seed,
-                                  a.yeni_pay)
+                                  a.yeni_pay) + okuma_sinavi(a.okuma, a.seed)
         Path(a.out).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in items), encoding="utf-8")
         print(json.dumps({ag: dict(Counter(bolum_of(x) for x in items if x["ajan"] == ag)) for ag in AJANLAR},
                          ensure_ascii=False))
@@ -386,6 +404,7 @@ def main(argv: list[str] | None = None) -> None:
         res = birlestir([json.loads(Path(p).read_text(encoding="utf-8")) for p in a.parts], _jsonl(a.items))
         _yaz(res, Path(a.out))
         print(json.dumps({k: res[k] for k in ("soru", "toplam", "en_zayif", "ajan", "bolum")}, ensure_ascii=False))
+        print(json.dumps({"okuma": res.get("okuma")}, ensure_ascii=False))
         print(json.dumps({"bakis": res["bakis"]["genel"], "tip": res["bakis"]["tip"]}, ensure_ascii=False))
         return
     ap = argparse.ArgumentParser(description="Öz sınav: sohbet modeli Sınav Salonu'nda; alan/ajan karnesi ve aile çarpanı")

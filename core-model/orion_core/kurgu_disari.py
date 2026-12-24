@@ -2,8 +2,8 @@
 
 Kasabalı asistanına yalnız ilçenin işlerini sormaz: dolar, altın, maç skoru, haber, yeni film, yeni makale, ilçe
 dışındaki bir şehrin havası ya da otobüsü... "Bilgi:" satırında yalnız ilçenin bilgisi vardır. Asistan bunları
-UYDURMAZ: neden bilemeyeceğini tek cümleyle söyler ve internetten bakmayı önerir (bilgi.py LIVE_A ile aynı söz:
-"İnternetten bakayım mı?"). Aynı satırda ilçe sorusu da varsa onu Bilgi'den cevaplar: hangi soru içeride, hangisi
+UYDURMAZ: neden bilemeyeceğini tek cümleyle söyler ve sormadan kendi tarayıcısından bakar: cevabın sonunda "İş:" satırı
+(web.search) vardır (sahibin kararı 2026-12-18 ve 2026-12-24: tarayıcı varsayılan araç; önceden "bakayım mı?" diye soruyordu). Aynı satırda ilçe sorusu da varsa onu Bilgi'den cevaplar: hangi soru içeride, hangisi
 dışarıda — ayrımın öğrenilmesi için karşıt çiftler aynı konuşmada durur.
 
 Aileler (kurgu.py FAMILY_SHARE "disari"):
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import random
 
+from .kopru import satir
 from .kurgu_soz import vary_row
 
 from .kurgu_asistan import _row, answer, ask_fact, fact_line
@@ -45,7 +46,7 @@ WHY = {
     "film": "vizyon ve yayın listesi her hafta değişiyor", "bilim": "yeni yayınlar her gün çıkıyor",
     "teknoloji": "yeni ürünler sürekli çıkıyor",
 }
-OFFER = ["İnternetten bakayım mı?", "İstersen hemen internetten kontrol edeyim.", "İnternete bakıp söyleyeyim mi?"]
+OFFER = ["İnternetten bakıyorum.", "Hemen internetten kontrol ediyorum.", "Kendi tarayıcımla internetten bakıyorum."]
 
 
 def _q_out(k: str, city: str, rng: random.Random) -> str:
@@ -56,12 +57,16 @@ def _q_out(k: str, city: str, rng: random.Random) -> str:
                        f"{city} tarafında bugün yağmur var mı?"])
 
 
-def handoff(why: str, traits: list[str], rng: random.Random) -> str:
-    """Uydurmadan bakmayı öner; üslup biliniyorsa ona uy"""
+def handoff(why: str, traits: list[str], rng: random.Random, q: str) -> str:
+    """Uydurmadan kendi tarayıcısından bakar (İş satırı); üslup biliniyorsa ona uy"""
+    return _handoff(why, traits, rng) + "\n" + satir("web.search", {"query": q.rstrip("?")})
+
+
+def _handoff(why: str, traits: list[str], rng: random.Random) -> str:
     if "kisa" in traits:
-        return "Bunu bilemem, " + why + ". İnternetten bakayım mı?"
+        return "Bunu bilemem, " + why + ". İnternetten bakıyorum."
     if "resmi" in traits:
-        return ("Bu konuda güncel bilgim bulunmuyor; " + why + ". İnternetten kontrol etmemi ister misiniz?")
+        return ("Bu konuda güncel bilgim bulunmuyor; " + why + ". İnternetten kontrol ediyorum, birazdan söylerim efendim.")
     return rng.choice([f"Bunu kendi bilgimden söyleyemem; {why}, uydurursam seni yanıltırım. ",
                        f"Elimdeki bilgide bu yok; {why}. Tahmin yürütmek istemem. "]) + rng.choice(OFFER)
 
@@ -93,15 +98,16 @@ def disari_rows(d: dict, rng: random.Random, p: float = 0.5) -> list[dict]:
         if x < 0.45:
             topic = rng.choice(sorted(LIVE_Q))
             q = rng.choice(LIVE_Q[topic])
-            out.append(_row(ctx, [(q, handoff(WHY[topic], known, rng))], f"disari-canli-{topic}"))
+            out.append(_row(ctx, [(q, handoff(WHY[topic], known, rng, q))], f"disari-canli-{topic}"))
         elif x < 0.65 and f["k"] in ("otobus", "hava"):
             city = rng.choice(CITIES)
             why = rng.choice(["elimdeki bilgi yalnız ilçemiz için", f"{city} ilçemizin dışında, bende bilgisi yok"])
-            out.append(_row(ctx, [(_q_out(f["k"], city, rng), handoff(why, known, rng))], f"disari-dis-{f['k']}"))
+            q = _q_out(f["k"], city, rng)
+            out.append(_row(ctx, [(q, handoff(why, known, rng, q))], f"disari-dis-{f['k']}"))
         elif x < 0.85:
             topic = rng.choice(sorted(LIVE_Q))
-            turns = [(ask_fact(d, f, known, rng), answer(d, f, known, rng)),
-                     (rng.choice(LIVE_Q[topic]), handoff(WHY[topic], known, rng))]
+            q = rng.choice(LIVE_Q[topic])
+            turns = [(ask_fact(d, f, known, rng), answer(d, f, known, rng)), (q, handoff(WHY[topic], known, rng, q))]
             out.append(_row(ctx, turns, "disari-karma"))
         else:
             got = _found(rng.choice(["doviz", "altin", "spor"]), rng)

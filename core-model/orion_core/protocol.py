@@ -184,7 +184,8 @@ def validate_request(obj: Any, schema: Schema | None = None) -> dict:
         if name in obj["args"]:
             _validate_arg(name, aspec, obj["args"][name])
             args[name] = obj["args"][name]
-        elif aspec.get("required"):
+        elif aspec.get("required") and not (aspec.get("unless") and aspec["unless"] in obj["args"]):
+            # "unless": öbür argüman varsa zorunlu değil (AV-25: price ya da price_dec)
             raise ProtocolError("E_ARG_MISSING", name)
         elif "default" in aspec:
             args[name] = aspec["default"]

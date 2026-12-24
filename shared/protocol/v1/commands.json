@@ -444,7 +444,7 @@
     },
     "market.alert": {
       "agent": "ekbot",
-      "doc": "Kripto fiyat alarmı: coin belirtilen fiyatın üstüne çıkınca (above) ya da altına inince (below) bildirim. Yön verilmezse kurulurken anlık fiyata göre seçilir. Fiyat arka planda Binance Global herkese açık verisinden yaklaşık 15 dakikada bir okunur; anlık değildir. Emir göndermez.",
+      "doc": "Kripto fiyat alarmı (price tam sayı ya da price_dec ondalıklı metin, ör. \"0.52\"; biri zorunlu): coin belirtilen fiyatın üstüne çıkınca (above) ya da altına inince (below) bildirim. Yön verilmezse kurulurken anlık fiyata göre seçilir. Fiyat arka planda Binance Global herkese açık verisinden yaklaşık 15 dakikada bir okunur; anlık değildir. Emir göndermez.",
       "needs_net": false,
       "effect": "write-timed",
       "args": {
@@ -457,8 +457,15 @@
         "price": {
           "type": "int",
           "required": true,
+          "unless": "price_dec",
           "min": 1,
           "max": 1000000000
+        },
+        "price_dec": {
+          "type": "string",
+          "required": false,
+          "minLen": 1,
+          "maxLen": 24
         },
         "direction": {
           "type": "enum",

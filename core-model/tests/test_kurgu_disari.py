@@ -62,4 +62,4 @@ def test_style_respected():
     for r in rows:
         last = r["turns"][-1][1]
         if r["kind"] != "disari-bulunan":
-            assert "ister misiniz" in last, last
+            assert "efendim" in last and "İş: " in last, last

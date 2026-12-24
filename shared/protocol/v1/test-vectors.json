@@ -357,6 +357,11 @@
    "err_code": "E_ARG_RANGE"
   },
   {
+   "name": "fiyat alarmı ondalıklı (AV-25)",
+   "input": "{\"v\":1,\"id\":\"p4\",\"cmd\":\"market.alert\",\"args\":{\"coin\":\"dogecoin\",\"price_dec\":\"0.52\",\"direction\":\"above\"}}",
+   "ok": true
+  },
+  {
    "name": "fiyat alarmı fiyat yok",
    "input": "{\"v\":1,\"id\":\"p3\",\"cmd\":\"market.alert\",\"args\":{\"coin\":\"bitcoin\"}}",
    "ok": false,

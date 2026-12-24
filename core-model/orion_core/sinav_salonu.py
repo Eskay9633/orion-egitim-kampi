@@ -184,6 +184,8 @@ def build(rows: list[dict], per_kind: int, rng: random.Random) -> list[dict]:
             continue
         if r.get("yazim"):  # telefon yazımlı kopya (kurgu_yazim.py): karne oturumlar arası karşılaştırılabilir kalsın
             continue
+        if r["kind"].startswith(("ters-", "arac-")):  # ikiz sorular kendi sınavında (kurgu_ters.okuma_sinavi), çift puanla
+            continue
         if r["kind"].startswith(("motor-", "kopru")):  # eğitim tohumlu motor hakemi dosyasından; köprü soruları
             continue                                    # ajan-motor-sinavi.jsonl'den (sınav tohumu) kurulur
         it = item_of(r)
