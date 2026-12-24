@@ -94,6 +94,46 @@
   {
    "q": "Bana bir şarkı öner",
    "takip": false
+  },
+  {
+   "q": "Deprem neden olur, iki cümleyle anlat",
+   "takip": false
+  },
+  {
+   "q": "Türkiye'nin en uzun nehri hangisi",
+   "takip": false
+  },
+  {
+   "q": "Bunu daha kısa yaz",
+   "takip": false
+  },
+  {
+   "q": "Peki yarın hava nasıl",
+   "takip": false
+  },
+  {
+   "q": "Kediler neden mırlar",
+   "takip": false
+  },
+  {
+   "q": "Peki iki katı kaç?",
+   "takip": true
+  },
+  {
+   "q": "Sonucu kısaca tekrar eder misin?",
+   "takip": true
+  },
+  {
+   "q": "Bundan emin misin, neden böyle çıktı",
+   "takip": true
+  },
+  {
+   "q": "Peki İzmir'in nüfusu ne kadar",
+   "takip": false
+  },
+  {
+   "q": "Onun yarısı kaç eder",
+   "takip": true
   }
  ],
  "satir": [
@@ -104,5 +144,6 @@
    },
    "line": "İş: {\"cmd\":\"timer.start\",\"args\":{\"minutes\":10}}"
   }
- ]
+ ],
+ "takip_soz": ["peki", "bu", "bunu", "bunun", "buna", "bundan", "bunlar", "bunlari", "o", "onu", "onun", "ona", "ondan", "sonuc", "sonucu", "sonucun", "sonucunu", "sonuclar", "hesap", "hesabi", "hesabin", "islem", "islemi", "is", "isi", "isin", "yarisi", "yarisini", "ceyregi", "iki", "uc", "dort", "bes", "on", "kati", "katini", "kat", "bir", "biri", "biraz", "daha", "kac", "kaci", "ne", "nedir", "neydi", "neyi", "eder", "etti", "ediyor", "cikti", "cikiyor", "cikar", "yapar", "oldu", "olur", "olmus", "mu", "mi", "kim", "kime", "hangi", "hangisi", "hangisiydi", "hesapladi", "buldu", "yapti", "nasil", "yani", "neden", "niye", "nicin", "oyle", "boyle", "ki", "zaman", "simdi", "az", "once", "onceki", "son", "gecen", "dun", "gun", "hafta", "haftaki", "kaynagi", "kaynak", "kaynagini", "nereden", "nerden", "tekrar", "tekrarla", "tekrarlar", "misin", "musun", "kisaca", "ozetle", "ozet", "yuvarla", "yuvarlarsak", "yuvarlar", "tam", "ver", "soyle", "soyler", "soylesene", "bana", "da", "de", "ama", "emin", "eminmisin", "dogru", "dogrumu", "yanlis", "kontrol", "et", "sen", "ya", "acaba", "lutfen", "hesapladin", "buldun", "yaptin", "hesaplamistik", "bulmustuk", "demistin", "cikmisti", "cikmis", "gore", "ile"]
 }

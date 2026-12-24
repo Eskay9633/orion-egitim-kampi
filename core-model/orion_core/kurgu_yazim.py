@@ -105,7 +105,8 @@ def uygula(rows: list[dict], seed: str, frac: float | None = None) -> list[dict]
     g = random.Random(f"{seed}-yazim")
     out = []
     for r in rows:
-        if g.random() >= frac or not r.get("turns") or r.get("kind", "").startswith(("kopru", "acil")):
+        if g.random() >= frac or not r.get("turns") or r.get("kind", "").startswith(("kopru", "acil", "telefon", "yazi")):
+            # telefon/yazi kendi yazım bozulmasını kendisi yapar (iş argümanı ve alıntı metin aynen kalmalı)
             out.append(r)  # köprü ("İş:" çağrısının kaynağı) ve acil satırları düzgün kalır
             continue
         turns = []

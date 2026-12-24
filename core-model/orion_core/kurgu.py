@@ -57,6 +57,8 @@ from .kurgu_kasaba3 import kasaba3_rows
 from .kurgu_gercek import daginik_rows, derlem_rows, oran_rows
 from .kurgu_matematik import matematik_rows
 from .kurgu_ters import ters_rows
+from .kurgu_isler import isler_rows
+from .kurgu_yazi import yazi_rows
 from .kurgu_hayat import hayat_rows
 from .kurgu_kopru import kopru_rows
 from .kurgu_yazim import uygula as yazim_uygula
@@ -129,7 +131,29 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 "aritmetik": 0.05, "cozum": 0.05, "mantik": 0.03, "belge": 0.05,
                 # 2026-12-24 (sahibin kararı: ezber değil, okuma): ikiz sorular (kurgu_ters.py) — aynı soru, ters Bilgi, ters
                 # cevap; arac: elde yoksa sormadan kendi tarayıcısından bakmak
-                "ters": 0.10, "arac": 0.04}
+                "ters": 0.10, "arac": 0.04,
+                # 2026-12-24 (sahibin onayı): telefon hayatı (kurgu_isler.py; 51 komutun hepsi, iş olmayan benzerleriyle) ve
+                # yazı işleri/dertleşme (kurgu_yazi.py)
+                "telefon": 0.16, "yazi": 0.06}
+
+# 2026-12-24 (sahibin onayı: "simülasyonu dört gruba topla"): 80 aile dört grupta toplanır; önce grup payı, sonra aile ve tür
+# sınırı uygulanır. Hiçbir ders silinmedi: kasaba dersleri depoda durur, yalnız payları küçülür. Yeni aile buraya eklenmeden
+# test geçmez.
+GRUP_PAY = {"telefon": 0.35, "okuma": 0.25, "sohbet": 0.20, "kasaba": 0.20}
+GRUP_AILE = {
+    # günlük konuşmadan işi seçmek, ajanın motoruna vermek, sonucu aktarmak
+    "telefon": "telefon kopru motor zoe daginik netlestir hafiza uzunhafiza takvim gun pazar aritmetik hesap",
+    # önündekini okumak, bilmediğini söylemek, tarayıcıya bakmak, kandırılmamak
+    "okuma": "ters arac disari belge metin kutuphane ag teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
+    # dertleşmek, yazmak, ton ve üslup, rol
+    "sohbet": "yazi sohbet tarz ton yazar lumo sahne kisi iliski kural kavanoz odev evren oyun acil",
+    # neden-sonuç, planlama, ajanların ortak işi, kasaba dünyası
+    "kasaba": "problem ortak borsa ilce ofis koy atolye tv damar buyume cozum mantik matematik siparis orgut lig yarisma zincir hayat donem tas oran yonetim buyuk "
+              "is hava uzlasma yillar turizm takim kredi zaman ticaret adliye sehir deprem olay",
+}
+GRUP = {aile: g for g, aileler in GRUP_AILE.items() for aile in aileler.split()}
+# Kalıbı az türler kendi grubunun içinde daha seyrek seçilir: aynı cevap yüzlerce kez geçip ezbere dönmesin
+SEYREK = {"yazi-kibar": 0.3, "yazi-dert": 0.3, "telefon-degil": 0.7}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -774,6 +798,8 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += daginik_rows(d)  # gerçeklik 1: araya giren söz, yanlış hatırlama, belirsiz gösterme, iki istek
             rows += oran_rows(d)  # gerçeklik 2: TÜİK TÜFE ile fiyat/kira/maaş hesabı, mevsim ortalaması (doğrulanmadı)
             rows += ters_rows(d)  # 2026-12-24: ikiz sorular (Bilgi'yi okumak) ve tarayıcıya uzanmak (kendi tohumu)
+            rows += isler_rows(d)  # 2026-12-24 telefon hayatı: konuşmanın içindeki işi seçmek, iş olmayanı ayırmak (kendi tohumu)
+            rows += yazi_rows(d)  # 2026-12-24 yazı işleri ve dertleşme (kendi tohumu)
             rows += matematik_rows(d)  # 2026-12-20: Bilgi'siz hesap, çok adımlı problem, mantık, belge okuma
     rows += derlem_rows()  # gerçeklik 3: Orion Derlemi cümleleri → İş satırı (varsayılan kapalı: ORION_DERLEM_SORU=1)
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
@@ -810,6 +836,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
     # 2026-12-05: öz sınav çarpanı (oz_sinav.py, carpan.json) aile sınırını büyütür/küçültür; [0,75; 1,5]
     w = {k: min(1.5, max(0.75, float(v))) for k, v in (weights or {}).items()}
     fam_cap = {fam: int(limit * share * w.get(fam, 1.0)) for fam, share in FAMILY_SHARE.items()}
+    grup_cap = {g: int(limit * p) for g, p in GRUP_PAY.items()}
     by_kind: dict[str, list[dict]] = {}
     for r in uniq:
         by_kind.setdefault(r["kind"], []).append(r)
@@ -819,24 +846,34 @@ def select(rows: list[dict], limit: int, rng: random.Random,
     # daha çok satır alır (çarpan kadar kredi; 1 → eskisiyle birebir), tür sınırı da çarpanla büyür. [0,75; 1,5]
     kw = {k: min(1.5, max(0.75, float(v))) for k, v in (kind_weights or {}).items()}
     credit = dict.fromkeys(kinds, 0.0)
-    kept, per, fam = [], Counter(), Counter()
+    kept, per, fam, grup = [], Counter(), Counter(), Counter()
     idx = dict.fromkeys(kinds, 0)
-    while len(kept) < limit and kinds:
+    hepsi, grup_sinir = list(kinds), True
+    while len(kept) < limit and (kinds or grup_sinir):
+        if not kinds:
+            # Bir grubun satırı payını doldurmaya yetmedi: kalan yer grup sınırı olmadan dolar (küçük havuzda set eksilmesin)
+            kinds, grup_sinir = hepsi, False
         alive = []
         for k in kinds:
             if len(kept) >= limit:
                 break
             f = k.split("-")[0]
-            m = _kind_weight(kw, k) * (DAYAN_PAY if k.endswith("-dayan") else 1.0)
+            g_ = GRUP.get(f)
+            m = _kind_weight(kw, k) * (DAYAN_PAY if k.endswith("-dayan") else 1.0) * SEYREK.get("-".join(k.split("-")[:2]), 1.0)
+            dolu = grup_sinir and g_ is not None and grup[g_] >= grup_cap[g_]
+            if dolu:
+                continue
             credit[k] += m
             took = False
             while credit[k] >= 1 and len(kept) < limit:
-                if idx[k] >= len(by_kind[k]) or per[k] >= int(cap * m) or fam[f] >= fam_cap.get(f, limit):
+                if idx[k] >= len(by_kind[k]) or per[k] >= int(cap * m) or fam[f] >= fam_cap.get(f, limit) \
+                        or (grup_sinir and g_ is not None and grup[g_] >= grup_cap[g_]):
                     break
                 kept.append(by_kind[k][idx[k]])
                 idx[k] += 1
                 per[k] += 1
                 fam[f] += 1
+                grup[g_] += 1
                 credit[k] -= 1
                 took = True
             if took or (credit[k] < 1 and idx[k] < len(by_kind[k]) and per[k] < int(cap * m)
@@ -845,6 +882,15 @@ def select(rows: list[dict], limit: int, rng: random.Random,
         kinds = alive
     rng.shuffle(kept)
     return kept, per, fam
+
+
+def grup_paylari(fam: Counter) -> dict[str, float]:
+    """Seçilen setin dört gruba dağılımı (pay)"""
+    n = sum(fam.values()) or 1
+    c = Counter()
+    for f, k in fam.items():
+        c[GRUP.get(f, "?")] += k
+    return {g: round(v / n, 3) for g, v in c.most_common()}
 
 
 def build(src: Path, out: Path | None, limit: int = 200000, seed: int = 11, texts_path: Path | None = None,
@@ -878,7 +924,7 @@ def build(src: Path, out: Path | None, limit: int = 200000, seed: int = 11, text
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     from .cesitlilik import report
-    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "cesitlilik": report(kept), "denetim": denetim, **stats, **({"oz_sinav_carpan": weights} if weights else {}),
+    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "gruplar": grup_paylari(fam), "cesitlilik": report(kept), "denetim": denetim, **stats, **({"oz_sinav_carpan": weights} if weights else {}),
             **({"oz_sinav_tur_carpan": kind_weights} if kind_weights else {})}
 
 

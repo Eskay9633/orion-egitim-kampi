@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 
 SONUC = "Sonuç: "
@@ -67,12 +68,17 @@ def temiz(text: str) -> str:
     return "\n".join(x for x in text.split("\n") if not _LINE.fullmatch(x)).strip()
 
 
+@lru_cache(maxsize=1)
+def _takip_soz() -> frozenset:
+    return frozenset(load_spec()["takip_soz"])
+
+
 def takip(q: str) -> bool:
     t = q.lower().translate(_FOLD).strip()
-    words = t.split()
-    if not words or len(words) > 12:
+    words = re.findall(r"[a-z0-9]+", t)
+    if not words or len(words) > 12 or _CUE.search(t) is None:
         return False
-    return _CUE.search(t) is not None
+    return all(w in _takip_soz() or w.isdigit() for w in words)  # cümlenin kendi konusu varsa takip değildir (Kotlin ile aynı)
 
 
 def load_spec(path: Path = SPEC) -> dict:
