@@ -161,7 +161,7 @@
       }
     },
     "repo.audit": {
-      "agent": "jack",
+      "agent": "leo",
       "doc": "GitHub deposunu salt-okunur denetler (son commit, CI durumu, açık konular).",
       "needs_net": true,
       "effect": "read",
@@ -222,7 +222,7 @@
       }
     },
     "file.summarize": {
-      "agent": "lexi",
+      "agent": "sophia",
       "doc": "Dosya özeti çıkarır. Çevrimdışıyken yerel özetleyici kullanılır.",
       "needs_net": false,
       "effect": "read",
@@ -243,7 +243,7 @@
       }
     },
     "image.analyze": {
-      "agent": "jack",
+      "agent": "leo",
       "doc": "Fotoğraf ya da ekran görüntüsünü okur (telefonda OCR), soruyu cevaplar ya da gördüğü sorunu çözmeye çalışır. İnternet yoksa kendi beyniyle çalışır.",
       "needs_net": false,
       "effect": "read",
@@ -409,7 +409,7 @@
       }
     },
     "ask": {
-      "agent": "mike",
+      "agent": "orion",
       "doc": "Genel soru-cevap ve sohbet. Önce Orion'un kendi beyni (telefondaki model), gerekirse yardımcılar. provider: kullanıcı belirli bir yardımcıyı istediyse (\"bunu Grok'a sor\") sağlayıcı kimliği (providers.json id); o yardımcı önce denenir, kullanılamıyorsa diğerlerine geçilir.",
       "needs_net": false,
       "effect": "read",
@@ -442,7 +442,7 @@
       }
     },
     "text.translate": {
-      "agent": "lexi",
+      "agent": "sophia",
       "doc": "Metni başka dile çevirir (önce kendi beyni).",
       "needs_net": false,
       "effect": "read",
@@ -588,7 +588,7 @@
       }
     },
     "self.status": {
-      "agent": "david",
+      "agent": "leo",
       "doc": "Orion'un gelişim durumu: gelişim deposundaki yeni beyin sürümleri (komut, sohbet) ve uygulama güncellemesi; yeni sürüm varsa kurulum önerisi.",
       "needs_net": true,
       "effect": "read",
@@ -622,7 +622,7 @@
       "args": {}
     },
     "skill.run": {
-      "agent": "mike",
+      "agent": "orion",
       "doc": "Kayıtlı bir beceriyi çalıştırır (adım dizisi: sabit komutlar, onaylı araçlar, ajan görevleri).",
       "needs_net": false,
       "effect": "write-chain",
@@ -642,14 +642,14 @@
       }
     },
     "skill.list": {
-      "agent": "mike",
+      "agent": "orion",
       "doc": "Becerileri, araçları ve dış ajanları listeler.",
       "needs_net": false,
       "effect": "read",
       "args": {}
     },
     "skill.learn": {
-      "agent": "david",
+      "agent": "leo",
       "doc": "Hedef için yeni beceri tasarlar (gerekirse araç ve dış ajan önerir); kullanıcı onaylayınca kaydedilir.",
       "needs_net": true,
       "effect": "proposal",
@@ -663,7 +663,7 @@
       }
     },
     "skill.record": {
-      "agent": "mike",
+      "agent": "orion",
       "doc": "Son yapılan işleri (komutları) adlandırılmış beceri olarak kaydeder (göstererek öğretme).",
       "needs_net": false,
       "effect": "write-chain",
@@ -684,7 +684,7 @@
       }
     },
     "agent.hire": {
-      "agent": "mike",
+      "agent": "orion",
       "doc": "Bir iç ajana yardımcı dış ajan (rolü olan yapay zeka) ekler.",
       "needs_net": false,
       "effect": "write-chain",
@@ -698,6 +698,7 @@
         "helps": {
           "type": "enum",
           "values": [
+            "orion",
             "mike",
             "sophia",
             "emma",
@@ -731,7 +732,7 @@
       }
     },
     "self.advise": {
-      "agent": "david",
+      "agent": "leo",
       "doc": "Orion'u nasıl geliştirebiliriz: Orion kendini tanıtır (sürüm, beyin ölçümleri, yardımcılar, zayıf yanlar, ilkeler), yardımcı yapay zekalardan (en çok 2) neden ve nasıl içeren gelişim önerisi alır, birleştirip kaynaklarıyla açıklar. provider: kullanıcının adını verdiği yardımcı (önce o denenir). İnternet yoksa kendi bildiği zayıf yanlardan ve planlanan işlerden cevaplar.",
       "needs_net": false,
       "effect": "read",
@@ -801,7 +802,7 @@
       }
     },
     "work.check": {
-      "agent": "iris",
+      "agent": "leo",
       "doc": "Yapılan işi (verilen metin; yoksa son cevap) iki denetçi bağımsız kontrol eder: Nora doğruluğu, Iris istekle uyumu ve riskleri. Farklı yardımcılar kullanılır.",
       "needs_net": true,
       "effect": "read",
@@ -815,7 +816,7 @@
       }
     },
     "seo.audit": {
-      "agent": "grace",
+      "agent": "luna",
       "doc": "Grace bir web sayfasını (yalnız https) anahtarsız indirir ve sayfa içi SEO denetimi yapar: başlık ve açıklama uzunluğu, H1, görsel alt metni, kelime sayısı, anahtar kelimenin başlık/açıklama/H1/metinde geçişi ve yoğunluğu, dil, mobil görünüm (viewport), kanonik adres, bağlantı sayıları. Puan ve düzeltme listesi verir. Arama hacmi ve sıralama ölçülmez. Hesap telefonda yapılır, yardımcı yapay zekâ gerekmez. watch=true: Grace siteyi haftada bir yeniden denetler, puan değişince haber verir (nöbet).",
       "needs_net": true,
       "effect": "read",
@@ -837,7 +838,7 @@
       }
     },
     "ad.check": {
-      "agent": "maya",
+      "agent": "luna",
       "doc": "Maya reklam metnini platformun karakter sınırlarına göre denetler (Google: başlık 30, açıklama 90; Meta: başlık 40, ana metin önerilen 125 — sınırlar doğrulanmadı) ve okunurluk sorunlarını (tamamı büyük harf, ünlem fazlası, eylem çağrısı yok) listeler. Her satır ayrı başlık/açıklama sayılır. İnternetsiz.",
       "needs_net": false,
       "effect": "read",
@@ -859,7 +860,7 @@
       }
     },
     "ad.budget": {
-      "agent": "maya",
+      "agent": "luna",
       "doc": "Maya reklam bütçesi hesabı: bütçe (TL) ve tıklama başı maliyetten (TL, ondalık olabilir: \"3,5\") tıklama sayısı; dönüşüm oranı (%) verilirse dönüşüm ve dönüşüm başı maliyet; ürün fiyatı (TL) verilirse ciro ve reklam getirisi (ROAS). İnternetsiz; sonuçlar varsayımlara dayanır.",
       "needs_net": false,
       "effect": "read",
@@ -928,7 +929,7 @@
       }
     },
     "repo.watch": {
-      "agent": "jack",
+      "agent": "leo",
       "doc": "Jack nöbeti: GitHub deposunun son CI sonucunu 6 saatte bir salt-okunur izler; kırılınca ya da düzelince haber verir. action: add (varsayılan), remove, list.",
       "needs_net": false,
       "effect": "write-easy",
@@ -949,8 +950,8 @@
       }
     },
     "work.digest": {
-      "agent": "mike",
-      "doc": "Mike nöbeti: her gün belirtilen saatte (varsayılan 21) ekip özeti bildirimi: bugün kim kaç iş yaptı, yarın hangi hatırlatıcı/etkinlikler var. action: on (varsayılan), off, list.",
+      "agent": "orion",
+      "doc": "Orion nöbeti: her gün belirtilen saatte (varsayılan 21) gün özeti bildirimi: bugün hangi işler yapıldı, yarın hangi hatırlatıcı/etkinlikler var. action: on (varsayılan), off, list.",
       "needs_net": false,
       "effect": "write-easy",
       "args": {
@@ -1147,31 +1148,15 @@
       }
     },
     "help": {
-      "agent": "mike",
+      "agent": "orion",
       "doc": "Yapılabilecek işleri listeler.",
       "needs_net": false,
       "effect": "read",
       "args": {}
     }
   },
-  "agents": [
-    "mike",
-    "sophia",
-    "emma",
-    "zoe",
-    "luna",
-    "david",
-    "jack",
-    "chloe",
-    "grace",
-    "maya",
-    "ekbot",
-    "leo",
-    "nora",
-    "iris",
-    "lexi",
-    "vera"
-  ],
+  "agent_aliases": {"mike": "orion", "lexi": "sophia", "nora": "leo", "iris": "leo", "jack": "leo", "david": "leo", "maya": "luna", "grace": "luna"},
+  "agents": ["orion", "sophia", "emma", "zoe", "luna", "chloe", "ekbot", "leo", "vera"],
   "statuses": [
     "ok",
     "error",

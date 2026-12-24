@@ -45,7 +45,8 @@ def test_interleave_balances_areas():
 def test_every_family_has_an_agent():
     import json
     from pathlib import Path
-    ids = {a["id"] for a in json.loads((Path(__file__).resolve().parents[2] / "shared/self/ajanlar.json").read_text())["agents"]}
+    proto = json.loads((Path(__file__).resolve().parents[2] / "shared/protocol/v1/commands.json").read_text(encoding="utf-8"))
+    ids = set(proto["agents"]) | set(proto["agent_aliases"])  # sınav konuları birleşmeden önceki adlarla kalır
     assert set(oz_sinav.ALAN_AJAN.values()) <= ids
     assert set(FAMILY_SHARE) <= set(oz_sinav.ALAN_AJAN) | {"arsiv", "tv", "yarisma", "turizm", "ofis", "motor", "kopru", "problem", "orgut", "buyume", "koy"}  # ofis: ofis-<ajan>; problem: problem-<ajan>; motor/kopru: kopru-<ajan> (sınav dosyasından); koy: koy-<ajan>
 

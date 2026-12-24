@@ -1,4 +1,4 @@
-"""Ekip diyalogları (team.py): 13 ajan ajanlar.json'dan, sınav soruları eğitime girmez, sahip/kullanıcı verisi yok."""
+"""Ekip diyalogları (team.py): 8 uzman ajanlar.json'dan, sınav soruları eğitime girmez, sahip/kullanıcı verisi yok."""
 import random
 
 from orion_core import dialogs, team
@@ -6,7 +6,7 @@ from orion_core import dialogs, team
 
 def test_every_agent_and_count_from_shared_file():
     names = [a["name"] for a in team.agents()]
-    assert len(names) == 16 and "Vera" in names and "Lexi" in names and "Leo" in names and "EkBot" in names
+    assert len(names) == 8 and "Vera" in names and "Orion" not in names and "Leo" in names and "EkBot" in names
     seen = set()
     rng = random.Random(3)
     for _ in range(3000):

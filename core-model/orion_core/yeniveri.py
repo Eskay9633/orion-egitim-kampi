@@ -172,7 +172,8 @@ def _third_person(s: str) -> str:
 def ajan_diyaloglari() -> list[dict]:
     d = json.loads((SHARED / "self" / "ajanlar.json").read_text(encoding="utf-8"))
     rows = []
-    for a in d["agents"]:
+    from . import team
+    for a in team.agents():
         name, role = a.get("name", ""), a.get("role", "")
         ident, think = _third_person(a.get("identity", "")), _third_person(a.get("thinking", ""))
         subs = [s.get("name", "") for s in a.get("subagents", []) if s.get("name")]

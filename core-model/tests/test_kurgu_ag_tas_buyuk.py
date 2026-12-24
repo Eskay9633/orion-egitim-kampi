@@ -119,7 +119,9 @@ def test_ajan_motor_sinavi_file():
     assert len(items) == 1920  # 2026-12-10: ajan başına 120 (sahibin kararı)
     c = Counter(x["agent"] for x in items)
     assert len(c) == 16 and set(c.values()) == {120}
-    agents = {a["id"] for a in json.loads((ROOT / "shared/self/ajanlar.json").read_text(encoding="utf-8"))["agents"]}
+    # Sınav konuları 16 olarak kalır (birleşen ajanların eski adlarıyla)
+    proto = json.loads((ROOT / "shared/protocol/v1/commands.json").read_text(encoding="utf-8"))
+    agents = set(proto["agents"]) - {"orion"} | set(proto["agent_aliases"])
     assert set(c) == agents
     assert all(x["expect"] for x in items)
     shipped = [json.loads(x) for x in (ROOT / "shared/core-model/ajan-motor-sinavi.jsonl").read_text(encoding="utf-8").splitlines()]

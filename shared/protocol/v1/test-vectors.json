@@ -17,7 +17,7 @@
    "name": "hatırlatıcı göreli zaman",
    "input": "{\"v\":1,\"id\":\"r1\",\"cmd\":\"reminder.set\",\"args\":{\"at\":\"d+1@10:00\",\"text\":\"toplantı\"},\"ctx\":{\"agent\":\"grace\"}}",
    "ok": true,
-   "canonical": "{\"args\":{\"at\":\"d+1@10:00\",\"repeat\":\"none\",\"text\":\"toplantı\"},\"cmd\":\"reminder.set\",\"ctx\":{\"agent\":\"grace\"},\"id\":\"r1\",\"v\":1}"
+   "canonical": "{\"args\":{\"at\":\"d+1@10:00\",\"repeat\":\"none\",\"text\":\"toplantı\"},\"cmd\":\"reminder.set\",\"ctx\":{\"agent\":\"luna\"},\"id\":\"r1\",\"v\":1}"
   },
   {
    "name": "hatırlatıcı mutlak zaman",

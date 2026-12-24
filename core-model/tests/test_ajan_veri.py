@@ -22,7 +22,7 @@ def test_three_families_and_loader(tmp_path):
     ex = [r for r in rows if r["source"].startswith("ajan:uzmanlik:")]
     assert any("bilgi" in r for r in ex) and any("Kaynak: Vikipedi" in r["a"] for r in ex)
     assert not any("Bitcoin nedir" in r["q"] for r in ex)
-    names = {a["name"] for a in team.agents()}
+    names = {a["name"] for a in team.agents()} | {"ben bakıyorum"}
     ho = [r for r in rows if r["source"].startswith("ajan:devretme:")]
     assert all(any(n in r["a"] for n in names) and '"' in r["a"] for r in ho)  # ajan adı + çalıştıran cümle
     for r in rows:  # ilke verisine dokunulmaz: ret/yasak cümlesi yok

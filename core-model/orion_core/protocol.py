@@ -48,6 +48,7 @@ class Schema:
     agents: tuple[str, ...]
     statuses: tuple[str, ...]
     error_codes: dict[str, str]
+    agent_aliases: dict[str, str]
 
 
 @lru_cache(maxsize=4)
@@ -59,6 +60,7 @@ def load_schema(path: str | None = None) -> Schema:
         agents=tuple(raw["agents"]),
         statuses=tuple(raw["statuses"]),
         error_codes=raw["error_codes"],
+        agent_aliases=raw.get("agent_aliases", {}),
     )
 
 
@@ -170,8 +172,12 @@ def validate_request(obj: Any, schema: Schema | None = None) -> dict:
     ctx = obj.get("ctx", {})
     if not isinstance(ctx, dict):
         raise ProtocolError("E_SCHEMA", "ctx nesne olmalı")
-    if "agent" in ctx and ctx["agent"] not in schema.agents:
-        raise ProtocolError("E_SCHEMA", "ctx.agent geçersiz")
+    if "agent" in ctx:
+        a = ctx["agent"]
+        if isinstance(a, str) and a in schema.agent_aliases:  # birleşen ajanın eski kimliği
+            ctx = {**ctx, "agent": schema.agent_aliases[a]}
+        elif a not in schema.agents:
+            raise ProtocolError("E_SCHEMA", "ctx.agent geçersiz")
     spec = schema.commands.get(obj["cmd"])
     if spec is None:
         raise ProtocolError("E_UNKNOWN_CMD", obj["cmd"])

@@ -440,6 +440,7 @@ def test_identity_is_consistent():
     assert all("sıfırdan" in a and "Eskay" not in a and "enin için" in a for a in creator)
     assert all("yardımcı" in a for a in creator)  # yardımcı yapay zekalara danışabildiğini her cevap söyler
     names = {a["name"] for a in json.loads((ROOT / "shared/self/ajanlar.json").read_text(encoding="utf-8"))["agents"]}
+    assert len(names) == 9  # Orion + sekiz uzman
     for a in principled.IDENTITY_P["team"][1]:
         assert all(n in a for n in names), a
 

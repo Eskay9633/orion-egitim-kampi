@@ -50,8 +50,31 @@ _GENERIC = {"ask", "help"}
 
 
 @lru_cache(maxsize=1)
+def _file() -> dict:
+    return json.loads(AGENTS_PATH.read_text(encoding="utf-8"))
+
+
 def agents() -> list[dict]:
-    return json.loads(AGENTS_PATH.read_text(encoding="utf-8"))["agents"]
+    """Uzmanlar (Orion'un kendisi değil): içine giren alanların işleri ve alt ajanları dahil (AgentBook.parse ile aynı)."""
+    d = _file()
+    out = []
+    for a in d["agents"]:
+        if a["id"] == "orion":
+            continue
+        a = dict(a, commands=list(a["commands"]), subagents=list(a.get("subagents", [])))
+        for b in d.get("birlesen", []):
+            if b["into"] == a["id"]:
+                a["commands"] += [c for c in b["commands"] if c not in a["commands"]]
+                a["subagents"] += b.get("subagents") or [{"id": b["id"], "name": b["name"]}]
+        out.append(a)
+    return out
+
+
+def uzman(old_id: str) -> str:
+    """Eski ajan kimliğinin bugünkü sahibi (Kadro.kt ile aynı; "mike" → "orion")."""
+    if old_id == "mike":
+        return "orion"
+    return next((b["into"] for b in _file().get("birlesen", []) if b["id"] == old_id), old_id)
 
 
 def _jobs(a: dict) -> list[str]:
@@ -88,8 +111,8 @@ def team_turns(rng: random.Random) -> tuple[str, list[tuple[str, str]]]:
     r = rng.random()
     if r < 0.15:
         names = [f"{a['name']} ({a['role']})" for a in ags]
-        a = (f"Ekibimde {len(ags)} ajan var: " + _and(names) + ". İşi kim yapacaksa ona veririm; "
-             "gerekirse biri diğerine devreder.")
+        a = (f"{len(ags)} uzmanım var: " + _and(names) + ". Kararı ben veririm, "
+             "işin uzmanını ben çağırırım; seninle hep ben konuşurum.")
         return "ekip_tanit", [(rng.choice(TEAM_Q), a)]
     if r < 0.55:
         ag = rng.choice(ags)
