@@ -64,9 +64,9 @@ def test_call_copies_what_the_user_said():
         c = cagri(a)
         if not c:
             continue
-        for k in ("contact", "say", "query", "topic", "url", "repo", "coin", "prompt", "title", "subject", "to"):
+        for k in ("text", "contact", "say", "query", "topic", "url", "repo", "coin", "prompt", "title", "subject", "to"):
             v = c[1].get(k)
-            if isinstance(v, str) and not (c[0] == "text.translate" and k == "to"):
+            if isinstance(v, str) and not (c[0] in ("text.translate", "reminder.change") and k == "to"):  # dil ve zaman kodu
                 assert I._norm(v) in I._norm(q), (q, c)  # aksansız yazım serbest
 
 

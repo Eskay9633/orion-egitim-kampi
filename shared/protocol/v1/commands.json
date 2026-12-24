@@ -48,6 +48,56 @@
       "effect": "read",
       "args": {}
     },
+    "reminder.change": {
+      "agent": "emma",
+      "doc": "Kurulu hatırlatıcıyı ya da takvim kaydını iptal etmeyi veya başka zamana almayı ÖNERİR; kaydı adıyla gösterir, onaysız değiştirmez.",
+      "needs_net": false,
+      "effect": "proposal",
+      "args": {
+        "action": {
+          "type": "enum",
+          "required": true,
+          "values": [
+            "cancel",
+            "move"
+          ]
+        },
+        "query": {
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 200
+        },
+        "on": {
+          "type": "when"
+        },
+        "at": {
+          "type": "string",
+          "minLen": 5,
+          "maxLen": 5
+        },
+        "to": {
+          "type": "when"
+        },
+        "part": {
+          "type": "enum",
+          "values": [
+            "full",
+            "day",
+            "time"
+          ],
+          "default": "full"
+        },
+        "shift": {
+          "type": "int",
+          "min": -10080,
+          "max": 43200
+        },
+        "all": {
+          "type": "bool",
+          "default": false
+        }
+      }
+    },
     "note.write": {
       "agent": "emma",
       "doc": "Not yazar. Gizli bilgi içeren not reddedilir (E_SECRET).",

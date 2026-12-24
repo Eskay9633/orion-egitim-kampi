@@ -867,6 +867,7 @@ PLANS = {
     "ad.budget": ["budget.compute", "card.render"],
     "order.prepare": ["order.parse", "sum.compute", "card.render"],
     "news.digest": ["index.read", "story.merge", "card.render"],
+    "reminder.change": ["record.find", "proposal.create", "card.render"],
     "market.journal": ["journal.read", "outcome.count", "card.render"],
     "design.colors": ["color.parse", "contrast.compute", "card.render"],
     "research.watch": ["duty.save", "card.render"],
@@ -2812,7 +2813,7 @@ def _t26_lexi(rng):
 # isteği bu komut değildir; "sipariş ver" karşı örnekleri T26_NEG'de ask olarak durur.
 # Yalnız eğitim ailelerinden gelen komutlar: değerlendirme şablonlarında (TEMPLATES) yok, sınav setleri değişmesin diye.
 # Bir sonraki sınav turunda TEMPLATES'e taşınır.
-TRAIN_ONLY_CMDS = {"order.prepare", "news.digest", "market.journal"}
+TRAIN_ONLY_CMDS = {"order.prepare", "news.digest", "market.journal", "reminder.change"}
 T26_ORDER_ITEMS = [("elma", "kg", "kilosu", (20, 60)), ("domates", "kg", "kilosu", (15, 45)), ("ekmek", "", "tanesi", (8, 20)),
                    ("süt", "lt", "litresi", (25, 45)), ("yumurta", "", "tanesi", (4, 9)), ("peynir", "kg", "kilosu", (180, 420)),
                    ("pirinç", "kg", "kilosu", (45, 90)), ("çay", "paket", "paketi", (90, 220)), ("deterjan", "", "tanesi", (120, 300)),
@@ -2882,6 +2883,25 @@ def _t26_journal(rng):
     return "market.journal", rng.choice(T26_JOURNAL_COIN_TR).replace("{C}", word), {"coin": arg}
 
 
+# Emma › İptal ve erteleme (2026-12-24): kurulu kaydı adıyla bulur, onay kartına koyar (yalnız eğitim verisi)
+T26_CH_X = ["diş randevusu", "ekip toplantısı", "ilaç hatırlatıcısı", "spor alarmı", "veli toplantısı", "fatura hatırlatması", "kuaför randevusu", "sabah alarmı", "servis randevusu", "ders hatırlatıcısı"]
+T26_CH_TO = [("yarına", "d+1@09:00", "day"), ("cumaya", "fri@09:00", "day"), ("pazartesiye", "mon@09:00", "day"), ("yarın 10'a", "d+1@10:00", "full"), ("saat 16:00'ya", "d+0@16:00", "time")]
+T26_CH_SH = [("yarım saat", 30), ("15 dakika", 15), ("1 saat", 60), ("bir gün", 1440)]
+
+
+def _t26_change(rng):
+    x = rng.choice(T26_CH_X)
+    xi = x + "n" + {"ı": "ı", "i": "i", "u": "u", "ü": "ü"}[x[-1]]
+    r = rng.random()
+    if r < 0.5:
+        return "reminder.change", rng.choice(["{X} iptal et", "{X} sil", "{X} kaldır"]).replace("{X}", xi), {"action": "cancel", "query": x}
+    if r < 0.8:
+        w, to, part = rng.choice(T26_CH_TO)
+        return "reminder.change", f"{xi} {w} {rng.choice(['al', 'ertele', 'kaydır'])}", {"action": "move", "query": x, "to": to, "part": part}
+    w, n = rng.choice(T26_CH_SH)
+    return "reminder.change", f"{xi} {w} ertele", {"action": "move", "query": x, "shift": n}
+
+
 def _gap_tur26(rng):
     # Şablonlardan biri şemanın izin vermediği bir değer üretebilir (ör. agent.hire helps=zoe): şemaya uyan çıkana dek
     for _ in range(20):
@@ -2898,7 +2918,7 @@ def _gap_tur26_once(rng):
     r = rng.random()
     if r > 0.97:  # seyrek yeni komutlar (yalnız eğitim): Vera'nın dergisi, Chloe'nin sipariş taslağı, EkBot'un defteri; ajan seçmeden
         k = rng.random()
-        return _t26_news(rng) if k < 0.4 else _t26_order(rng) if k < 0.75 else _t26_journal(rng)
+        return _t26_news(rng) if k < 0.3 else _t26_order(rng) if k < 0.55 else _t26_journal(rng) if k < 0.75 else _t26_change(rng)
     agent = "zoe" if r < 0.30 else "emma" if r < 0.55 else "mike" if r < 0.70 else rng.choice(
         [a for a in T26_AGENT_CMDS if a not in ("zoe", "emma", "mike")])
     # Üçte biri karşı örnek: ajanın alanında soru (iş değil); bazen ajana seslenerek

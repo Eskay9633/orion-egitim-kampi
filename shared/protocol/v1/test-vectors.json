@@ -401,6 +401,17 @@
    "err_code": "E_ARG_TYPE"
   },
   {
+   "name": "hatırlatıcı değiştirme geçerli",
+   "input": "{\"v\": 1, \"id\": \"h1\", \"cmd\": \"reminder.change\", \"args\": {\"action\": \"move\", \"query\": \"diş randevusu\", \"to\": \"fri@09:00\", \"part\": \"day\"}}",
+   "ok": true
+  },
+  {
+   "name": "hatırlatıcı değiştirme işlem yok",
+   "input": "{\"v\": 1, \"id\": \"h2\", \"cmd\": \"reminder.change\", \"args\": {\"query\": \"diş randevusu\"}}",
+   "ok": false,
+   "err_code": "E_ARG_MISSING"
+  },
+  {
    "name": "sipariş taslağı geçerli",
    "input": "{\"v\": 1, \"id\": \"o1\", \"cmd\": \"order.prepare\", \"args\": {\"items\": \"2 kg elma kilosu 30 tl, 3 ekmek 10 tl\", \"ship\": 40, \"free_from\": 500}}",
    "ok": true

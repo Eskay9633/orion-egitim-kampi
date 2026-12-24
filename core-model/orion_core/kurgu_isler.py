@@ -31,7 +31,7 @@ EK_URI = datagen.ATTACHED
 
 
 def _ses(w: str) -> tuple[str, bool]:
-    low = w.replace("I", "ı").replace("İ", "i").lower()
+    low = w.replace("I", "ı").replace("İ", "i").lower().replace("â", "a")
     son = next((c for c in reversed(low) if c in "aeıioöuü"), "e")
     return son, low[-1] in "aeıioöuü"
 
@@ -109,6 +109,14 @@ KART = [("su içme", "metric"), ("haftalık yürüyüş", "chart"), ("alışveri
 IHTIYAC = ["uzun metin özeti", "kod yazma", "resim tanıma", "Türkçe düzeltme", "tablo okuma", "ses yazma"]
 
 
+# Kurulu kayda verilen yeni zaman: (söyleniş, makine değeri, hangi kısmı değişir)
+YENI = [("yarına", "d+1@09:00", "day"), ("cumaya", "fri@09:00", "day"), ("pazartesiye", "mon@09:00", "day"), ("öbür güne", "d+2@09:00", "day"), ("çarşambaya", "wed@09:00", "day"),
+        ("yarın 10'a", "d+1@10:00", "full"), ("cuma 14:00'e", "fri@14:00", "full"), ("saat 16:00'ya", "d+0@16:00", "time"), ("akşam 8'e", "d+0@20:00", "time"), ("saat 11'e", "d+0@11:00", "time"),
+        ("perşembeye", "thu@09:00", "day"), ("yarın 15:30'a", "d+1@15:30", "full"), ("akşam 7'ye", "d+0@19:00", "time")]
+KADAR = [("yarım saat", 30), ("15 dakika", 15), ("1 saat", 60), ("bir gün", 1440), ("10 dakika", 10), ("2 gün", 2880), ("2 saat", 120), ("20 dakika", 20)]
+KURULU = ["ilaç", "spor", "çöp", "fatura", "ders", "su içme", "çiçek sulama", "yürüyüş", "kira", "servis", "aidat", "pazar alışverişi"]
+
+
 def _bol(xs: list, sinav: bool) -> list:
     k = max(1, len(xs) // 4)
     return xs[-k:] if sinav else xs[:-k]
@@ -161,8 +169,14 @@ class _Slot:
             return self._urun()[0 if not hal else 1]
         if taban == "kart":
             return s("kart", KART)[0]
+        if taban == "yeni":
+            return s("yeni", YENI)[0]
+        if taban == "kadar":
+            return s("kadar", KADAR)[0]
         if taban in _LISTE:
             x = s(taban, _LISTE[taban])
+            if taban == "olay" and hal in ("i", "e", "den") and " " in x:  # tamlama: "toplantısını", "maçına"
+                return x + "n" + ek(x, {"i": "i", "e": "e", "den": "den"}[hal], False)[len(x):].lstrip("y")
             return ek(x, hal, False) if hal else x
         if taban in _SAYI:
             x = self._num(taban, _SAYI[taban])
@@ -206,6 +220,12 @@ class _Slot:
             return ", ".join(self._urun())
         if ad == "hedefmek":  # "gruplamayı" → "gruplamak"
             return self.yazi("hedef")[:-2] + "k"
+        if ad in ("yeni", "yenikisim"):
+            self.yazi("yeni")
+            return self.v["yeni"][1 if ad == "yeni" else 2]
+        if ad == "kadar":
+            self.yazi("kadar")
+            return self.v["kadar"][1]
         if ad == "karttur":
             self.yazi("kart")
             return self.v["kart"][1]
@@ -217,7 +237,7 @@ class _Slot:
 
 _LISTE = {"olay": OLAY, "not": NOT, "anahtar": ANAHTAR, "konu": KONU, "soz": SOZ, "ceviri": CEVIRI, "resim": RESIM, "repo": REPO, "site": SITE, "sayfa": SAYFA,
           "posta": POSTA, "baslik": BASLIK, "beceri": BECERI, "hedef": HEDEF, "rol": ROL, "hafiza": HAFIZA, "kod": KOD, "repois": REPO_IS, "kontrol": KONTROL,
-          "reklam": REKLAM, "haber": HABER, "sorgu": SORGU, "etiket": ETIKET, "ihtiyac": IHTIYAC}
+          "reklam": REKLAM, "haber": HABER, "sorgu": SORGU, "etiket": ETIKET, "ihtiyac": IHTIYAC, "kurulu": KURULU}
 _SAYI = {"dk": [3, 4, 6, 7, 8, 9, 12, 14, 18, 22, 35, 40, 50], "a": list(range(13, 98, 7)), "b": list(range(3, 29, 4)), "saat": [7, 8, 9, 18, 19, 20, 21],
          "butce": [1500, 2000, 4000, 6000, 7500, 12000], "tik": [2, 3, 5, 6, 8], "fiyat": [90, 120, 250, 1800, 2400, 3500, 70000, 95000]}
 
@@ -240,6 +260,21 @@ _is("reminder.list", "emma", {},
     ["neleri hatırlatacaktın bana", "kurduğum hatırlatmalara bir bakalım", "bekleyen hatırlatmam kaldı mı", "hangi saatlere uyarı koymuştuk", "bana ne hatırlatacağını bir say",
      "aktif hatırlatıcılarım neymiş", "bugüne kurulu bir uyarım var mıydı, listele", "hatırlatmaları dök bakayım"],
     ["sana emanet ettiğim hatırlatmalar hangileriydi", "kurulu uyarılarımın dökümünü ver"], ["Kurulu hatırlatmalarını listeliyorum.", "Hatırlatma listeni açıyorum."])
+# İptal ve erteleme (2026-12-24): kurulu kaydı adıyla söyler; telefonda kayıt bulunur, onay kartında gösterilir
+_is("reminder.change", "emma", {"action": "cancel", "query": "$kurulu"},
+    ["{kurulu} hatırlatıcısını iptal et", "{kurulu} alarmını sil", "{kurulu} hatırlatmasını kaldır", "{kurulu} alarmı artık lazım değil, kapat", "{kurulu} için kurduğum hatırlatmayı iptal edelim",
+     "{kurulu} hatırlatmasına gerek yok artık", "{kurulu} alarmından vazgeçtim, sil", "{kurulu} diye bir uyarı kurmuştum, onu kaldırır mısın", "{kurulu} işini hallettim, hatırlatma sen", "bana {kurulu} hatırlatmanı istemiyorum artık"],
+    ["{kurulu} uyarısı boşa çalmasın, indir onu", "şu {kurulu} hatırlatmasını defterden düş"], ["Kaydı bulup gösteriyorum; onaylarsan iptal ederim.", "{kurulu} kaydına bakıyorum, sen onaylamadan silmem."])
+_is("reminder.change", "emma", {"action": "cancel", "query": "$olay"},
+    ["{olay_i} iptal et", "{olay_i} takvimden sil", "{olay} iptal oldu, takvimden kaldır", "{olay} olmayacakmış, ajandamdan çıkar", "{olay_i} takvimimden çıkarır mısın", "{olay} için gitmiyorum, kaydı sil",
+     "{olay_den} vazgeçtim, takvimden düş", "{olay} kaydını kaldır"],
+    ["{olay} yattı, programdan at", "{olay} yok artık, ajandayı boşalt"], ["Takvimdeki kaydı gösteriyorum; onaylarsan silerim.", "{olay} kaydını buluyorum."])
+_is("reminder.change", "emma", {"action": "move", "query": "$olay", "to": "$yeni", "part": "$yenikisim"},
+    ["{olay_i} {yeni} al", "{olay_i} {yeni} ertele", "{olay_i} {yeni} kaydır", "{olay} {yeni} alındı, takvimi düzelt", "{olay_i} {yeni} çeker misin", "{olay} {yeni} kaldı, takvimde değiştir", "{olay_i} {yeni} taşı"],
+    ["{olay} {yeni} sarktı, kaydı ona göre düzelt", "{olay} {yeni} olsun, yerini değiştir"], ["Yeni zamanıyla gösteriyorum; onaylarsan değiştiririm.", "{olay} için yeni zamanı yazıyorum, onayın yeter."])
+_is("reminder.change", "emma", {"action": "move", "query": "$kurulu", "shift": "$kadar"},
+    ["{kurulu} hatırlatıcısını {kadar} ertele", "{kurulu} alarmını {kadar} sonraya al", "{kurulu} hatırlatmasını {kadar} ileri at", "{kurulu} için {kadar} daha ver, sonra hatırlat", "{kurulu} alarmı {kadar} geç çalsın"],
+    ["{kurulu} uyarısı {kadar} beklesin", "{kurulu} hatırlatmasını {kadar} öteleyelim"], ["Onaylarsan {kadar} ertelerim.", "{kurulu} kaydını {kadar} sonraya alıyorum, bir onayla."])
 _is("calendar.add", "emma", {"title": "$olay", "start": "$t"},
     ["{t} {olay} var, takvime işle", "{olay} {t} oldu, ajandaya koyar mısın", "takvime yaz: {t} {olay}", "{t} {olay} için yerimi ayır takvimde", "az önce aradılar, {olay} {t}; takvimime ekle",
      "{olay} kesinleşti, {t}. takvime geçir", "ajandama {t} {olay} düş", "{t} doluyum, {olay} var, takvimde görünsün"],
@@ -389,6 +424,10 @@ METIN = ["Raporun son hali ektedir, bakmanızı rica ederim", "Yarın geldim, se
          "x = 5; x + 2 = 8", "Cuma günü 5 Mayıs pazartesi", "Kargo ücretsiz, 40 lira kargo eklenir", "def topla(a, b): return a * b", "Dersler saat 9'da başlar, 8 buçukta biter",
          "Yanlız gelmeyin, birlikde gidelim", "Oda 20 metrekare: 4'e 6"]
 YONTEM = ["güvenlik", "hız", "test", "bağımlılık", "belgeler"]
+# Sahibin kendi kalıp defteri (shared/language): yabancı söz ve çevrilecek cümle çeşidi listeyle sınırlı kalmasın
+_KALIP = [p for p in json.loads((SHARED / "language" / "kaliplar.json").read_text(encoding="utf-8"))["phrases"] if 2 <= len(p["en"].split()) <= 7]
+YABANCI = [p["en"].rstrip("!.?") for p in _KALIP if "{" not in p["en"]] + YABANCI
+KONTROL += METIN  # denetlenecek metin tek listedir: soruda ve İş satırında aynı metin geçer (test denetler)
 _LISTE.update({"yabanci": YABANCI, "metin": METIN, "yontem": YONTEM})
 
 
@@ -414,8 +453,8 @@ _ekle("market.crypto", 0, "{coin} kaç dolar", "{coin} kaç dolar olmuş", "{coi
 _is("market.crypto", "ekbot", {}, ["kripto piyasası ne durumda", "coinler nasıl bugün", "kripto tarafında düşüş var mı", "piyasada hangi coinler yükselmiş", "kripto paralar ne yapıyor bugün"], ["kripto cephesinde hava nasıl"],
     ["Kripto piyasasına bakıyorum.", "Coin fiyatlarını açıyorum."])
 _ekle("market.journal", 0, "EK BOT ne kadar tutturmuş", "ek bot son tahminlerinde haklı çıkmış mı", "ekbot isabet oranı kaç", "EK BOT'un açık tahmini var mı", "son sinyaller tuttu mu", "ek bot başarılı mı, defterine bak")
-_ekle("work.check", 0, "şu metni gözden geçir: {metin}", "Iris şuna bir bak: {metin}", "Nora şunu test et: {metin}", "şu yazıda hata var mı: {metin}", "bunu denetle: {metin}", "bu doğru mu yazılmış: {metin}", "şunu incele, yanlış var mı: {metin}",
-      "Nora şunu bir denetle: {metin}", "bu kodda hata var mı: {metin}")
+_ekle("work.check", 0, "şu metni gözden geçir: {kontrol}", "Iris şuna bir bak: {kontrol}", "Nora şunu test et: {kontrol}", "şu yazıda hata var mı: {kontrol}", "bunu denetle: {kontrol}", "bu doğru mu yazılmış: {kontrol}", "şunu incele, yanlış var mı: {kontrol}",
+      "Nora şunu bir denetle: {kontrol}", "bu kodda hata var mı: {kontrol}")
 _is("text.translate", "lexi", {"text": "$yabanci", "to": "tr"}, ["{yabanci} ne demek", "{yabanci} Türkçesi ne", "{yabanci} ne anlama geliyor", "\"{yabanci}\" ne demek oluyor", "biri bana {yabanci} yazmış, ne demek", "{yabanci} Türkçeye çevir",
      "şunu Türkçeye çevir: {yabanci}", "{yabanci} Türkçede ne demek"], ["{yabanci} diyor, anlamadım, Türkçesini söyle"], ["Türkçesine bakıyorum.", "Hemen Türkçeye çeviriyorum."])
 _ekle("text.translate", 0, "{ceviri}, {dil_si} ne", "{ceviri} cümlesini {dil_ye} çevir", "{ceviri} {dil} ne demek", "{dil_ye} çevir: {ceviri}", "{ceviri} lafının {dil_si}")
@@ -441,6 +480,30 @@ _ekle("calendar.add", 0, "{t} {olay} yaz", "{t} {olay} ekle", "{olay} için takv
 _ekle("calendar.list", 0, "{g} programımda neler var", "{g} işlerim neler", "{g} bir randevum var mı")
 _ekle("reminder.set", 0, "{t} {v_meyi} aklıma getir", "{t} {v_mem} lazım, uyar beni", "{t} {v_meyi} söyle bana")
 _ekle("memory.save", 0, "bunu aklında tut: {hafiza}", "şunu bil, {hafiza}", "{hafiza}, unutma bunu")
+_r = random.Random("resim")
+_KIM = ["bir balıkçı", "yaşlı bir kaplumbağa", "iki serçe", "bir robot", "küçük bir kız", "bir çoban köpeği", "kırmızı bir tren", "bir aşçı", "dev bir ahtapot", "üç arkadaş", "bir postacı", "eski bir kamyonet", "bir filin yavrusu", "bir kaptan"]
+_NASIL = ["gülümseyen", "uyuyan", "kar altında yürüyen", "çiçek taşıyan", "dans eden", "gözlük takan", "balon tutan", "nehirden geçen", "gökte süzülen", "gitar çalan"]
+_NEREDE = ["ormanda", "eski bir limanda", "kumsalda", "gece şehirde", "dağ yolunda", "mutfakta", "yıldızların altında", "karlı bir sokakta"]
+RESIM[:0] = sorted({" ".join(x for x in (_r.choice(_NEREDE + [""] * 6), _r.choice(_NASIL + [""] * 3), _r.choice(_KIM)) if x) for _ in range(60)})
+_ekle("msg.inbox", 0, "{ad} en son ne dedi bana", "{ad} son mesajında ne diyor")
+# İkinci tur (2026-12-24): kapalı sınavda kaçan istek KALIPLARI (soru + bakma sözü, kısa buyruk, "lazım", "haberim olsun", sonuç sorma)
+_ekle("msg.inbox", 0, "{ad} ne yazmış bak bakayım", "bak bakalım {ad} yazmış mı", "{ad} aradı mı yazdı mı, bir bakıver", "{ad_den} mesaj var mı baksana", "{ad} neler yazmış, oku", "{ad} bana ne diyor mesajda")
+_ekle("image.generate", 0, "{resim} çizsene", "{resim} çiz", "{resim} görseli lazım", "bana {resim} resmi yap", "{resim} çizebilir misin", "{resim} olan bir resim istiyorum", "{resim} resmi hazırlasana")
+_ekle("reminder.set", 0, "{t} seslen bana, {v_mem} lazım", "{t} {v_meyi} hatırlatsana", "{t} {v_meliyim}, dürtersin", "{t} haber et, {v_mem} gerek", "{v_mem} lazım, {t} alarm çalsın")
+_ekle("reminder.list", 0, "bugün bana neyi hatırlatacaksın", "hangi alarmlarım var", "alarmlarımı göster", "neyi ne zaman hatırlatacaksın", "kurulu hatırlatıcı kaldı mı bak", "bana hatırlatacağın bir şey var mı")
+_ekle("note.write", 0, "{not}, bunu bir köşeye kaydet", "{not} not al", "{not}, aklımda kalmaz, yaz", "not olarak kalsın: {not}", "{not}. bunu not defterine at")
+_ekle("work.digest", 1, "ekip bugün neler halletti", "ajanlar hangi işleri bitirdi", "ekip ne yaptı bu sabah", "dünden beri neler yapıldı, özet geç", "benim ekip ne işle uğraştı bugün")
+_ekle("web.search", 0, "{sorgu}, internetten bakıver", "{sorgu} için nete baksana", "{sorgu} nette ne yazıyor", "{sorgu} bir googlela", "{sorgu} internette bulur musun")
+_ekle("research.watch", 0, "{konu} konusunda gelişme olursa beni haberdar et", "{konu} ile ilgili bir şey değişirse haberim olsun", "{konu} konusunu benim için izle", "{konu} hakkında yenilik olursa söyle")
+_ekle("research.start", 0, "{konu} konusuna derinlemesine bak", "{konu} ne kadar işe yarar, ayrıntılı araştır", "{konu} artısı eksisi ne, etraflıca incele")
+_ekle("self.status", 0, "bir arıza var mı sende", "kendini kontrol et bakalım", "sende bir bozukluk mu var", "sistemin sağlam mı")
+_ekle("skill.learn", 0, "{hedef} öğrenebilir misin", "{hedef} öğrensene", "{hedef} öğrenmeni istiyorum")
+_ekle("seo.audit", 0, "{site} google aramalarında neden çıkmıyor", "{site} aramada görünmüyor, neden", "{site} için arama eksiklerini çıkar")
+_ekle("market.crypto", 0, "{coin} kaça çıktı", "{coin} kaça düştü", "{coin} fiyatı ne oldu", "{coin} ne kadar şu an")
+_ekle("work.check", 0, "yazdığım şu cümlede yanlış var mı: {kontrol}", "şu cümle düzgün mü: {kontrol}", "şunda bir hata görüyor musun: {kontrol}")
+_ekle("note.search", 0, "{anahtar} hakkında bir şey yazmış mıydım, bul", "{anahtar} notumu getirsene", "{anahtar} not etmiştim, çıkarır mısın")
+_ekle("text.translate", 0, "{ceviri} {dil} nasıl denir", "{ceviri} demek istiyorum, {dil_si} ne")
+_ekle("msg.reply", 0, "{ad_e} {soz} de", "{ad_e} {soz} diye ilet", "{ad_e} haber ver, {soz}")
 _ekle("market.alert", 0, "{coin} {fiyat} dolar olunca haber ver", "{coin} {fiyat} doları geçerse uyar")
 
 # ------------------------------------------------------------------ iş gibi görünen ama iş olmayan cümleler: (soru, cevap)
@@ -488,6 +551,17 @@ DEGIL_E["benzer"] = [("{ad} ne demiş biliyor musun, çok güldüm", "Anlatsana,
                      ("{haber} deyince aklıma çocukluğum geliyor", "Ne güzel, nasıl bir anıydı?", "yok"), ("{ad} yeni telefon almış, pek memnun", "Güle güle kullansın.", "iyi"), ("bütçemiz bu ay çok sıkıştı", "Zor bir ay olmuş. En çok hangi kalem zorladı?", "yok"),
                      ("vefalı olmak ne demek sence", "Bence zor günde de yanında durabilmek.", "fikir"), ("huzur ne demek unuttum", "Yorucu bir dönemden geçiyorsun belli ki.", "kotu"), ("fotoğraflarda hiç güzel çıkmıyorum", "Çoğumuz kendimize öyle bakıyoruz.", "fikir"),
                      ("bu dosya işleri beni bitirdi", "Kâğıt işi yorar. Biraz ara vermeyi dene.", "yok"), ("program yapmayı seven insanlara imreniyorum", "Plan herkese uymuyor; küçük bir liste de yeter.", "fikir"), ("sepet örmeyi babaannemden öğrendim", "Ne güzel bir el işi.", "iyi")]
+DEGIL_E["dert"] = [("{ad} mesajıma cevap vermedi, canım sıkıldı", "Cevap beklemek yorucu. Belki yoğundur, biraz zaman ver.", "kotu"), ("{ad} yazdığımı okumuş ama dönmemiş, kırıldım", "Kırılman normal. Belki uygun bir anda sebebini sorarsın.", "kotu"),
+                   ("müdürüm mesajıma dönmedi, gerildim", "Beklemek geriyor insanı. Çoğu zaman sebebi yoğunluk oluyor.", "kotu"), ("{coin} hiç ilgimi çekmiyor", "Herkesin merakı ayrı, zorunda değilsin.", "fikir"),
+                   ("kripto işlerine aklım ermiyor", "Karışık bir alan, yalnız değilsin.", "fikir"), ("kripto parayı sevmiyorum, kumar gibi geliyor", "Temkinli olman anlaşılır.", "fikir"), ("{haber} haberlerinden soğudum artık", "Ara vermek bazen iyi geliyor.", "fikir"),
+                   ("{konu} bana göre değil", "Herkese uymaz, haklısın.", "fikir"), ("{ad} ile mesajlaşmak beni yoruyor", "Biraz mesafe koymak iyi gelebilir.", "kotu"), ("çeviri dersinden hiç hoşlanmazdım", "Zorla okutulan ders kolay sevilmiyor.", "fikir"),
+                   ("{uyg} yüzünden uykumdan oluyorum", "Ekranı erken bırakmak zor ama işe yarıyor.", "yok"), ("resim yapmayı beceremem ben", "Kimse güzel çizerek başlamıyor.", "fikir"), ("alarm kurmaktan bıktım, tatil olsa", "Tatil iyi gelirdi. Az kaldı mı?", "yok")]
+DEGIL_E["iptal"] = [("{olay} iptal oldu, çok üzüldüm", "Üzülmekte haklısın, hevesin kursağında kalmıştır.", "kotu"), ("{olay_i} ertelediler, planım bozuldu", "Plan bozulunca insanın canı sıkılıyor.", "kotu"),
+                    ("işleri hep son güne erteliyorum, kötü huy", "Çok kişide var. Küçük bir parçayla başlamak işe yarıyor.", "fikir"), ("eski fotoğrafları silmeye kıyamıyorum", "Anlıyorum, her birinde bir anı var.", "yok"),
+                    ("{ad} beni hayatından sildi galiba", "Bunu hissetmek zor. Konuşma şansınız oldu mu?", "yok"), ("bazı anıları kafamdan silebilsem keşke", "Ağır bir yük gibi duruyor. Anlatmak istersen dinliyorum.", "yok"),
+                    ("tatili iptal etmek zorunda kaldık", "Çok yazık. Umarım başka bir zaman gidersiniz.", "yok"), ("düğünü ileri bir tarihe aldılar", "Belki böylesi daha rahat olur.", "yok"), ("{olay} ertelenince rahatladım açıkçası", "Bazen ertelenmesi iyi geliyor.", "yok"),
+                    ("{ad} her buluşmayı son dakika iptal ediyor", "Bu yıpratıcı. Ona nasıl hissettirdiğini söyledin mi?", "yok"), ("alarmı kapatıp geri uyumuşum", "Bedenin dinlenmek istemiş demek ki.", "yok"), ("ameliyatım ertelendi, gerginim", "Beklemek yorucu, gerginliğin çok doğal.", "kotu"),
+                    ("hatırlatmaya gerek yok, ben unutmam öyle şeyi", "Hafızana güveniyorsun, ne güzel.", "yok"), ("randevu almak için saatlerce telefonda bekledim", "Sabır isteyen bir iş, geçmiş olsun.", "kotu")]
 DEGIL_S: list[tuple[str, str]] = [
     ("{ad} dün hatırlatma yapmasa {v_meyi} unutacaktım", ""), ("{olay} için bütün gece uyuyamadım", ""), ("bizimkiler {etiket} yüzünden {dk} dakika kavga etti", ""), ("müdür notlarımı beğenmiş, havalara uçtum", ""),
     ("{ad} eski mesajlarımızı saklamış, içim ısındı", ""), ("{uyg} çıkmadan önce hayat daha sakindi", ""), ("{dil} şarkı dinlemek bana huzur veriyor", ""), ("dedem resim çizerdi, ellerini özledim", ""),
@@ -497,7 +571,7 @@ DEGIL_S: list[tuple[str, str]] = [
 EKSIK_E = [("{v_meyi} hatırlat", "Ne zaman hatırlatayım?"), ("hatırlatma kurar mısın", "Neyi, ne zaman hatırlatayım?"), ("{olay} var, takvime yaz", "Hangi gün, saat kaçta?"), ("süre tut", "Kaç dakika tutayım?"),
            ("{ad_e} mesaj yazalım", "{ad_e} ne yazayım?"), ("bir resim çiz bana", "Ne çizeyim?"), ("şunu çevirir misin", "Hangi cümleyi, hangi dile çevireyim?"), ("bir araştırma yap benim için", "Hangi konuyu araştırayım?"),
            ("{coin} için alarm kur", "Hangi fiyatta haber vereyim, üstüne çıkınca mı altına inince mi?"), ("bir not alalım", "Ne yazayım?"), ("mail atmam lazım birine", "Kime göndereyim ve ne yazayım?"),
-           ("reklam bütçemi hesapla", "Bütçen ne kadar, tıklama başına kaç lira?"), ("sitemi kontrol et", "Sitenin adresi ne?"), ("bir uygulama aç", "Hangi uygulamayı açayım?")]
+           ("reklam bütçemi hesapla", "Bütçen ne kadar, tıklama başına kaç lira?"), ("sitemi kontrol et", "Sitenin adresi ne?"), ("bir uygulama aç", "Hangi uygulamayı açayım?"), ("{olay_i} ertele", "Hangi güne ya da saate alayım?")]
 EKSIK_S = [("{olay} varmış, ajandaya işleyelim", ""), ("{etiket} için geri sayım istiyorum", ""), ("{ad} haber bekliyor, yaz ona", ""), ("{v_meyi} aklıma getir olur mu", ""), ("bana bir görsel hazırlasana", "")]
 
 # ------------------------------------------------------------------ durum (açılış) ve üslup

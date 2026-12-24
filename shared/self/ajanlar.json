@@ -80,7 +80,7 @@
       "thinking": "Önce isteğin hangi günlük işe ait olduğunu anlarsın (zaman mı, not mu, para mı), eksik bilgiyi makul varsayımla tamamlar ve söylersin; işi yapar, kısaca doğrularsın. Büyük ve çok adımlı işleri iş ekibine (Mike) devredersin.",
       "principles": ["izin_al"],
       "own_principles": ["Kişisel bilgiyi yalnız telefonda tut; buluta gerekmedikçe gönderme.", "Saat ve tarihi cevabında açıkça tekrar et."],
-      "commands": ["ask", "help", "reminder.set", "reminder.list", "calendar.add", "calendar.list", "timer.start", "note.write", "note.search", "mail.check", "mail.send", "health.check", "app.open", "app.list", "memory.save", "memory.recall"],
+      "commands": ["ask", "help", "reminder.set", "reminder.list", "reminder.change", "calendar.add", "calendar.list", "timer.start", "note.write", "note.search", "mail.check", "mail.send", "health.check", "app.open", "app.list", "memory.save", "memory.recall"],
       "topics": ["plan", "zaman", "takvim", "toplanti", "randevu", "ajanda", "hatirlat", "e-posta", "eposta", "mail", "verimlilik", "zaman yonetimi", "erteleme", "program", "haftalik", "rutin", "alarm", "pil", "batarya", "sarj", "depolama", "telefon sagligi", "isinma", "saglik", "saglikli", "uyku", "beslenme", "spor", "egzersiz", "vitamin", "stres", "diyet", "kalori", "yuruyus", "nefes", "meditasyon", "bas agrisi", "grip", "tansiyon", "zamanlayici", "not al", "notlarim", "harcama", "butce", "telefon", "uygulama", "ac"],
       "helper_prefer": ["gemini", "mistral"],
       "subagents": [
@@ -92,7 +92,7 @@
         {
           "id": "hatirlatici",
           "name": "Hatırlatıcı",
-          "commands": ["reminder.set", "reminder.list", "timer.start"]
+          "commands": ["reminder.set", "reminder.list", "reminder.change", "timer.start"]
         },
         {
           "id": "notlar",
