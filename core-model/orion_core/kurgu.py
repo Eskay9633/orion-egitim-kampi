@@ -56,6 +56,7 @@ from .kurgu_koy import koy_rows
 from .kurgu_kasaba3 import kasaba3_rows
 from .kurgu_gercek import daginik_rows, derlem_rows, oran_rows
 from .kurgu_matematik import matematik_rows
+from .kurgu_sayfa import sayfa_rows
 from .kurgu_ters import ters_rows
 from .kurgu_isler import isler_rows
 from .kurgu_yazi import yazi_rows
@@ -132,6 +133,8 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # 2026-12-24 (sahibin kararı: ezber değil, okuma): ikiz sorular (kurgu_ters.py) — aynı soru, ters Bilgi, ters
                 # cevap; arac: elde yoksa sormadan kendi tarayıcısından bakmak
                 "ters": 0.10, "arac": 0.04,
+                # 2026-12-24 sayfa okuma (kurgu_sayfa.py): başlıklı sayfadan doğru bölüm, adımlar sırayla, "sayfada yazmıyor"
+                "sayfa": 0.07,
                 # 2026-12-24 (sahibin onayı): telefon hayatı (kurgu_isler.py; 51 komutun hepsi, iş olmayan benzerleriyle) ve
                 # yazı işleri/dertleşme (kurgu_yazi.py)
                 "telefon": 0.16, "yazi": 0.06}
@@ -144,7 +147,7 @@ GRUP_AILE = {
     # günlük konuşmadan işi seçmek, ajanın motoruna vermek, sonucu aktarmak
     "telefon": "telefon kopru motor zoe daginik netlestir hafiza uzunhafiza takvim gun pazar aritmetik hesap",
     # önündekini okumak, bilmediğini söylemek, tarayıcıya bakmak, kandırılmamak
-    "okuma": "ters arac disari belge metin kutuphane ag teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
+    "okuma": "ters arac sayfa disari belge metin kutuphane ag teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
     # dertleşmek, yazmak, ton ve üslup, rol
     "sohbet": "yazi sohbet tarz ton yazar lumo sahne kisi iliski kural kavanoz odev evren oyun acil",
     # neden-sonuç, planlama, ajanların ortak işi, kasaba dünyası
@@ -798,6 +801,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += daginik_rows(d)  # gerçeklik 1: araya giren söz, yanlış hatırlama, belirsiz gösterme, iki istek
             rows += oran_rows(d)  # gerçeklik 2: TÜİK TÜFE ile fiyat/kira/maaş hesabı, mevsim ortalaması (doğrulanmadı)
             rows += ters_rows(d)  # 2026-12-24: ikiz sorular (Bilgi'yi okumak) ve tarayıcıya uzanmak (kendi tohumu)
+            rows += sayfa_rows(d)  # 2026-12-24: başlıklı sayfadan okumak (ikiz sayfalar; kendi tohumu)
             rows += isler_rows(d)  # 2026-12-24 telefon hayatı: konuşmanın içindeki işi seçmek, iş olmayanı ayırmak (kendi tohumu)
             rows += yazi_rows(d)  # 2026-12-24 yazı işleri ve dertleşme (kendi tohumu)
             rows += matematik_rows(d)  # 2026-12-20: Bilgi'siz hesap, çok adımlı problem, mantık, belge okuma

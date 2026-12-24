@@ -379,6 +379,70 @@ _is("code.repo", "leo", {"repo": "$repo", "task": "$repois"},
 _is("work.check", "iris", {"text": "$kontrol"},
     ["şunu bir kontrol et: {kontrol}", "bunda yanlışlık var mı: {kontrol}", "göndermeden önce denetler misin: {kontrol}", "hesabı kitabı tutuyor mu bak: {kontrol}"], ["bir çift göz daha lazım, tart şunu: {kontrol}"], ["Metni denetliyorum; çelişki varsa söylerim."])
 
+
+# ------------------------------------------------------------------ daha çok söyleyiş (2026-12-24, sahibin sözü: "Orion kendi araçlarını
+# kullanamıyor"). Ölçümde araca gitmeyen istek BİÇİMLERİ; tek tek cümleler değil. Kaydı açık tutan sınav biçimleri değişmedi.
+YABANCI = ["good morning", "where is the bathroom", "I miss you", "piece of cake", "how much is this", "keep in touch", "never mind", "long time no see", "guten Morgen", "wie geht es dir",
+           "bonne nuit", "je ne sais pas", "hasta luego", "take your time", "what are you doing", "no worries", "break the ice", "auf Wiedersehen", "enchanté", "my flight is delayed",
+           "hang in there", "buenos dias", "ich verstehe nicht", "call me when you arrive"]
+METIN = ["Raporun son hali ektedir, bakmanızı rica ederim", "Yarın geldim, seni göremedim", "Ürün 200 lira, yarı yarıya indirimle 120 lira", "Toplam 90: 30, 30 ve 40", "Herkez toplantıya katılsın",
+         "x = 5; x + 2 = 8", "Cuma günü 5 Mayıs pazartesi", "Kargo ücretsiz, 40 lira kargo eklenir", "def topla(a, b): return a * b", "Dersler saat 9'da başlar, 8 buçukta biter",
+         "Yanlız gelmeyin, birlikde gidelim", "Oda 20 metrekare: 4'e 6"]
+YONTEM = ["güvenlik", "hız", "test", "bağımlılık", "belgeler"]
+_LISTE.update({"yabanci": YABANCI, "metin": METIN, "yontem": YONTEM})
+
+
+def _ekle(cmd: str, i: int, *egitim: str) -> None:
+    IS[cmd][i][2].extend(egitim)
+
+
+_ekle("msg.inbox", 0, "{ad} ne demiş", "{ad} en son ne yazmış bakar mısın", "{ad} cevap verdi mi bana", "{ad_in} attığı mesajı okusana", "{ad_den} haber var mı", "{ad} bir şey yazdı mı")
+_ekle("msg.inbox", 1, "kime cevap vermedim", "cevap yazmayı unuttuğum kişi var mı", "kimin mesajına dönmedim", "kimler benden cevap bekliyor")
+_is("msg.inbox", "zoe", {}, ["bana yazan olmuş mu", "WhatsApp'ta ne var ne yok", "yeni mesaj gelmiş mi", "gelen mesajları göster", "mesajlarımda neler var", "WhatsApp'tan kim yazmış", "mesajlara bir göz atar mısın"],
+    ["mesaj kutumda hareket var mı"], ["Mesajlarına bakıyorum.", "Gelen mesajları açıyorum."])
+_ekle("msg.reply", 0, "{ad_e} {soz} yaz", "{ad_e} {soz} diye haber ver", "{ad_e} bir mesaj hazırla, {soz}", "{ad_e} söyle, {soz}", "{ad_e} mesaj yolla {soz}")
+_ekle("msg.contacts", 1, "Zoe kimlere cevap yazabiliyor", "hangi kişilere cevap verebiliyorsun", "mesaj izni verdiğim kişileri göster")
+_is("work.digest", "mike", {}, ["bugün ekip ne yaptı", "ajanlar bugün ne işler çıkardı", "ekipte kim ne yaptı, özetle", "bugün neler yaptınız", "bugünkü işlerin özetini ver", "ekibin gününü anlat", "bugün hangi işler bitti"],
+    ["ekipte bugün kim ne iş görmüş"], ["Ekibin gününü özetliyorum.", "Bugün yapılanlara bakıyorum."])
+_ekle("self.status", 0, "sistem durumuna bak", "sende her şey yolunda mı", "hangi sürümü kullanıyorsun", "bir sorunun var mı, sistemini kontrol et", "gelişimin ne durumda", "şu an düzgün çalışıyor musun")
+_ekle("self.advise", 0, "neyini düzeltmemiz lazım", "sende eksik olan ne", "nereleri geliştirmeliyiz sende", "zayıf yanların neler", "kendini geliştirmek için ne lazım", "seni nasıl daha iyi yaparız")
+_ekle("seo.audit", 0, "{site} adresine arama görünürlüğü açısından bak", "{site} Google'da nasıl görünüyor", "{site} SEO'su nasıl", "{site} arama motorunda üst sıralara çıkar mı", "{site} sayfasının SEO'sunu denetle")
+_ekle("ad.check", 0, "reklamda şöyle yazsam olur mu: {reklam}", "şu reklama bir bak: {reklam}", "Instagram reklamı için uygun mu: {reklam}", "reklamıma {reklam} yazsam başım ağrır mı", "reklam yazım nasıl olmuş: {reklam}")
+_ekle("ad.budget", 0, "{butce} lira reklam param var, tıklama {tik} lira, kaç kişi gelir", "reklama {butce} lira ayırdım, tıklama başı {tik} lira, hesapla", "{butce} tl reklam versem tık {tik} tl, ne olur",
+      "{butce} liraya kaç tık alırım, tıklama başı {tik} lira")
+_ekle("market.crypto", 0, "{coin} kaç dolar", "{coin} kaç dolar olmuş", "{coin} ne durumda", "{coin} yükseldi mi", "{coin} bugün artıda mı")
+_is("market.crypto", "ekbot", {}, ["kripto piyasası ne durumda", "coinler nasıl bugün", "kripto tarafında düşüş var mı", "piyasada hangi coinler yükselmiş", "kripto paralar ne yapıyor bugün"], ["kripto cephesinde hava nasıl"],
+    ["Kripto piyasasına bakıyorum.", "Coin fiyatlarını açıyorum."])
+_ekle("market.journal", 0, "EK BOT ne kadar tutturmuş", "ek bot son tahminlerinde haklı çıkmış mı", "ekbot isabet oranı kaç", "EK BOT'un açık tahmini var mı", "son sinyaller tuttu mu", "ek bot başarılı mı, defterine bak")
+_ekle("work.check", 0, "şu metni gözden geçir: {metin}", "Iris şuna bir bak: {metin}", "Nora şunu test et: {metin}", "şu yazıda hata var mı: {metin}", "bunu denetle: {metin}", "bu doğru mu yazılmış: {metin}", "şunu incele, yanlış var mı: {metin}",
+      "Nora şunu bir denetle: {metin}", "bu kodda hata var mı: {metin}")
+_is("text.translate", "lexi", {"text": "$yabanci", "to": "tr"}, ["{yabanci} ne demek", "{yabanci} Türkçesi ne", "{yabanci} ne anlama geliyor", "\"{yabanci}\" ne demek oluyor", "biri bana {yabanci} yazmış, ne demek", "{yabanci} Türkçeye çevir",
+     "şunu Türkçeye çevir: {yabanci}", "{yabanci} Türkçede ne demek"], ["{yabanci} diyor, anlamadım, Türkçesini söyle"], ["Türkçesine bakıyorum.", "Hemen Türkçeye çeviriyorum."])
+_ekle("text.translate", 0, "{ceviri}, {dil_si} ne", "{ceviri} cümlesini {dil_ye} çevir", "{ceviri} {dil} ne demek", "{dil_ye} çevir: {ceviri}", "{ceviri} lafının {dil_si}")
+_ekle("file.summarize", 0, "yüklediğim belgede ne yazıyor", "bu pdf ne anlatıyor", "attığım pdf'i özetle", "ekteki dosyada neler var", "belgeyi okuyup kısaca anlat")
+_ekle("image.analyze", 0, "bu fotoğrafta ne var", "resimde ne görünüyor", "şu fotoğraftaki ne", "görseldeki yazıyı oku", "fotoğrafı yorumla", "bu resimdeki kim ya da ne")
+_ekle("news.digest", 0, "{haber} ne haber", "{haber} alanında neler olmuş", "{haber} haberlerinden birkaç tane ver", "{haber} haberlerini getir", "{haber} ile ilgili haber var mı", "bugün {haber} haberlerinde neler var",
+      "{haber} dünyasından haber ver", "{haber} konusunda son haberler")
+_is("news.digest", "vera", {}, ["bugün gündemde ne var", "haberlerde ne var bugün", "gündemi özetle", "bugünkü haberleri getir", "dünyada ne olmuş bugün", "manşetlere bakalım", "son dakika ne var"], ["gazete başlıklarını oku bana"],
+    ["Bugünün haberlerini açıyorum.", "Gündeme bakıyorum."])
+_ekle("agent.hire", 0, "ekibe {rol} alalım", "{rol} ekibe katılsın", "bize {rol} gerek, işe al")
+_ekle("research.start", 0, "{konu} mantıklı mı enine boyuna incele", "{konu} neden bu kadar konuşuluyor, derinlemesine araştır", "{konu} için detaylı inceleme yap", "{konu} hakkında kapsamlı bilgi topla")
+_ekle("research.watch", 0, "{konu} konusunu takibe al", "{konu} hakkında yeni bir şey çıkınca bildir", "{konu} gelişmelerini izle")
+_ekle("web.search", 0, "internette {sorgu} ara", "{sorgu} internetten bak", "{sorgu} nasıl olur, internette ara", "google'dan {sorgu} bak")
+_ekle("web.read", 0, "{sayfa} şu sayfada ne yazıyor", "{sayfa} ne diyor", "{sayfa} adresindeki yazıyı özetle")
+_ekle("calc.eval", 0, "{a} çarpı {b} kaç", "{a} ile {b} çarp", "{a} kere {b} ne eder")
+_ekle("calc.eval", 1, "{fiyat} bölü {b}", "{fiyat} lirayı {b} parçaya böl")
+_ekle("order.prepare", 0, "sepete {urun} ve {urun_2} koy, toplamı söyle", "{urun}, {urun_2} al, toplam ne tutuyor", "alışveriş listesi: {urun}, {urun_2}")
+_ekle("code.run", 0, "{kod} kod yaz", "{kod} program yaz çalıştır", "{kod} javascript kodu yaz")
+_ekle("skill.learn", 0, "{hedef} kendine öğret", "bundan sonra {hedef} öğrenmiş ol")
+_ekle("help", 0, "neler yapabiliyorsun", "neler yapabilirsin anlatsana", "sen ne iş yaparsın", "bana ne gibi faydan olur")
+_ekle("note.search", 0, "{anahtar} ile ilgili ne yazmıştım", "{anahtar} hakkında notum var mıydı", "{anahtar} yazmıştım bir yere, getir")
+_ekle("calendar.add", 0, "{t} {olay} yaz", "{t} {olay} ekle", "{olay} için takvime {t} yaz")
+_ekle("calendar.list", 0, "{g} programımda neler var", "{g} işlerim neler", "{g} bir randevum var mı")
+_ekle("reminder.set", 0, "{t} {v_meyi} aklıma getir", "{t} {v_mem} lazım, uyar beni", "{t} {v_meyi} söyle bana")
+_ekle("memory.save", 0, "bunu aklında tut: {hafiza}", "şunu bil, {hafiza}", "{hafiza}, unutma bunu")
+_ekle("market.alert", 0, "{coin} {fiyat} dolar olunca haber ver", "{coin} {fiyat} doları geçerse uyar")
+
 # ------------------------------------------------------------------ iş gibi görünen ama iş olmayan cümleler: (soru, cevap)
 # (cümle, tepki, devam türü). Tepkinin ardına bazen türüne uygun kısa bir devam gelir; aynı cevap tekrar tekrar ezberlenmesin.
 DEVAM = {"iyi": ["Nasıl geçti, anlatsana.", "Bunu duymak iyi geldi.", "Tadını çıkar.", "Kim bilir ne kadar mutlu olmuşsundur.", "Darısı başkalarına."],
@@ -418,6 +482,12 @@ DEGIL_E: dict[str, list[tuple[str, str, str]]] = {
              ("pazardan {urun} aldım, taşıyana kadar canım çıktı", "Ağır olmuştur. Tekerlekli pazar arabası çok işe yarıyor.", "yok"), ("alışveriş yapmak bana terapi gibi", "Keyif alıyorsan ne güzel. Arada listesiz gezmek de hoş.", "yok"), ("haberleri izleyince moralim bozuluyor", "Anlıyorum. Günde bir kez kısa bakıp kapatmak iyi gelebilir.", "yok"),
              ("sana bir haberim var, işe girdim", "Tebrikler! Çok sevindim, ne zaman başlıyorsun?", "yok")],
 }
+DEGIL_E["benzer"] = [("{ad} ne demiş biliyor musun, çok güldüm", "Anlatsana, ben de gülerim.", "yok"), ("bugün iş yerinde neler oldu neler", "Merak ettim, anlat bakalım.", "yok"), ("haberlerde yine kötü şeyler vardı", "Üst üste gelince insanı yoruyor.", "kotu"),
+                     ("{ad} bana hata yaptığımı söyledi", "Duymak zor gelmiştir. Sence haklı mıydı?", "yok"), ("bu yazıyı kim yazdıysa çok güzel yazmış", "İyi yazılmış bir şey okumak keyifli.", "fikir"), ("{coin} hakkında herkes konuşuyor", "Öyle, her yerde karşına çıkıyor.", "fikir"),
+                     ("sen benim en iyi yardımcımsın", "Bunu duymak güzel, sağ ol.", "yok"), ("eskiden gazete okurduk kahvaltıda", "Güzel bir alışkanlıktı.", "fikir"), ("çevirmen olan bir arkadaşım var", "Güzel meslek, dil bilmek kapı açar.", "iyi"),
+                     ("{haber} deyince aklıma çocukluğum geliyor", "Ne güzel, nasıl bir anıydı?", "yok"), ("{ad} yeni telefon almış, pek memnun", "Güle güle kullansın.", "iyi"), ("bütçemiz bu ay çok sıkıştı", "Zor bir ay olmuş. En çok hangi kalem zorladı?", "yok"),
+                     ("vefalı olmak ne demek sence", "Bence zor günde de yanında durabilmek.", "fikir"), ("huzur ne demek unuttum", "Yorucu bir dönemden geçiyorsun belli ki.", "kotu"), ("fotoğraflarda hiç güzel çıkmıyorum", "Çoğumuz kendimize öyle bakıyoruz.", "fikir"),
+                     ("bu dosya işleri beni bitirdi", "Kâğıt işi yorar. Biraz ara vermeyi dene.", "yok"), ("program yapmayı seven insanlara imreniyorum", "Plan herkese uymuyor; küçük bir liste de yeter.", "fikir"), ("sepet örmeyi babaannemden öğrendim", "Ne güzel bir el işi.", "iyi")]
 DEGIL_S: list[tuple[str, str]] = [
     ("{ad} dün hatırlatma yapmasa {v_meyi} unutacaktım", ""), ("{olay} için bütün gece uyuyamadım", ""), ("bizimkiler {etiket} yüzünden {dk} dakika kavga etti", ""), ("müdür notlarımı beğenmiş, havalara uçtum", ""),
     ("{ad} eski mesajlarımızı saklamış, içim ısındı", ""), ("{uyg} çıkmadan önce hayat daha sakindi", ""), ("{dil} şarkı dinlemek bana huzur veriyor", ""), ("dedem resim çizerdi, ellerini özledim", ""),

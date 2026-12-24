@@ -346,13 +346,15 @@ def ters_rows(d: dict, n: int = N_CIFT) -> list[dict]:
     return out
 
 
-def okuma_sinavi(cift: int = 40, seed: int = 7) -> list[dict]:
+def okuma_sinavi(cift: int = 65, seed: int = 7) -> list[dict]:
     """Sınav: yalnız sınavda geçen özne/özelliklerle ikizler; "cift" numarası aynı olan iki soru birlikte puanlanır"""
     g = random.Random(f"okuma-sinavi-{seed}")
-    out, gorulen, i, turlar = [], set(), 0, list(URETEN)
+    from .kurgu_sayfa import URETEN as SAYFA
+    ureten = URETEN | SAYFA
+    out, gorulen, i, turlar = [], set(), 0, list(ureten)
     while i < cift:
         kind = turlar[i % len(turlar)]
-        c = URETEN[kind](g, True)
+        c = ureten[kind](g, True)
         key = {(r["turns"][0][0], r.get("bilgi")) for r in c if r}
         if not all(c) or len(key) < 2 or key & gorulen:
             continue
