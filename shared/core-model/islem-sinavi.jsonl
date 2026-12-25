@@ -119,3 +119,64 @@
 {"bolum": "aylik2", "src": "yarın 8'de her ay yaptığım bağışı hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@08:00"}}]}
 {"bolum": "aylik2", "src": "her ayın ilk cuması toplantıyı hatırlat", "isler": [{"cmd": "clarify", "args": {}}]}
 {"bolum": "aylik2", "src": "her ayın 9'unda kart ekstresini hatırlat, bir de sigorta bitti diye not al", "isler": [{"cmd": "reminder.set", "args": {"at": "d+16@09:00", "repeat": "monthly", "day": 9}}, {"cmd": "note.write", "args": {"text": "sigorta bitti"}}]}
+{"bolum": "rapor", "src": "63'ün 7'ye bölümünün üzerine 8 ekle", "isler": [{"cmd": "hesap", "args": {"sonuc": "17"}}]}
+{"bolum": "rapor", "src": "37 ile 24'ü çarp, çıkan sayıdan 19 düş", "isler": [{"cmd": "hesap", "args": {"sonuc": "869"}}]}
+{"bolum": "rapor", "src": "Üç kutuda 12'şer kalem var, 5 tanesini verdim. Kaç kalem kaldı?", "isler": [{"cmd": "hesap", "args": {"sonuc": "31"}}]}
+{"bolum": "rapor", "src": "8 biletin toplamı 560 lira. Üç bilet ne kadar tutar?", "isler": [{"cmd": "hesap", "args": {"sonuc": "210"}}]}
+{"bolum": "rapor", "src": "144/12+7 işlemini yap", "isler": [{"cmd": "hesap", "args": {"sonuc": "19"}}]}
+{"bolum": "rapor", "src": "Şimdi farklı bir soru: 36 kere 14 kaç eder?", "isler": [{"cmd": "hesap", "args": {"sonuc": "504"}}]}
+{"bolum": "rapor", "src": "Geçen haftaki notlarımda anahtarın yerini yazmıştım; onu bul", "isler": [{"cmd": "note.search", "args": {"query": "anahtarın yerini"}}]}
+{"bolum": "rapor", "src": "Notlarımda ÇAĞRI saati ile ilgili olanı göster", "isler": [{"cmd": "note.search", "args": {"query": "ÇAĞRI saati"}}]}
+{"bolum": "rapor", "src": "Balkonu temizlemekle ilgili notumu getir", "isler": [{"cmd": "note.search", "args": {"query": "Balkonu temizlemek"}}]}
+{"bolum": "rapor", "src": "Not al: kargo ücreti 275 lira, fazlasını yazma", "isler": [{"cmd": "note.write", "args": {"text": "kargo ücreti 275 lira"}}]}
+{"bolum": "rapor", "src": "ADA 0,48 doları geçince bana haber verir misin?", "isler": [{"cmd": "market.alert", "args": {"coin": "ADA", "price_dec": "0.48", "direction": "above"}}]}
+{"bolum": "rapor2", "src": "84'ün 6'ya bölümünden 5 çıkar", "isler": [{"cmd": "hesap", "args": {"sonuc": "9"}}]}
+{"bolum": "rapor2", "src": "15'in 4 katına 12 ekle", "isler": [{"cmd": "hesap", "args": {"sonuc": "72"}}]}
+{"bolum": "rapor2", "src": "45 ile 18'i topla, sonucu 3'e böl", "isler": [{"cmd": "hesap", "args": {"sonuc": "21"}}]}
+{"bolum": "rapor2", "src": "90'dan 35 çıkar, kalanı 2 ile çarp", "isler": [{"cmd": "hesap", "args": {"sonuc": "110"}}]}
+{"bolum": "rapor2", "src": "7 ile 8'in çarpımının 6 fazlası kaç", "isler": [{"cmd": "hesap", "args": {"sonuc": "62"}}]}
+{"bolum": "rapor2", "src": "200'ün yarısına 25 ekle", "isler": [{"cmd": "hesap", "args": {"sonuc": "125"}}]}
+{"bolum": "rapor2", "src": "96'yı 8'e böl, çıkan sonuca 4 ekle", "isler": [{"cmd": "hesap", "args": {"sonuc": "16"}}]}
+{"bolum": "rapor2", "src": "Dört rafta 15'er kitap var, 7 tanesini ödünç verdim. Kaç kitap kaldı?", "isler": [{"cmd": "hesap", "args": {"sonuc": "53"}}]}
+{"bolum": "rapor2", "src": "6 pakette 10'ar kalem var. 13 kalem dağıttım, geriye kaç kalem kalır?", "isler": [{"cmd": "hesap", "args": {"sonuc": "47"}}]}
+{"bolum": "rapor2", "src": "Her kolide 24 şişe var, 5 koli aldım, 8 şişe kırıldı. Kaç sağlam şişe kaldı?", "isler": [{"cmd": "hesap", "args": {"sonuc": "112"}}]}
+{"bolum": "rapor2", "src": "5 defterin toplamı 175 lira. İki defter ne kadar?", "isler": [{"cmd": "hesap", "args": {"sonuc": "70"}}]}
+{"bolum": "rapor2", "src": "4 kilo portakal 120 lira tutuyor, 7 kilosu ne kadar tutar?", "isler": [{"cmd": "hesap", "args": {"sonuc": "210"}}]}
+{"bolum": "rapor2", "src": "12 yumurta 84 lira ise 5 yumurta kaç lira eder?", "isler": [{"cmd": "hesap", "args": {"sonuc": "35"}}]}
+{"bolum": "rapor2", "src": "(45-9)*2 işlemini hesapla", "isler": [{"cmd": "hesap", "args": {"sonuc": "72"}}]}
+{"bolum": "rapor2", "src": "250*4-125 işleminin sonucunu söyle", "isler": [{"cmd": "hesap", "args": {"sonuc": "875"}}]}
+{"bolum": "rapor2", "src": "Bir şey daha soracağım: 48 kere 25 kaç eder?", "isler": [{"cmd": "hesap", "args": {"sonuc": "1200"}}]}
+{"bolum": "rapor2", "src": "Peki başka bir soru, 625 bölü 25 kaç?", "isler": [{"cmd": "hesap", "args": {"sonuc": "25"}}]}
+{"bolum": "rapor2", "src": "Notlarımda pasaport ile ilgili olanları bul", "isler": [{"cmd": "note.search", "args": {"query": "pasaport"}}]}
+{"bolum": "rapor2", "src": "Geçen ay notlarıma kombi servisinin numarasını yazmıştım, onu göster", "isler": [{"cmd": "note.search", "args": {"query": "kombi servisinin numarasını"}}]}
+{"bolum": "rapor2", "src": "Araba lastiği değiştirmekle ilgili notumu aç", "isler": [{"cmd": "note.search", "args": {"query": "Araba lastiği değiştirmek"}}]}
+{"bolum": "rapor2", "src": "Notlarımda wifi şifresini nereye yazmıştım, bul", "isler": [{"cmd": "note.search", "args": {"query": "wifi şifresini"}}]}
+{"bolum": "rapor2", "src": "Not al: toplantı 3. katta, başka bir şey ekleme", "isler": [{"cmd": "note.write", "args": {"text": "toplantı 3. katta"}}]}
+{"bolum": "rapor2", "src": "Şunu not et: anahtar komşuda, sadece bunu yaz", "isler": [{"cmd": "note.write", "args": {"text": "anahtar komşuda"}}]}
+{"bolum": "rapor2", "src": "DOT 7,25 doların altına inerse haber ver", "isler": [{"cmd": "market.alert", "args": {"coin": "DOT", "price_dec": "7.25", "direction": "below"}}]}
+{"bolum": "rapor2", "src": "LINK 18 doları aşınca bildirim gönder", "isler": [{"cmd": "market.alert", "args": {"coin": "LINK", "price": "18", "direction": "above"}}]}
+{"bolum": "rapor2", "src": "Ada'yla 8'de buluşacağım, yarım saat önce haber ver", "isler": [{"cmd": "reminder.set", "args": {}}]}
+{"bolum": "rapor2", "src": "Kitabın 40. sayfasından 12 satır okudum, güzeldi", "isler": []}
+{"bolum": "rapor2", "src": "Bugün 3 arkadaşım 5'er kez aradı, çok yoruldum", "isler": []}
+{"bolum": "rapor2", "src": "Notlarımı hiç düzenli tutamıyorum", "isler": []}
+{"bolum": "rapor3", "src": "72'nin 9'a bölümüne 14 ekle", "isler": [{"cmd": "hesap", "args": {"sonuc": "22"}}]}
+{"bolum": "rapor3", "src": "11 ile 6'nın çarpımından 20 çıkar", "isler": [{"cmd": "hesap", "args": {"sonuc": "46"}}]}
+{"bolum": "rapor3", "src": "35'in 3 katının 5 eksiği kaç", "isler": [{"cmd": "hesap", "args": {"sonuc": "100"}}]}
+{"bolum": "rapor3", "src": "Bir soru daha: 81 bölü 9 kaç eder?", "isler": [{"cmd": "hesap", "args": {"sonuc": "9"}}]}
+{"bolum": "rapor3", "src": "(18+6)/4 işleminin cevabını ver", "isler": [{"cmd": "hesap", "args": {"sonuc": "6"}}]}
+{"bolum": "rapor3", "src": "7 rafta 20'şer kavanoz var, 15 kavanoz sattık. Kaç kavanoz kaldı?", "isler": [{"cmd": "hesap", "args": {"sonuc": "125"}}]}
+{"bolum": "rapor3", "src": "Sepette 30 elma vardı, 12'sini dağıttık, 5 tanesi çürüdü. Kaç elma kaldı?", "isler": [{"cmd": "hesap", "args": {"sonuc": "13"}}]}
+{"bolum": "rapor3", "src": "6 defter 210 lira, 4 defter ne kadar?", "isler": [{"cmd": "hesap", "args": {"sonuc": "140"}}]}
+{"bolum": "rapor3", "src": "3 metre kumaş 270 lira ediyor, 5 metre kumaş kaç lira tutar?", "isler": [{"cmd": "hesap", "args": {"sonuc": "450"}}]}
+{"bolum": "rapor3", "src": "Bir düzine kalem 60 lira ise 7 kalem kaç lira?", "isler": [{"cmd": "hesap", "args": {"sonuc": "35"}}]}
+{"bolum": "rapor3", "src": "Notlarımda sigorta poliçesiyle ilgili ne varsa bul", "isler": [{"cmd": "note.search", "args": {"query": "sigorta poliçesi"}}]}
+{"bolum": "rapor3", "src": "Bisiklet tamir etmekle ilgili notumu bul", "isler": [{"cmd": "note.search", "args": {"query": "Bisiklet tamir etmek"}}]}
+{"bolum": "rapor3", "src": "Not et: çilingir 14'te gelecek, gerisini yazma", "isler": [{"cmd": "note.write", "args": {"text": "çilingir 14'te gelecek"}}]}
+{"bolum": "rapor3", "src": "APT 9,5 doların üstüne çıkarsa haber ver", "isler": [{"cmd": "market.alert", "args": {"coin": "APT", "price_dec": "9.5", "direction": "above"}}]}
+{"bolum": "rapor3", "src": "NEAR 4 doların altına düşünce uyar", "isler": [{"cmd": "market.alert", "args": {"coin": "NEAR", "price": "4", "direction": "below"}}]}
+{"bolum": "rapor3", "src": "En yakın ada feribotla ne kadar sürüyor acaba", "isler": []}
+{"bolum": "rapor3", "src": "Sol dizim 3 gündür ağrıyor", "isler": []}
+{"bolum": "rapor3", "src": "Kendi tarayıcında hangi sayfaları açabiliyorsun?", "isler": []}
+{"bolum": "rapor3", "src": "Ekibindeki uzmanlardan hangisi hatırlatma işine bakıyor?", "isler": []}
+{"bolum": "rapor3", "src": "Bana yarın 9'da su içmeyi hatırlatır mısın?", "isler": [{"cmd": "reminder.set", "args": {}}]}
+{"bolum": "rapor3", "src": "Hangi hatırlatıcılarım var?", "isler": [{"cmd": "reminder.list", "args": {}}]}

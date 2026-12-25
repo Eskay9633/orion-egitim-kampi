@@ -22,6 +22,7 @@ from pathlib import Path
 from . import yeni_bakis
 from .kurgu_isler import isler_karnesi, isler_sinavi
 from .kurgu_ters import okuma_karnesi, okuma_sinavi
+from .kurgu_akil import akil_sinavi
 from .kurgu_yazi import yazi_sinavi
 from .sinav_salonu import karne, score
 
@@ -87,6 +88,7 @@ ALAN_AJAN = {
     "ortak": "mike",
     # 2026-12-24 okuma (kurgu_ters.py): ikiz sorular ve tarayıcıya uzanmak Sophia'nın (araştırma); karnede ayrı "okuma"
     "ters": "sophia", "arac": "sophia", "sayfa": "sophia", "okuma": "sophia",
+    "kayit": "emma", "akil": "sophia",  # 2026-12-25 (kurgu_akil.py); karnede ayrı "akil" bölümü
     # 2026-12-24 telefon hayatı (işi seçmek Mike'ın, dağıtıcı) ve yazı işleri (Lexi); karnede ayrı "telefon" ve "yazi"
     "telefon": "mike", "yazi": "lexi",
     "iliski": "emma", "zaman": "chloe", "yanlis": "sophia", "sahne": "lexi", "kisi": "emma", "baglam": "lexi", "olay": "lexi",
@@ -253,7 +255,8 @@ def carpanlar(alan: dict[str, dict], ajan: dict[str, dict]) -> tuple[dict[str, f
 
 def yeni_sinav(items: list[dict], a: argparse.Namespace) -> list[dict]:
     """Eski sınavın yanına yeni bölümler: okuma (ikiz), telefon (işi seçme), yazı. Eski sorular ve karne aynen kalır."""
-    return items + okuma_sinavi(a.okuma, a.seed) + isler_sinavi(a.telefon, a.seed) + yazi_sinavi(a.yazi, a.seed)
+    return (items + okuma_sinavi(a.okuma, a.seed) + isler_sinavi(a.telefon, a.seed) + yazi_sinavi(a.yazi, a.seed)
+            + akil_sinavi(getattr(a, "akil", 25), a.seed))
 
 
 def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -> dict:
@@ -272,6 +275,18 @@ def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -
             p = [score(it, a) for it, a in yaz]
             res["yazi"] = {"n": len(p), "puan": round(sum(p) / len(p), 3)}
             res["carpan"]["yazi"] = round(min(HI, max(LO, 1 + K * (0.8 - res["yazi"]["puan"]))), 3)
+        return res
+    # Kayıt ve akıl bölümü (2026-12-25, kurgu_akil.py): ikiz sorular, kendi çift puanı; eski okuma karnesi değişmesin diye ayrı
+    ak = [(it, a) for it, a in zip(items, answers) if it["alan"] == "akil"]
+    if ak:
+        kalan = [(it, a) for it, a in zip(items, answers) if it["alan"] != "akil"]
+        res = sonuc([x for x, _ in kalan], [a for _, a in kalan], toplam, log)
+        o = res["akil"] = okuma_karnesi([x for x, _ in ak], [a for _, a in ak])
+        res["soru"] = len(items)
+        res["tur"].update(tur_karnesi([x for x, _ in ak], [a for _, a in ak]))
+        if o["cift"] is not None:
+            m = round(min(HI, max(LO, 1 + K * (0.8 - o["cift"]))), 3)
+            res["carpan"].update({"kayit": m, "akil": m})
         return res
     # Okuma bölümü (ikiz sorular) ajan karnesine karışmaz: oturumlar arası kıyas bozulmasın; kendi çift puanı var
     ok = [(it, a) for it, a in zip(items, answers) if "cift" in it]
@@ -413,6 +428,7 @@ def main(argv: list[str] | None = None) -> None:
         ap.add_argument("--seed", type=int, default=7)
         ap.add_argument("--yeni-pay", type=float, default=yeni_bakis.YENI_PAY, help="yeni bakışa çevrilen pay (0: hepsi çapa)")
         ap.add_argument("--okuma", type=int, default=65, help="okuma bölümü: ikiz soru sayısı (her ikiz 2 soru)")
+        ap.add_argument("--akil", type=int, default=25, help="kayıt ve akıl bölümü: ikiz grubu sayısı")
         ap.add_argument("--telefon", type=int, default=100, help="telefon bölümü: iş cümlesi sayısı (yarısı kadar da iş olmayan)")
         ap.add_argument("--yazi", type=int, default=30, help="yazı bölümü: soru sayısı")
         a = ap.parse_args(argv[1:])
@@ -432,7 +448,7 @@ def main(argv: list[str] | None = None) -> None:
         res = birlestir([json.loads(Path(p).read_text(encoding="utf-8")) for p in a.parts], _jsonl(a.items))
         _yaz(res, Path(a.out))
         print(json.dumps({k: res[k] for k in ("soru", "toplam", "en_zayif", "ajan", "bolum")}, ensure_ascii=False))
-        print(json.dumps({"okuma": res.get("okuma"), "telefon": res.get("telefon"), "yazi": res.get("yazi")}, ensure_ascii=False))
+        print(json.dumps({"okuma": res.get("okuma"), "akil": res.get("akil"), "telefon": res.get("telefon"), "yazi": res.get("yazi")}, ensure_ascii=False))
         print(json.dumps({"bakis": res["bakis"]["genel"], "tip": res["bakis"]["tip"]}, ensure_ascii=False))
         return
     ap = argparse.ArgumentParser(description="Öz sınav: sohbet modeli Sınav Salonu'nda; alan/ajan karnesi ve aile çarpanı")

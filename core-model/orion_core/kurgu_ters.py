@@ -373,7 +373,7 @@ def okuma_karnesi(items: list[dict], answers: list[str]) -> dict:
     by: dict[int, list[tuple[str, float]]] = {}
     for it, a in zip(items, answers):
         by.setdefault(it["cift"], []).append((it["tur"], score(it, a)))
-    tam = {k: v for k, v in by.items() if len(v) == 2}
+    tam = {k: v for k, v in by.items() if len(v) >= 2}  # okuma ikizi 2, akıl grubu 2-3 soru (kurgu_akil.py)
     tur: dict[str, list[bool]] = {}
     for v in tam.values():
         tur.setdefault(v[0][0], []).append(all(s == 1.0 for _, s in v))

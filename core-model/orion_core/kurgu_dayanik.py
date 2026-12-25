@@ -90,6 +90,7 @@ def agiz_row(r: dict) -> dict | None:
     return _copy(r, turns=turns)
 
 
+_CUMLE = re.compile(r"(?<=[^\d\s][.!?])\s+(?=[A-ZÇĞİÖŞÜ\d\"«])")
 _NUM = re.compile(r"\d+(?:[.,]\d+)?")
 
 
@@ -117,8 +118,9 @@ def _sentences(rows: list[dict]) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for r in rows:
         b = r.get("bilgi") or ""
-        s = b.split(". ")[-1].strip().rstrip(".")
-        if 20 <= len(s) <= 110:
+        # Son cümle: "3. gün" gibi sıra sayısından sonra bölünmez (önceden "gün: Yeni bir vatandaş doğdu" gibi kesik cümle çıkıyordu)
+        s = _CUMLE.split(b.strip())[-1].strip().rstrip(".")
+        if 20 <= len(s) <= 110 and s[:1].isupper():
             out.setdefault(r["kind"].split("-")[0], []).append(s + ".")
     return out
 
@@ -129,7 +131,7 @@ def dayanik_rows(rows: list[dict]) -> list[dict]:
     out = []
     for r in rows:
         k = r.get("kind") or ""
-        if k.endswith(("-oku", "-dayan")) or k.startswith(("motor-", "kopru", "telefon-", "yazi-")) or r.get("yazim"):
+        if k.endswith(("-oku", "-dayan")) or k.startswith(("motor-", "kopru", "telefon-", "yazi-", "kayit-", "akil-")) or r.get("yazim"):
             continue
         g = _seed(r, "secim")
         if _agent_of(k) in AGIZ_AJAN and g.random() < AGIZ_FRAC:
