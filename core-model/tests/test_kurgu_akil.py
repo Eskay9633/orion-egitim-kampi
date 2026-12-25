@@ -39,7 +39,8 @@ def test_every_kind_clean_and_self_consistent():
 def test_phone_memory_format():
     # Telefon hafıza notlarını bu biçimde verir (ChatBrain.NOTLAR + "; " + ".")
     kt = Path(__file__).resolve().parents[2] / "orion-core/src/main/kotlin/dev/orion/core/model/ChatBrain.kt"
-    assert f'NOTLAR = "{K.NOTLAR}"' in kt.read_text(encoding="utf-8")
+    if kt.exists():  # açık eğitim deposunda Kotlin kodu yok
+        assert f'NOTLAR = "{K.NOTLAR}"' in kt.read_text(encoding="utf-8")
     for r in ROWS:
         if r["kind"] in ("kayit-oku", "kayit-yok"):
             assert r["bilgi"].startswith(K.NOTLAR + " ") and r["bilgi"].endswith(".")
