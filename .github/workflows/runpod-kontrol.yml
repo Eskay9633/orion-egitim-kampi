@@ -1,0 +1,30 @@
+name: runpod-kontrol
+
+# RunPod anahtar sınaması (sahibin isteği 2026-12-25): YALNIZ okur, pod açmaz, para harcamaz.
+# Halka açık günlükte anahtar, bakiye tutarı ve hesap bilgisi yazılmaz.
+# Tetik: kaggle/runpod-kontrol-istek.txt değişikliği (1. satır Unix zamanı).
+on:
+  push:
+    branches: [main]
+    paths: ['kaggle/runpod-kontrol-istek.txt']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runpod-kontrol
+  cancel-in-progress: false
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Anahtarı sına (yalnız okuma)
+        env:
+          RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
+        run: python runpod/kontrol.py
