@@ -24,6 +24,7 @@ from .kurgu_isler import isler_karnesi, isler_sinavi
 from .kurgu_ters import okuma_karnesi, okuma_sinavi
 from .kurgu_akil import akil_sinavi
 from .kurgu_oz import oz_sinavi
+from . import durust
 from .kurgu_yazi import yazi_sinavi
 from .sinav_salonu import karne, score
 
@@ -256,11 +257,20 @@ def carpanlar(alan: dict[str, dict], ajan: dict[str, dict]) -> tuple[dict[str, f
 
 def yeni_sinav(items: list[dict], a: argparse.Namespace) -> list[dict]:
     """Eski sınavın yanına yeni bölümler: okuma (ikiz), telefon (işi seçme), yazı. Eski sorular ve karne aynen kalır."""
-    return (items + okuma_sinavi(a.okuma, a.seed) + isler_sinavi(a.telefon, a.seed) + yazi_sinavi(a.yazi, a.seed)
+    ikiz = durust.durust_ikizleri(items, getattr(a, "durust", 240), a.seed)  # 2026-12-25 dürüst ölçü: eski sorulardan ikiz
+    return (items + ikiz + okuma_sinavi(a.okuma, a.seed) + isler_sinavi(a.telefon, a.seed) + yazi_sinavi(a.yazi, a.seed)
             + akil_sinavi(getattr(a, "akil", 25), a.seed) + oz_sinavi(getattr(a, "oz", 16), a.seed))
 
 
 def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -> dict:
+    # Dürüst ölçü (2026-12-25, durust.py): eski soruların ikizleri ayrı bölüm; alan karnesine karışmaz, ezber açığını gösterir
+    du = [(it, a) for it, a in zip(items, answers) if it["alan"] == "durust"]
+    if du:
+        kalan = [(it, a) for it, a in zip(items, answers) if it["alan"] != "durust"]
+        res = sonuc([x for x, _ in kalan], [a for _, a in kalan], toplam, log)
+        res["durust"] = durust.karne([x for x, _ in du], [a for _, a in du], {durust.anahtar(x): a for x, a in kalan})
+        res["soru"] = len(items)
+        return res
     # Telefon ve yazı bölümleri de ajan karnesine karışmaz (2026-12-24): eski sınav oturumlar arası aynı kalır
     yeni = [(it, a) for it, a in zip(items, answers) if it["alan"] in ("telefon", "yazi")]
     if yeni:
@@ -307,7 +317,7 @@ def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -
     ajan = ajan_karnesi(alan)
     carp, weak = carpanlar(alan, ajan)
     return {"soru": len(items), "toplam": toplam, "alan": alan, "ajan": ajan, "bolum": bolum_karnesi(items, answers),
-            "en_zayif": weak, "carpan": carp,
+            "en_zayif": weak, "carpan": carp, "aralik": durust.aralik(alan),
             "tur": (tk := tur_karnesi(items, answers)), "tur_carpan": tur_carpanlari(tk), "cevaplar": log,
             # 2026-12-18 (sahibin kararı): çapa (eski biçim, O1–O7 kıyası) ve yeni bakış (eğitimde olmayan biçim) ayrı
             "bakis": yeni_bakis.karne(items, answers)}
@@ -430,6 +440,7 @@ def main(argv: list[str] | None = None) -> None:
         ap.add_argument("--yeni-pay", type=float, default=yeni_bakis.YENI_PAY, help="yeni bakışa çevrilen pay (0: hepsi çapa)")
         ap.add_argument("--okuma", type=int, default=65, help="okuma bölümü: ikiz soru sayısı (her ikiz 2 soru)")
         ap.add_argument("--akil", type=int, default=25, help="kayıt ve akıl bölümü: ikiz grubu sayısı")
+        ap.add_argument("--durust", type=int, default=240, help="dürüst ölçü: eski sorulardan kurulan ikiz sayısı")
         ap.add_argument("--telefon", type=int, default=100, help="telefon bölümü: iş cümlesi sayısı (yarısı kadar da iş olmayan)")
         ap.add_argument("--yazi", type=int, default=30, help="yazı bölümü: soru sayısı")
         a = ap.parse_args(argv[1:])
@@ -449,6 +460,7 @@ def main(argv: list[str] | None = None) -> None:
         res = birlestir([json.loads(Path(p).read_text(encoding="utf-8")) for p in a.parts], _jsonl(a.items))
         _yaz(res, Path(a.out))
         print(json.dumps({k: res[k] for k in ("soru", "toplam", "en_zayif", "ajan", "bolum")}, ensure_ascii=False))
+        print(json.dumps({"durust": {k: v for k, v in (res.get("durust") or {}).items() if k != "alan"}}, ensure_ascii=False))
         print(json.dumps({"okuma": res.get("okuma"), "akil": res.get("akil"), "telefon": res.get("telefon"), "yazi": res.get("yazi")}, ensure_ascii=False))
         print(json.dumps({"bakis": res["bakis"]["genel"], "tip": res["bakis"]["tip"]}, ensure_ascii=False))
         return
