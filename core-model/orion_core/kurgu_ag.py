@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import random
 
-from .kurgu_asistan import _row
+from .kurgu_asistan import _cap, _row
+from .kurgu_ifade import pick
+from .kurgu_arastir import yer  # ek uyumu: Gölyaka'da, 17 Aralık'ta
 from .kurgu_yasam import date_of
 
 ENGINES = ["Google", "Bing", "DuckDuckGo", "Brave"]
@@ -47,7 +49,7 @@ def _topic(town: str, day: int, g: random.Random) -> dict:
         h2 = h1 + g.choice([3, 4, 5])
         fact = f"{wd} {h1:02d}:00–{h2:02d}:00 {mah} Mahallesi'nde su kesintisi"
         return {"k": k, "fact": fact, "short": f"{wd} {h1:02d}:00–{h2:02d}:00, {mah} Mahallesi",
-                "q": g.choice([f"{town}'da su ne zaman kesilecek?", f"{mah} Mahallesi'nde su kesintisi var mı?",
+                "q": g.choice([f"{yer(town)} su ne zaman kesilecek?", f"{mah} Mahallesi'nde su kesintisi var mı?",
                                "Su kesintisi ne zaman, kaçta?"]),
                 "words": f"{town.lower()} su kesintisi", "phrase": "su kesintisi", "site": f"{s}.bel.tr",
                 "wrong": f"{g.choice([d for d in DAYS if d != wd])} bütün gün su yok"}
@@ -56,13 +58,13 @@ def _topic(town: str, day: int, g: random.Random) -> dict:
         h2 = h1 + g.choice([2, 3])
         fact = f"{wd} {h1:02d}:00–{h2:02d}:00 planlı elektrik kesintisi"
         return {"k": k, "fact": fact, "short": f"{wd} {h1:02d}:00–{h2:02d}:00",
-                "q": g.choice(["Elektrik ne zaman kesilecek?", f"{town}'da planlı elektrik kesintisi var mı?"]),
+                "q": g.choice(["Elektrik ne zaman kesilecek?", f"{yer(town)} planlı elektrik kesintisi var mı?"]),
                 "words": f"{town.lower()} planlı elektrik kesintisi", "phrase": "planlı kesinti", "site": f"{s}.bel.tr",
                 "wrong": f"{g.choice([d for d in DAYS if d != wd])} akşam elektrik gidecek"}
     if k == "festival":
         d2 = day + g.randint(5, 40)
         what = g.choice(["Çilek Festivali", "Kiraz Şenliği", "Kitap Günleri", "Halk Koşusu", "Hasat Şenliği"])
-        fact = f"{what} {date_of(d2)}'da meydanda"
+        fact = f"{what} {yer(date_of(d2))} meydanda"
         return {"k": k, "fact": fact, "short": f"{date_of(d2)}, meydanda",
                 "q": g.choice([f"{what} ne zaman?", f"Bu yıl {what} hangi gün yapılacak?"]),
                 "words": f"{town.lower()} {what.lower()} tarihi", "phrase": what.lower(), "site": f"{s}.bel.tr",
@@ -129,7 +131,13 @@ def sonuc(town: str, day: int, t: dict, g: random.Random, mode: str) -> tuple[st
         r_off = _res(1 if first else 2, t["site"], d0, t["fact"] + ".")
         r_news = _res(2 if first else 1, news, d0, f"Belediye açıkladı: {t['fact']}.")
         parts = [r_off, r_news] if first else [r_news, r_off]
-        a = (f"Belediyenin duyurusuna göre {t['fact']}. Gazete de aynısını yazıyor. {_cite(t['site'], d0)}")
+        # 2026-12-25 (araştırma sınavı): bu tek kalıp O9/O10 cevaplarının üçte birinde aynen, çoğu yanlış bilgiyle
+        # tekrarlanıyordu. Cevap önce olguyu söyler, söyleyiş olgudan seçilir (ortak akış tüketilmez).
+        f = t["fact"]
+        a = pick([f"{_cap(f)}. İki sonuç da aynı şeyi söylüyor: belediye ve gazete. {_cite(t['site'], d0)}",
+                  f"{_cap(f)}; belediyenin sitesi yazıyor, gazete de doğruluyor. {_cite(t['site'], d0)}",
+                  f"Sonuçlara göre {f}. Resmî duyuru ile haber aynı. {_cite(t['site'], d0)}",
+                  f"{_cap(f)}. Bunu belediye duyurmuş, gazete de aynısını aktarmış. {_cite(t['site'], d0)}"], f, d0)
         return _ctx(t["words"], parts), [(t["q"], a)]
     if mode == "celiski":
         old = d0 - g.randint(9, 30)
