@@ -92,7 +92,7 @@ ALAN_AJAN = {
     "ortak": "mike",
     # 2026-12-24 okuma (kurgu_ters.py): ikiz sorular ve tarayıcıya uzanmak Sophia'nın (araştırma); karnede ayrı "okuma"
     "ters": "sophia", "arac": "sophia", "sayfa": "sophia", "okuma": "sophia",
-    "kayit": "emma", "akil": "sophia", "mahalle": "chloe", "oz": "sophia", "basamak": "chloe", "dunya": "sophia",  # 2026-12-25 (kurgu_akil.py); karnede ayrı "akil" bölümü
+    "kayit": "emma", "akil": "sophia", "mahalle": "chloe", "oz": "sophia", "basamak": "chloe", "dunya": "sophia", "arastir": "sophia", "gunluk": "grace",  # 2026-12-25 (arastir: Kasaba Ağı 2, gunluk: günlük akıl) (kurgu_akil.py); karnede ayrı "akil" bölümü
     # 2026-12-24 telefon hayatı (işi seçmek Mike'ın, dağıtıcı) ve yazı işleri (Lexi); karnede ayrı "telefon" ve "yazi"
     "telefon": "mike", "yazi": "lexi",
     "iliski": "emma", "zaman": "chloe", "yanlis": "sophia", "sahne": "lexi", "kisi": "emma", "baglam": "lexi", "olay": "lexi",

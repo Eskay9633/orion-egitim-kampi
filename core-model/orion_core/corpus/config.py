@@ -36,7 +36,7 @@ def validate(cfg: dict) -> None:
         raise ConfigError("izin listesinde NC/ND/ODC lisansı olamaz")
     c = caps(cfg)
     for k, v in c.items():
-        if v is not None and not (0 < float(v) <= 1):
+        if v is not None and not (0 <= float(v) <= 1):  # 0 = kategori kapalı (2026-12-25: vikipedi)
             raise ConfigError(f"pay_siniri.{k} 0-1 arası olmalı")
     for name, s in (cfg.get("kaynaklar") or {}).items():
         low = name.lower() + " " + str(s.get("ad", "")).lower() + " " + str(s.get("url", "")).lower()

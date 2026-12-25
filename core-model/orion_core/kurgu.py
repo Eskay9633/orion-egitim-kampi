@@ -47,6 +47,8 @@ from .kurgu_olaylar import olay_rows
 from .kurgu_oku import oku_rows
 from .kurgu_dayanik import DAYAN_PAY, dayanik_rows
 from .kurgu_ag import ag_rows
+from .kurgu_arastir import arastir_rows
+from .kurgu_gunluk import gunluk_rows
 from .kurgu_tas import tas_rows
 from .kurgu_buyuk import buyuk_rows
 from .kurgu_ofis import ofis_rows
@@ -106,6 +108,9 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # 2026-12-10 (sahibin isteği "hepsini yap"): Kasaba Ağı ve arama motoruyla arama (kurgu_ag.py), Kasaba Taşları
                 # (kurgu_tas.py, çözücüyle doğrulanan ipucu), Büyük Yarışma 20 soru (kurgu_buyuk.py)
                 "ag": 0.05, "tas": 0.03, "buyuk": 0.03,
+                # 2026-12-25 (Araştıran Orion, sahibin kararı): Kasaba Ağı 2 (kurgu_arastir.py: arama sözü, okuma, kanıt >
+                # yetki > tarih, merak) ve günlük akıl (kurgu_gunluk.py: çakışma, yetişir mi, koşul, bütçe, doz; ikizli)
+                "arastir": 0.07, "gunluk": 0.04,
                 # ajan ofisleri (kurgu_ofis.py) ve Kasaba 3 (kurgu_kasaba3.py): deprem, takım, hata avı, lig, yıllar, şehir
                 "ofis": 0.06, "deprem": 0.02, "takim": 0.02, "hataavi": 0.02, "yillar": 0.02, "sehir": 0.03,
                 # 2026-12-10 köprü (kurgu_kopru.py): motor-<ajan> cevabı telefonun gerçek motoru yazdı (motor hakemi)
@@ -161,7 +166,7 @@ GRUP_AILE = {
     # günlük konuşmadan işi seçmek, ajanın motoruna vermek, sonucu aktarmak
     "telefon": "telefon kopru motor zoe daginik netlestir hafiza uzunhafiza takvim gun pazar aritmetik hesap",
     # önündekini okumak, bilmediğini söylemek, tarayıcıya bakmak, kandırılmamak
-    "okuma": "ters arac sayfa kayit akil oz basamak dunya disari belge metin kutuphane ag teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
+    "okuma": "ters arac sayfa kayit akil oz basamak dunya disari belge metin kutuphane ag arastir gunluk teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
     # dertleşmek, yazmak, ton ve üslup, rol
     "sohbet": "yazi sohbet tarz ton yazar lumo sahne kisi iliski kural kavanoz odev evren oyun acil",
     # neden-sonuç, planlama, ajanların ortak işi, kasaba dünyası
@@ -807,6 +812,8 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += damar_rows(d, rng)  # su: neden zinciri, gecikmeli sonuç, karşı olgu, fiyat dalgası, söylenti zinciri
             # 2026-12-10: kendi tohumlarıyla (ortak akışı tüketmez): ağ, taş oyunu, büyük yarışma
             rows += ag_rows(d)  # Kasaba Ağı: sorgu kurma, sonuç okuma, çelişki, reklam, tuzak, yok
+            rows += arastir_rows(d)  # Kasaba Ağı 2: bağlamla arama sözü, ikizli okuma, kanıt > yetki > tarih, merak
+            rows += gunluk_rows(d)  # günlük akıl: çakışma, yetişir mi, koşul (bilinemez), bütçe, doz; ikizli
             rows += tas_rows(d)  # Kasaba Taşları: çözücüyle doğrulanan ipucu, tehlike, yardım, sayım, kural
             rows += buyuk_rows(d)  # Büyük Yarışma: soru, hakem, puan tablosu, ödül
             rows += ofis_rows(d)  # ajan ofisleri: kasabalının işi, ajanın kendi motoruyla hesabı
@@ -932,7 +939,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
                     kalip_atilan[f] += 1
                     continue
                 cv = _cevaplar(row)
-                if AYNI_CEVAP_SINIR > 0 and any(ayni[c] >= AYNI_CEVAP_SINIR for c in cv):
+                if AYNI_CEVAP_SINIR > 0 and any(ayni[c] + cv.count(c) > AYNI_CEVAP_SINIR for c in cv):  # aynı cevap bir satırda iki kez de olabilir
                     ayni_atilan += 1
                     continue
                 ayni.update(cv)

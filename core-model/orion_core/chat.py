@@ -433,7 +433,8 @@ def _write_mixed(raw: Path, wiki_iter, corpus: list[str], cache: Path, max_chars
     cfg = dcfg.load() if dcfg.DEFAULT_PATH.exists() else None
     caps = dcfg.caps(cfg)
     allow = set(cfg["lisans_izinli"]) if cfg else set(EXTRA_LICENSES)
-    wiki = [t.replace("\x00", " ") for t in wiki_iter]
+    # 2026-12-25 (sahibin kararı, Araştıran Orion): pay sınırı 0 ise Vikipedi akışı hiç okunmaz (indirme de olmaz)
+    wiki = [] if caps.get("vikipedi") == 0 else [t.replace("\x00", " ") for t in wiki_iter]
     files = mix.resolve(corpus, cache)
     ratio, st = mix.sample(files, caps, allow, {"vikipedi": sum(map(len, wiki))}, max_chars=max_chars)
     got: dict = {}

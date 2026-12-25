@@ -31,11 +31,12 @@ jobs:
       MAXC: '2400000000'
     steps:
       - uses: actions/checkout@v4
+      # 2026-12-25 (sahibin kararı, Araştıran Orion): çevrilmiş Vikipedi (derlem-enwiki, derlem-simplewiki) ön eğitime girmez
       - name: Derlem listesi (kaggle.yml ile aynı kural) ve güncellik denetimi
         id: ls
         run: |
           CORPUS=""
-          for T in $(gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^derlem-' | grep -v -e '^derlem-kesif-' -e '^derlem-dmmath$' | sort); do
+          for T in $(gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^derlem-' | grep -v -e '^derlem-kesif-' -e '^derlem-dmmath$' -e '^derlem-enwiki$' -e '^derlem-simplewiki$' | sort); do
             gh release view "$T" --json assets -q '.assets[].name' 2>/dev/null | grep -q '\.jsonl\.gz$' && CORPUS="$CORPUS https://github.com/$GITHUB_REPOSITORY/releases/tag/$T"
           done
           CORPUS="${CORPUS# }"; echo "derlem: $CORPUS"

@@ -92,7 +92,7 @@ def test_config_rules():
     assert on <= {"trwikisource", "trwikibooks", "trwikiquote", "trwiktionary"}
     assert all(not s.get("model_uretimi") for s in srcs.values())
     caps = C.caps(cfg)
-    assert caps["akademik"] <= 0.20 and caps["kod"] <= 0.15 and caps["vikipedi"] is not None
+    assert caps["akademik"] <= 0.20 and caps["kod"] <= 0.15 and caps["vikipedi"] == 0
     for bad in ("fineweb", "culturax", "oscar", "mc4"):
         assert not any(bad in n for n in srcs)
     # sahip kararı: resmî kurum metinleri (meclis/hukuk) Türkçe derleminde yok
@@ -461,9 +461,10 @@ def test_chat_prepare_with_corpus(tmp_path):
     der = st["derlem"]
     assert der["atilan"] == {"lisans": 1, "egitim_izni_yok": 1, "model_uretimi": 1}
     pay = der["pay"]
-    assert der["alinacak_karakter"]["kod"] > 0 and pay.get("kod", 0) <= 0.15 + 0.06 and pay["vikipedi"] <= 0.35 + 0.06 and pay["genel"] > 0.3, pay
+    assert der["alinacak_karakter"]["kod"] > 0 and pay.get("kod", 0) <= 0.15 + 0.06 and pay.get("vikipedi", 0) == 0 and pay["genel"] > 0.3, pay
     raw = (tmp_path / "data" / "raw.txt").read_text()
     assert "izinsiz" not in raw and "izinyok" not in raw and "model 0" not in raw
+    assert "viki" not in raw  # 2026-12-25: Vikipedi payı 0, metni ön eğitime girmez
     assert "derlem" in st["source"] and st["train_tokens"] > 0
     # yeniden çalışmada raw.txt korunur, derlem istatistiği data.json'a yine yazılır
     st2 = chat.prepare(tmp_path / "data", 10**9, vocab=300, texts=wiki, open_data=False, corpus=[str(d)])

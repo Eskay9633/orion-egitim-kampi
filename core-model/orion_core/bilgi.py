@@ -842,7 +842,9 @@ def build(out: Path, seed: int = 7) -> dict:
                      ("kulupler", lambda: club_dialogs(_q("club", Q_CLUB))), ("universiteler", lambda: university_dialogs(_q("uni", Q_UNI))),
                      ("ajan", lambda: _ajan_rows(rng)),
                      ("kisiler", lambda: people_dialogs(_q("people", Q_PEOPLE), rng)[:15000]),
-                     ("vikipedi-okuma", lambda: _wiki_rows(rng)), ("squad-tr", lambda: _squad_rows(rng)),
+                     # 2026-12-25 (sahibin kararı, Araştıran Orion): "vikipedi-okuma" çıktı; Vikipedi okuma derslerine ezber
+                     # kaynağı olarak girmez (_wiki_rows duruyor, çağrılmıyor)
+                     ("squad-tr", lambda: _squad_rows(rng)),
                      ("temel", basic_fact_dialogs), ("belirsiz", lambda: unsure_dialogs(rng)), ("yetenek", capability_dialogs),
                      ("guncel", lambda: live_info_dialogs(rng))]:
         try:

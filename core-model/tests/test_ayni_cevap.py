@@ -43,3 +43,12 @@ def test_is_satiri_ve_kisa_cevap_sinira_girmez(monkeypatch):
     sonra, _, _ = kurgu.select(rows, 400, random.Random(1))
     assert Counter(r["turns"][0][1] for r in once) == Counter(r["turns"][0][1] for r in sonra)
     assert kurgu.select.ayni_cevap_atilan == 0
+
+
+def test_satir_icinde_iki_kez_gecen_cevap_siniri_asmaz(monkeypatch):
+    a = "Tamam, bunu not ettim; istersen sonra yeniden sorarsın."
+    rows = [{"bilgi": f"B{i}", "turns": [[f"s{i}", a], [f"t{i}", a]], "kind": "hafiza-x", "source": "kurgu",
+             "license": "orion-kendi", "training_allowed": True} for i in range(100)]
+    monkeypatch.setattr(kurgu, "AYNI_CEVAP_SINIR", 5)
+    kept, _, _ = kurgu.select(rows, 100, random.Random(2))
+    assert sum(len(r["turns"]) for r in kept) <= 5

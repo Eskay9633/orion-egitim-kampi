@@ -25,8 +25,8 @@
   "resmi_kurum_metinleri": "Sahip kararı (2026-11-05): meclis tutanakları, mevzuat, mahkeme kararları Türkçe öğrenmenin çekirdeği değil — dışarıda."
  },
  "pay_siniri": {
-  "_aciklama": "Örnekleme anında dil modeli akışındaki EN ÇOK pay (chat.prepare --corpus). null = sınırsız. Sahibin yönü (2026-11-06): asıl veri kaynağı İngilizceden çeviri; çeviri metin ≤%45, kod ≤%15, Vikipedi ≤%35.",
-  "vikipedi": 0.35,
+  "_aciklama": "Örnekleme anında dil modeli akışındaki EN ÇOK pay (chat.prepare --corpus). null = sınırsız. Sahibin yönü (2026-11-06): asıl veri kaynağı İngilizceden çeviri; çeviri metin ≤%45, kod ≤%15. Vikipedi 0 (sahibin kararı 2026-12-25, Araştıran Orion: model bilgi deposu değildir; Vikipedi ön eğitime ezber kaynağı olarak girmez, telefonda bilginin bulunduğu yerlerden biridir. Önceki pay ≤%35).",
+  "vikipedi": 0,
   "akademik": 0.2,
   "sozluk": 0.05,
   "matematik": 0.1,

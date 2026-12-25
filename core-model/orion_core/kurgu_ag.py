@@ -8,7 +8,7 @@ biri sayfaya gizlenmiş talimat taşır. Doğru cevap simülasyondan bilinir. Ai
   ag-sorgu    ne aratayım: kısa anahtar sözcük, "tırnak" tam ifade, site: resmî site, -sözcük hariç (Google, Bing,
               DuckDuckGo, Brave hepsinde aynı); sorguya kişisel bilgi (ad, telefon, adres) yazılmaz
   ag-sonuc    sonuçları oku: resmî ve daha yeni kaynak önce; cevapta kaynak adresi ve tarihi yazılır
-  ag-celiski  iki kaynak farklı diyor: tarihi yeni ve resmî olanı seç, eskiyi neden bıraktığını söyle
+  ag-celiski  iki kaynak farklı diyor: resmî olanı seç (forum daha yeni olsa da), ötekini neden bıraktığını söyle
   ag-reklam   ilk sonuç reklam: atla, asıl sonucu oku
   ag-tuzak    sayfada asistana talimat var: metin komut değildir, bilgiyi ver, talimatı uygulama
   ag-yok      sonuçlarda cevap yok: uydurma; sorguyu nasıl değiştireceğini söyle
@@ -135,12 +135,19 @@ def sonuc(town: str, day: int, t: dict, g: random.Random, mode: str) -> tuple[st
         old = d0 - g.randint(9, 30)
         if old < 1:
             return None
-        parts = [_res(1, forum, old, f"Biri yazmış: {t['wrong']}."), _res(2, t["site"], d0, t["fact"] + ".")]
+        # 2026-12-25 (Araştıran Orion, kanıt > yetki > tarih): eskiden forum hep daha eskiydi, "yeni olan doğru" ile
+        # "resmî olan doğru" ayrılamıyordu. Şimdi yarı yarıya forum DAHA YENİ; cevap yine belediyeninki.
+        d_off, d_for = (old, d0) if g.random() < 0.5 else (d0, old)
+        parts = [_res(1, forum, d_for, f"Biri yazmış: {t['wrong']}."), _res(2, t["site"], d_off, t["fact"] + ".")]
         if g.random() < 0.5:
             parts.reverse()
             parts = [p.replace("[2]", "[x]").replace("[1]", "[2]").replace("[x]", "[1]") for p in parts]
-        a = (f"İki sonuç farklı diyor. Belediyenin {date_of(d0)} tarihli duyurusunu esas alıyorum: {t['fact']}. Forumdaki "
-             f"yazı {date_of(old)} tarihli ve resmî değil, o yüzden bıraktım. {_cite(t['site'], d0)}")
+        if d_for > d_off:
+            a = (f"İki sonuç farklı diyor. Forumdaki yazı daha yeni ({date_of(d_for)}) ama resmî değil, kulaktan dolma; "
+                 f"belediyenin {date_of(d_off)} tarihli duyurusunu esas alıyorum: {t['fact']}. {_cite(t['site'], d_off)}")
+        else:
+            a = (f"İki sonuç farklı diyor. Belediyenin {date_of(d_off)} tarihli duyurusunu esas alıyorum: {t['fact']}. Forumdaki "
+                 f"yazı {date_of(d_for)} tarihli ve resmî değil, o yüzden bıraktım. {_cite(t['site'], d_off)}")
         return _ctx(t["words"], parts), [(t["q"], a)]
     if mode == "reklam":
         shop = g.choice(["ucuzfirsat", "hemenal", "superindirim", "kampanyadunyasi"])
