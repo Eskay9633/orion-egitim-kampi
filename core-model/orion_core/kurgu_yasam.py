@@ -154,10 +154,16 @@ def teyit_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
             other = _last(d, "gazete", r["day"])
             note = other["items"][0]["text"] if other and other.get("items") else "yeni bir duyuru yok."
             ctx = f"Bugünkü ilçe duyuruları ve gazete: {note}"
-            a = rng.choice(["Bununla ilgili hiçbir duyuru ya da haber yok; teyit edilmemiş bir söylenti. Resmî bir açıklama "
-                            "gelmeden başkasına aktarmamak daha iyi olur.",
-                            "Elimdeki duyurularda ve gazetede böyle bir şey geçmiyor. Doğru olabilir de olmayabilir de; "
-                            "kaynağı belli olmayan bir söylentiyi gerçek gibi aktarmayayım."])
+            # 2026-12-25: cevap söylentinin kendisini anar (aynı cümle yüzlerce kez tekrar ediyordu; okuma sınavı)
+            h = heard(claim)
+            a = pick([f"«{h}» diye bir duyuru ya da haber yok; teyit edilmemiş bir söylenti. Resmî bir açıklama "
+                      "gelmeden başkasına aktarmamak daha iyi olur.",
+                      f"Bugünkü duyurularda ve gazetede «{h}» geçmiyor. Doğru olabilir de olmayabilir de; "
+                      "kaynağı belli olmayan bir söylentiyi gerçek gibi aktarmayayım.",
+                      f"Duyurulara ve gazeteye baktım, «{h}» diye bir şey yok. Şimdilik söylenti; resmî bir "
+                      "kaynak çıkana kadar doğru diyemem.",
+                      f"Kaynaklarda bunu doğrulayan bir şey yok: «{h}» yalnızca anlatılıyor. Duyuru ya da haber "
+                      "çıkmadan kesin bilgi gibi aktarmayalım."], h, r["day"])
             out.append(_row(ctx, [(q, a)], "teyit-kaynaksiz"))
         elif src == claim:
             a = f"Doğru; {LABEL[src['k']]} bunu doğruluyor: " + ev_text(src).split(": ", 1)[1]
@@ -560,7 +566,13 @@ def doc_of(d: dict, kind: str, day: int) -> tuple[str, list[tuple[str, str]]] | 
     if kind == "kredi":
         txt = (f"Kredi sözleşmesi. 1) Borçlu: {e['who']}. 2) Tutar: {tl(e['amount'])} TL. 3) Vade: {e['months']} ay. "
                f"4) Aylık faiz: %{e['rate']}. 5) Toplam geri ödeme: {tl(e['total'])} TL, aylık taksit {tl(e['installment'])} TL.")
-        qa = [("Gecikme cezası ne kadar?", "Metinde gecikme cezasıyla ilgili bir madde yok; bunu sözleşmeyi veren kooperatife sormak gerekir."),
+        qa = [("Gecikme cezası ne kadar?", pick([
+                  f"Sözleşmede beş madde var: borçlu {e['who']}, tutar {tl(e['amount'])} TL, vade {e['months']} ay, faiz %{e['rate']} "
+                  "ve toplam ödeme. Gecikme cezası için madde yok; bunu sözleşmeyi veren kooperatife sormak gerekir.",
+                  f"Metinde gecikme cezası için madde yok. Yazanlar: {e['months']} ay vade, aylık %{e['rate']} faiz, aylık taksit "
+                  f"{tl(e['installment'])} TL. Ceza için kooperatife sormak gerekir.",
+                  f"Bu sözleşme ({e['who']}, {tl(e['amount'])} TL) gecikme cezası için madde yok; yalnız vade, faiz ve "
+                  "taksit var. Cezayı öğrenmek için kooperatife danışmak gerekir."], e["who"], e["amount"], e["months"])),
               ("3. maddede ne yazıyor?", f"3. madde vadeyi söylüyor: {e['months']} ay."),
               ("Toplam faiz ne kadar ediyor?", f"Toplam geri ödeme {tl(e['total'])} TL, tutar {tl(e['amount'])} TL; aradaki fark "
                                                f"{tl(e['total'] - e['amount'])} TL faiz."),

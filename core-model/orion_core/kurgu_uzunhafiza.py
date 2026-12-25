@@ -14,6 +14,7 @@ import random
 from collections import defaultdict
 from datetime import date, timedelta
 
+from .kurgu_ifade import pick
 from .kurgu_asistan import NEWS, _row
 from .kurgu_soz import vary_row
 from .kurgu_takvim import AY, tarih
@@ -72,8 +73,13 @@ def kisi_rows(notes: list[tuple[date, str]], others: list[str], age, g: random.R
     if others:
         w = g.choice(others)
         q = g.choice([f"Sana \"{w}\" dediğimi hatırlıyor musun, ne zamandı?", f"Geçenlerde \"{w}\" demiştim ya, ne zamandı?"])
-        a = ("Böyle bir not bende yok; hatırlamıyorum, o yüzden tarih de uyduramam. "
-             "Belki bana anlatmadın ya da başka biriyle konuştun. Şimdi anlatırsan not alırım.")
+        # 2026-12-25: cevap aranan sözü anar (aynı cümle yüzlerce kez tekrar ediyordu)
+        a = pick([f"Notlarımda \"{w}\" diye bir şey yok; hatırlamıyorum, o yüzden tarih de uyduramam. "
+                      "Belki bana anlatmadın ya da başka biriyle konuştun. Şimdi anlatırsan not alırım.",
+                      f"\"{w}\" dediğine dair bir not bulamadım; hatırlamıyorum, ne zaman olduğunu da söyleyemem. "
+                      "İstersen şimdi anlat, tarihiyle not alayım.",
+                      f"Kayıtlarımda \"{w}\" geçmiyor, hatırlamıyorum. Tarih uydurmayayım; belki başka biriyle konuşmuştun. "
+                      "Anlatırsan not ederim."], w, "kurgu_uzunhafiza.py")
         out.append(_row(ctx, [(q, a)], "uzunhafiza-yok"))
     return [x for x in (vary_row(r, age, g, 0.4) for r in out) if x]
 

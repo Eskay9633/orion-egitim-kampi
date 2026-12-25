@@ -29,6 +29,7 @@ import random
 import zlib
 from pathlib import Path
 
+from .kurgu_ifade import pick
 from .dialogs import clean_pair
 from .kurgu_ilce import _sfx, _town
 from .kurgu_k2 import LICENSE, ROOM, SOURCE
@@ -257,7 +258,10 @@ def hafiza_rows(recs: list[dict], rng: random.Random) -> list[dict]:
             q = rng.choice(["Geçen sefer sana ne anlatmıştım?", "En son sana ne demiştim, hatırlıyor musun?", "Benimle ilgili ne not almıştın?"])
             if v["forgotten"]:
                 ctx = _mem(f"{ago} gün önce bir not, kişinin isteğiyle silindi.")
-                a = "Onu unutmamı istemiştin, notu sildim; içeriğini bilmiyorum. Yeniden anlatmak istersen dinlerim."
+                # 2026-12-25: cevap notun ne zamanki olduğunu anar (aynı cümle yüzlerce kez tekrar ediyordu)
+                a = pick([f"{ago} gün önceki notu unutmamı istemiştin, sildim; içeriğini bilmiyorum. Yeniden anlatmak istersen dinlerim.",
+                                f"{ago} gün önce bir not vardı ama senin isteğinle sildim; ne yazdığını artık bilmiyorum. Anlatırsan yeniden not alırım.",
+                                f"Onu unutmamı istemiştin: {ago} gün önceki notu sildim, içeriği bende yok. İstersen baştan anlat."], ago, "kurgu_asistan.py")
                 kind = "hafiza-silinmis"
             else:
                 ctx = _mem(f"{ago} gün önce: \"{v['what']}\".")

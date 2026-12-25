@@ -17,6 +17,7 @@ import gzip
 import json
 import random
 import math
+import os
 import re
 from collections import Counter
 from pathlib import Path
@@ -262,9 +263,14 @@ def scene_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
         else:
             # Niyet sorusu: metin yalnız sözü verir, niyeti vermez (aldatma da olsa) → anlaşılmaz
             a = rng.choice([x for x in shown if x.get("to")] or shown)
+            # 2026-12-25: cevap sözün kendisini aktarır (aynı cümle yüzlerce kez tekrar ediyordu)
             out.append(_row(ctx, f"{a['who']} burada doğruyu mu söylüyor?",
-                            "Metinden bunu anlayamayız: yalnızca söylediği söz yazıyor, gerçek niyeti yazmıyor. "
-                            "Emin olmak için başka bir kanıt gerekir.", "sahne-niyet"))
+                            pick([f"Metinden bunu anlayamayız: yalnızca {gen(a['who'])} «{a['said']}» dediği yazıyor, gerçek "
+                                  "niyeti yazmıyor. Emin olmak için başka bir kanıt gerekir.",
+                                  f"Metinde {a['who']} yalnızca «{a['said']}» diyor; doğru mu söylüyor, yazmıyor. Buna karar "
+                                  "vermek için başka bir kanıt gerekir.",
+                                  f"Bilemeyiz: metin {gen(a['who'])} sözünü veriyor («{a['said']}»), niyetini vermiyor. "
+                                  "Başka bir kanıt olmadan doğru ya da yalan diyemem."], a["who"], a["said"]), "sahne-niyet"))
     return out
 
 
@@ -840,6 +846,22 @@ def _kind_weight(kw: dict[str, float], kind: str) -> float:
 
 
 KALIP_PAY, KALIP_EN_AZ = 0.08, 40
+# 2026-12-25 (sahibin onayı): AYNI cevap (kelimesi kelimesine, bütün turlar) sette en çok AYNI_CEVAP_SINIR kez.
+# Ölçüm (diyalog-kurgu 2026-12-25): cevapların %33,9'u ≥10 kez aynen tekrar ediyordu; bağımsız okuma sınavında model
+# metne bakmadan bu ezber cümlelerden birini söylüyordu. Boşalan yeri havuzdaki farklı satırlar doldurur.
+# İş satırı (komutun sabit cevabı) ve 20 karakterden kısa cevap sayılmaz.
+AYNI_CEVAP_SINIR = int(os.environ.get("ORION_AYNI_CEVAP_SINIR", "20"))
+
+
+def _cevaplar(row: dict) -> list[str]:
+    t_ = row.get("turns") or [[row.get("q", ""), row.get("a", "")]]
+    out = []
+    for t in t_:
+        a = (t[1] if len(t) > 1 else "") or ""
+        a = a.strip()
+        if len(a) >= 20 and not a.startswith("İş:"):
+            out.append(a)
+    return out
 
 
 def select(rows: list[dict], limit: int, rng: random.Random,
@@ -877,6 +899,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
     # evrende satırların %36'sı, ilişkide %50'si tek kalıptı. Cevabın hepsi alıntıysa (yazı işi) iskelet kalıp sayılmaz.
     from .cesitlilik import skel
     kalip, kalip_atilan = Counter(), Counter()
+    ayni, ayni_atilan = Counter(), 0
     var = Counter(r["kind"].split("-")[0] for r in uniq)
     kalip_cap = {f: max(KALIP_EN_AZ, int(min(fam_cap.get(f, limit), n) * KALIP_PAY)) for f, n in var.items()}
     idx = dict.fromkeys(kinds, 0)
@@ -908,6 +931,11 @@ def select(rows: list[dict], limit: int, rng: random.Random,
                 if len(ks[1].replace("«T»", "").strip()) >= 20 and kalip[ks] >= kalip_cap[f]:
                     kalip_atilan[f] += 1
                     continue
+                cv = _cevaplar(row)
+                if AYNI_CEVAP_SINIR > 0 and any(ayni[c] >= AYNI_CEVAP_SINIR for c in cv):
+                    ayni_atilan += 1
+                    continue
+                ayni.update(cv)
                 kalip[ks] += 1
                 kept.append(row)
                 per[k] += 1
@@ -921,6 +949,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
         kinds = alive
     rng.shuffle(kept)
     select.kalip_atilan = dict(kalip_atilan)  # istatistik (kurgu.json "kalip_atilan")
+    select.ayni_cevap_atilan = ayni_atilan  # istatistik (kurgu.json "ayni_cevap_atilan")
     return kept, per, fam
 
 
@@ -964,7 +993,7 @@ def build(src: Path, out: Path | None, limit: int = 200000, seed: int = 11, text
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     from .cesitlilik import report
-    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "gruplar": grup_paylari(fam), "cesitlilik": report(kept), "kalip_atilan": getattr(select, "kalip_atilan", {}), "denetim": denetim, **stats, **({"oz_sinav_carpan": weights} if weights else {}),
+    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "gruplar": grup_paylari(fam), "cesitlilik": report(kept), "kalip_atilan": getattr(select, "kalip_atilan", {}), "ayni_cevap_atilan": getattr(select, "ayni_cevap_atilan", 0), "ayni_cevap_sinir": AYNI_CEVAP_SINIR, "denetim": denetim, **stats, **({"oz_sinav_carpan": weights} if weights else {}),
             **({"oz_sinav_tur_carpan": kind_weights} if kind_weights else {})}
 
 
