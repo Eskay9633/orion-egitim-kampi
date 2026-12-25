@@ -23,9 +23,14 @@ def istek(url, body=None):
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.status, json.loads(r.read() or b"null")
     except urllib.error.HTTPError as e:
+        try:  # hata gövdesi yalnız hata metnidir; başarı gövdesi asla yazılmaz
+            print(f"  [{url.split('?')[0]} HTTP {e.code}] {e.read()[:200].decode('utf-8', 'replace')}")
+        except Exception:
+            pass
         return e.code, None
-    except Exception as e:  # ağ hatası
-        return 0, str(type(e).__name__)
+    except Exception as e:  # ağ ya da biçim hatası
+        print(f"  [{url.split('?')[0]}] {type(e).__name__}: {str(e)[:200]}")
+        return 0, None
 
 
 def main():
