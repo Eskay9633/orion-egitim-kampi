@@ -134,7 +134,8 @@ jobs:
           # 2026-12-05: öz sınav çarpanı (oz-sinav.yml; en zayıf ajanın alanı daha çok pay alır). Yoksa paylar aynen.
           W=""; gh release download oz-sinav --pattern carpan.json --dir ../kurgu-out --clobber 2>/dev/null && W="--weights ../kurgu-out/carpan.json" \
             || echo "öz sınav çarpanı yok, paylar aynen"
-          python -m orion_core.kurgu ../kurgu/kasaba-egitim.jsonl.gz ../kurgu-out/kurgu.jsonl.gz --rows-in ../parcalar/havuz/*.jsonl.gz --stats ../kurgu-out/kurgu.json $K $W
+          python -m orion_core.kurgu ../kurgu/kasaba-egitim.jsonl.gz ../kurgu-out/kurgu.jsonl.gz --rows-in ../parcalar/havuz/*.jsonl.gz --stats ../kurgu-out/kurgu.json $K $W \
+            --seed $((11 + ${{ github.run_number }}))  # 2026-12-25: sabit kasabaların satırları her koşuda yeni tohumla (önce hep 11)
           cat ../parcalar/havuz/*.jsonl.gz > ../kurgu-out/kurgu-havuz.jsonl.gz
           cat ../parcalar/ilce-kayit/*.jsonl.gz > ../kurgu-out/ilceler.jsonl.gz
           python3 - <<'EOF'

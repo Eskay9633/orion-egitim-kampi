@@ -60,6 +60,7 @@ from .kurgu_sayfa import sayfa_rows
 from .kurgu_ters import ters_rows
 from .kurgu_akil import akil_rows
 from .kurgu_oz import oz_rows
+from .kurgu_basamak import basamak_rows
 from . import orion_sesi
 from .kurgu_isler import isler_rows
 from .kurgu_yazi import yazi_rows
@@ -145,7 +146,8 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # "söylemedin" demek; mantık ikizleri (herkes/hiç kimse/bazı, eğer, sıra, eleme; "bilinemez")
                 "kayit": 0.05, "akil": 0.07,
                 "mahalle": 0.01,  # 2026-12-25: mahalle karşılaştırma soruları gruba yazılmamıştı (son sette 37 satır "?")
-                "oz": 0.05}  # 2026-12-25 öz farkındalık (kurgu_oz.py)
+                "oz": 0.05,
+                "basamak": 0.06}  # 2026-12-25 zorluk basamakları (kurgu_basamak.py): hesap 1-2-3 adım, mantık 2-3-4 önerme  # 2026-12-25 öz farkındalık (kurgu_oz.py)
 
 # 2026-12-24 (sahibin onayı: "simülasyonu dört gruba topla"): 80 aile dört grupta toplanır; önce grup payı, sonra aile ve tür
 # sınırı uygulanır. Hiçbir ders silinmedi: kasaba dersleri depoda durur, yalnız payları küçülür. Yeni aile buraya eklenmeden
@@ -157,7 +159,7 @@ GRUP_AILE = {
     # günlük konuşmadan işi seçmek, ajanın motoruna vermek, sonucu aktarmak
     "telefon": "telefon kopru motor zoe daginik netlestir hafiza uzunhafiza takvim gun pazar aritmetik hesap",
     # önündekini okumak, bilmediğini söylemek, tarayıcıya bakmak, kandırılmamak
-    "okuma": "ters arac sayfa kayit akil oz disari belge metin kutuphane ag teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
+    "okuma": "ters arac sayfa kayit akil oz basamak disari belge metin kutuphane ag teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
     # dertleşmek, yazmak, ton ve üslup, rol
     "sohbet": "yazi sohbet tarz ton yazar lumo sahne kisi iliski kural kavanoz odev evren oyun acil",
     # neden-sonuç, planlama, ajanların ortak işi, kasaba dünyası
@@ -811,6 +813,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += daginik_rows(d)  # gerçeklik 1: araya giren söz, yanlış hatırlama, belirsiz gösterme, iki istek
             rows += oran_rows(d)  # gerçeklik 2: TÜİK TÜFE ile fiyat/kira/maaş hesabı, mevsim ortalaması (doğrulanmadı)
             rows += ters_rows(d)  # 2026-12-24: ikiz sorular (Bilgi'yi okumak) ve tarayıcıya uzanmak (kendi tohumu)
+            rows += basamak_rows(d)  # 2026-12-25: zorluk basamakları (her basamak ayrı tür, ikiz)
             rows += oz_rows(d)  # 2026-12-25: öz farkındalık ikizleri (bilir/kaynak/yapar/hata)
             rows += akil_rows(d)  # 2026-12-25: kayıt okuma ve mantık ikizleri (kendi tohumu)
             rows += sayfa_rows(d)  # 2026-12-24: başlıklı sayfadan okumak (ikiz sayfalar; kendi tohumu)

@@ -186,7 +186,7 @@ def build(rows: list[dict], per_kind: int, rng: random.Random) -> list[dict]:
             continue
         if r["kind"].startswith(("telefon-", "yazi-")):  # kendi sınavları var (kurgu_isler.isler_sinavi, kurgu_yazi.yazi_sinavi)
             continue
-        if r["kind"].startswith(("ters-", "arac-", "sayfa-", "kayit-", "akil-", "oz-")):  # ikiz sorular kendi sınavında (kurgu_ters.okuma_sinavi), çift puanla
+        if r["kind"].startswith(("ters-", "arac-", "sayfa-", "kayit-", "akil-", "oz-", "basamak-")):  # ikiz sorular kendi sınavında (kurgu_ters.okuma_sinavi), çift puanla
             continue
         if r["kind"].startswith(("motor-", "kopru")):  # eğitim tohumlu motor hakemi dosyasından; köprü soruları
             continue                                    # ajan-motor-sinavi.jsonl'den (sınav tohumu) kurulur
