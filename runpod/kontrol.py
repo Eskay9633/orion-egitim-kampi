@@ -4,11 +4,21 @@ Halka açık depoda koşar: günlük herkese açıktır. Bu yüzden anahtar, bak
 YAZILMAZ; yalnız "çalışıyor mu" ve herkese açık kart fiyatları yazılır.
 Çağrılar: REST GET /pods, GET /billing/pods; GraphQL yalnız 'query' (mutation yok).
 """
-import json, os, sys, urllib.error, urllib.request
+import json, os, socket, sys, time, urllib.error, urllib.request
 
 REST = os.environ.get("RUNPOD_REST_URL", "https://rest.runpod.io/v1").rstrip("/")
 GQL = os.environ.get("RUNPOD_GQL_URL", "https://api.runpod.io/graphql")
 KEY = os.environ.get("RUNPOD_API_KEY", "").strip()
+
+
+def ad_coz(host):
+    for i in range(4):
+        try:
+            return sorted({a[4][0] for a in socket.getaddrinfo(host, 443)})
+        except OSError as e:
+            print(f"  [ad çözme {host}, deneme {i + 1}] {e}")
+            time.sleep(5 * (i + 1))
+    return []
 
 
 def istek(url, body=None):
@@ -38,6 +48,9 @@ def main():
         print("SONUÇ: RUNPOD_API_KEY sırrı bulunamadı (boş).")
         return 1
     satir = []
+    for host in ("rest.runpod.io", "api.runpod.io"):
+        ip = ad_coz(host)
+        satir.append(f"Adres {host}: {'bulundu' if ip else 'BULUNAMADI'}")
     st, pods = istek(REST + "/pods")
     ok = st == 200
     satir.append(f"Anahtar (Podlar oku): {'ÇALIŞIYOR' if ok else 'OLMADI'} (HTTP {st})")
