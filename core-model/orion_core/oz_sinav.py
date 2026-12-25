@@ -23,6 +23,7 @@ from . import yeni_bakis
 from .kurgu_isler import isler_karnesi, isler_sinavi
 from .kurgu_ters import okuma_karnesi, okuma_sinavi
 from .kurgu_akil import akil_sinavi
+from .kurgu_oz import oz_sinavi
 from .kurgu_yazi import yazi_sinavi
 from .sinav_salonu import karne, score
 
@@ -88,7 +89,7 @@ ALAN_AJAN = {
     "ortak": "mike",
     # 2026-12-24 okuma (kurgu_ters.py): ikiz sorular ve tarayıcıya uzanmak Sophia'nın (araştırma); karnede ayrı "okuma"
     "ters": "sophia", "arac": "sophia", "sayfa": "sophia", "okuma": "sophia",
-    "kayit": "emma", "akil": "sophia",  # 2026-12-25 (kurgu_akil.py); karnede ayrı "akil" bölümü
+    "kayit": "emma", "akil": "sophia", "mahalle": "chloe", "oz": "sophia",  # 2026-12-25 (kurgu_akil.py); karnede ayrı "akil" bölümü
     # 2026-12-24 telefon hayatı (işi seçmek Mike'ın, dağıtıcı) ve yazı işleri (Lexi); karnede ayrı "telefon" ve "yazi"
     "telefon": "mike", "yazi": "lexi",
     "iliski": "emma", "zaman": "chloe", "yanlis": "sophia", "sahne": "lexi", "kisi": "emma", "baglam": "lexi", "olay": "lexi",
@@ -256,7 +257,7 @@ def carpanlar(alan: dict[str, dict], ajan: dict[str, dict]) -> tuple[dict[str, f
 def yeni_sinav(items: list[dict], a: argparse.Namespace) -> list[dict]:
     """Eski sınavın yanına yeni bölümler: okuma (ikiz), telefon (işi seçme), yazı. Eski sorular ve karne aynen kalır."""
     return (items + okuma_sinavi(a.okuma, a.seed) + isler_sinavi(a.telefon, a.seed) + yazi_sinavi(a.yazi, a.seed)
-            + akil_sinavi(getattr(a, "akil", 25), a.seed))
+            + akil_sinavi(getattr(a, "akil", 25), a.seed) + oz_sinavi(getattr(a, "oz", 16), a.seed))
 
 
 def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -> dict:

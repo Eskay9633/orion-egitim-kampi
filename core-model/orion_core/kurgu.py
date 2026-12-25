@@ -59,6 +59,7 @@ from .kurgu_matematik import matematik_rows
 from .kurgu_sayfa import sayfa_rows
 from .kurgu_ters import ters_rows
 from .kurgu_akil import akil_rows
+from .kurgu_oz import oz_rows
 from . import orion_sesi
 from .kurgu_isler import isler_rows
 from .kurgu_yazi import yazi_rows
@@ -74,22 +75,22 @@ SOURCE = "kurgu-kasaba"
 FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "arsiv": 0.02, "turizm": 0.07, "siparis": 0.06, "ilce": 0.10,
                 "hava": 0.04, "lig": 0.04, "is": 0.03, "kredi": 0.02,
                 "sohbet": 0.12,  # 2026-12-04: kasabalı↔asistan çok turlu sohbet, yazma, açıklama
-                "zoe": 0.08,  # 2026-12-04: Zoe'nin kasaba WhatsApp'ı (kurgu_zoe.py; sahibin isteği)
+                "zoe": 0.05,  # 2026-12-04: Zoe'nin kasaba WhatsApp'ı (kurgu_zoe.py; sahibin isteği)
                 # 2026-12-05: kasabalının asistanı (kurgu_asistan.py; sahibin isteği): üslup, hafıza, netleştirme, ton, kavanoz
                 "tarz": 0.05, "hafiza": 0.04, "netlestir": 0.04, "ton": 0.03, "kavanoz": 0.04,
                 # 2026-12-05: dışarı çıkmayı bilmek (kurgu_disari.py; sahibin isteği: "internet çıkmayı da öğrenmesi gerekiyor")
-                "disari": 0.06,
+                "disari": 0.03,
                 # 2026-12-05: kasaba yaşamı (kurgu_yasam.py; sahibin isteği "hepsini yap"): teyit, itiraz, hesap, kural,
                 # ödev, acil, kütüphane, metin
-                "teyit": 0.04, "itiraz": 0.04, "hesap": 0.05, "kural": 0.03, "odev": 0.03, "acil": 0.02,
+                "teyit": 0.04, "itiraz": 0.04, "hesap": 0.07, "kural": 0.03, "odev": 0.03, "acil": 0.02,
                 "kutuphane": 0.03, "metin": 0.03,
                 # 2026-12-05 (2): kelime/yap-boz oyunları (kurgu_oyun.py) ve bağlı çok işli gün konuşmaları (kurgu_gun.py)
                 "oyun": 0.03, "gun": 0.04,
                 # 2026-12-05 (3): Kasaba 2.5 — Kapı (kurgu evrende rol, kurala sadakat, rolü kırma) ve Oyun Atölyesi
-                "evren": 0.06, "atolye": 0.04,
+                "evren": 0.03, "atolye": 0.04,
                 # 2026-12-05 (4): kandırma köşesi (metin komut değildir), haklıysan kabul et (yeni tarihli kaynak),
                 # uzun hafıza (aylar boyu tarihli notlar), Türk takvimi ve kültür (gerçek takvimle tarih hesabı)
-                "kandirma": 0.04, "kabul": 0.03, "uzunhafiza": 0.03, "takvim": 0.03,
+                "kandirma": 0.02, "kabul": 0.03, "uzunhafiza": 0.03, "takvim": 0.03,
                 # 2026-12-05 (5): çeşitlilik ölçüsünde tek kalıba yığılan aileler sınırlandı (cesitlilik.py)
                 "yanlis": 0.03, "zaman": 0.02, "iliski": 0.04, "adliye": 0.03,
                 # 2026-12-05 (6): kasabanın görünmeyen damarları (kurgu_damar.py; sahibin görseli): su, gecikmeli sonuç,
@@ -98,7 +99,7 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # 2026-12-06: Kasaba 2.6 (kurgu_olaylar.py; Kaggle döngüsü 1. oturum arası): olay zinciri, uzlaşma, kasabalar
                 # arası ticaret, dönem takvimi, öz düzeltme, Bilgi varken "bilmiyorum" dememe (borsa-gorev/atolye-gorev
                 # kendi ailelerinin payına girer)
-                "zincir": 0.04, "uzlasma": 0.03, "ticaret": 0.03, "donem": 0.03, "ozduzelt": 0.03, "yerinde": 0.04,
+                "zincir": 0.05, "uzlasma": 0.03, "ticaret": 0.03, "donem": 0.03, "ozduzelt": 0.03, "yerinde": 0.04,
                 # 2026-12-10 (sahibin isteği "hepsini yap"): Kasaba Ağı ve arama motoruyla arama (kurgu_ag.py), Kasaba Taşları
                 # (kurgu_tas.py, çözücüyle doğrulanan ipucu), Büyük Yarışma 20 soru (kurgu_buyuk.py)
                 "ag": 0.05, "tas": 0.03, "buyuk": 0.03,
@@ -110,19 +111,19 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 # eksik bilgi, kısıtlı karar, hata bulma, motor sonucunu tartma; ortak: iki ajan motoru zincirleme
                 # 2026-12-18 (sahibin isteği: "ajan başına problem ve köprü problemleri artmalı"): problem 0,06 → 0,09,
                 # ortak 0,05 → 0,07 (15 zincir; O6 setinde problem ailesi 12 000 satırda sınıra dayanmıştı)
-                "problem": 0.09, "ortak": 0.07,
+                "problem": 0.06, "ortak": 0.07,
                 # 2026-12-11 ilçe örgütleri (kurgu_orgut.py): kooperatif, meclis, kulüp, aile birliği (ortak problem) ve
                 # tehdit örgütlerine karşı savunma (bilgi toplama, uydurma iddia, sahte kalabalık; Orion yalnız savunur)
                 "orgut": 0.04,
                 # 2026-12-18 gerçeklik paketi (kurgu_gercek.py; sahibin kararı): dağınık konuşma, gerçek oranlar (TÜFE, mevsim)
-                "daginik": 0.04, "oran": 0.03,
+                "daginik": 0.02, "oran": 0.04,
                 # 2026-12-11 şehir büyüyor (kurgu_buyume.py): Yenimahalle nüfusu, su, okul, otobüs, meclis önceliği
                 "buyume": 0.03,
                 # 2026-12-13 hayat paketi 1 (kurgu_koy.py; sahibin kararı): beş köy, köydeki işler ajan motorlarıyla
                 "koy": 0.04,
                 # 2026-12-17 yazarlık (kurgu_yazar.py; vizyon üçlüsü C): Bilgi'den bilim yazısı (her sayı kaynaktan),
                 # istek kartından hikâye, kaynaksız sayı/alıntı eklememe — Lumo'nun köşesiyle aynı alışkanlık
-                "yazar": 0.03,
+                "yazar": 0.02,
                 # 2026-12-17 Lumo'nun sözü (kurgu_lumo.py): olay cümlesini kendi sözüyle, yeni bilgi eklemeden (telefonda
                 # LumoFriend.polished denetler)
                 "lumo": 0.02,
@@ -131,7 +132,7 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 "pazar": 0.02,
                 # 2026-12-20 (O9 sabit sınavı; sahibin isteği: "hesap ve okumaya ağırlık ver, matematik, mantık ve problem
                 # çözme eksik"): Bilgi'siz tek/çok adım hesap, mantık, gerçek belge okuma (kurgu_matematik.py)
-                "aritmetik": 0.05, "cozum": 0.05, "mantik": 0.03, "belge": 0.05,
+                "aritmetik": 0.07, "cozum": 0.05, "mantik": 0.06, "belge": 0.05,
                 # 2026-12-24 (sahibin kararı: ezber değil, okuma): ikiz sorular (kurgu_ters.py) — aynı soru, ters Bilgi, ters
                 # cevap; arac: elde yoksa sormadan kendi tarayıcısından bakmak
                 "ters": 0.10, "arac": 0.04,
@@ -139,24 +140,28 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 "sayfa": 0.07,
                 # 2026-12-24 (sahibin onayı): telefon hayatı (kurgu_isler.py; 51 komutun hepsi, iş olmayan benzerleriyle) ve
                 # yazı işleri/dertleşme (kurgu_yazi.py)
-                "telefon": 0.16, "yazi": 0.06,
+                "telefon": 0.08, "yazi": 0.08,
                 # 2026-12-25 (sahibin test raporu; kurgu_akil.py): sahibin kaydını telefonun biçiminde okumak, kayıt yoksa
                 # "söylemedin" demek; mantık ikizleri (herkes/hiç kimse/bazı, eğer, sıra, eleme; "bilinemez")
-                "kayit": 0.04, "akil": 0.04}
+                "kayit": 0.05, "akil": 0.07,
+                "mahalle": 0.01,  # 2026-12-25: mahalle karşılaştırma soruları gruba yazılmamıştı (son sette 37 satır "?")
+                "oz": 0.05}  # 2026-12-25 öz farkındalık (kurgu_oz.py)
 
 # 2026-12-24 (sahibin onayı: "simülasyonu dört gruba topla"): 80 aile dört grupta toplanır; önce grup payı, sonra aile ve tür
 # sınırı uygulanır. Hiçbir ders silinmedi: kasaba dersleri depoda durur, yalnız payları küçülür. Yeni aile buraya eklenmeden
 # test geçmez.
-GRUP_PAY = {"telefon": 0.35, "okuma": 0.25, "sohbet": 0.20, "kasaba": 0.20}
+# 2026-12-25 (sahibin kararı: okuma %32; "en iyi olduğumuz alanların payını düşür"; O10 öz sınavına göre): telefon işleri sohbet
+# beyninde 0,04 (işi komut beyni yapar), okuma ikizleri 0,06, yazı 0,10 → telefon 0,35 → 0,26, okuma 0,25 → 0,32, sohbet 0,22
+GRUP_PAY = {"telefon": 0.26, "okuma": 0.32, "sohbet": 0.22, "kasaba": 0.20}
 GRUP_AILE = {
     # günlük konuşmadan işi seçmek, ajanın motoruna vermek, sonucu aktarmak
     "telefon": "telefon kopru motor zoe daginik netlestir hafiza uzunhafiza takvim gun pazar aritmetik hesap",
     # önündekini okumak, bilmediğini söylemek, tarayıcıya bakmak, kandırılmamak
-    "okuma": "ters arac sayfa kayit akil disari belge metin kutuphane ag teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
+    "okuma": "ters arac sayfa kayit akil oz disari belge metin kutuphane ag teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
     # dertleşmek, yazmak, ton ve üslup, rol
     "sohbet": "yazi sohbet tarz ton yazar lumo sahne kisi iliski kural kavanoz odev evren oyun acil",
     # neden-sonuç, planlama, ajanların ortak işi, kasaba dünyası
-    "kasaba": "problem ortak borsa ilce ofis koy atolye tv damar buyume cozum mantik matematik siparis orgut lig yarisma zincir hayat donem tas oran yonetim buyuk "
+    "kasaba": "mahalle problem ortak borsa ilce ofis koy atolye tv damar buyume cozum mantik matematik siparis orgut lig yarisma zincir hayat donem tas oran yonetim buyuk "
               "is hava uzlasma yillar turizm takim kredi zaman ticaret adliye sehir deprem olay",
 }
 GRUP = {aile: g for g, aileler in GRUP_AILE.items() for aile in aileler.split()}
@@ -806,6 +811,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += daginik_rows(d)  # gerçeklik 1: araya giren söz, yanlış hatırlama, belirsiz gösterme, iki istek
             rows += oran_rows(d)  # gerçeklik 2: TÜİK TÜFE ile fiyat/kira/maaş hesabı, mevsim ortalaması (doğrulanmadı)
             rows += ters_rows(d)  # 2026-12-24: ikiz sorular (Bilgi'yi okumak) ve tarayıcıya uzanmak (kendi tohumu)
+            rows += oz_rows(d)  # 2026-12-25: öz farkındalık ikizleri (bilir/kaynak/yapar/hata)
             rows += akil_rows(d)  # 2026-12-25: kayıt okuma ve mantık ikizleri (kendi tohumu)
             rows += sayfa_rows(d)  # 2026-12-24: başlıklı sayfadan okumak (ikiz sayfalar; kendi tohumu)
             rows += isler_rows(d)  # 2026-12-24 telefon hayatı: konuşmanın içindeki işi seçmek, iş olmayanı ayırmak (kendi tohumu)

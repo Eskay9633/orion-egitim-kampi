@@ -131,7 +131,7 @@ def dayanik_rows(rows: list[dict]) -> list[dict]:
     out = []
     for r in rows:
         k = r.get("kind") or ""
-        if k.endswith(("-oku", "-dayan")) or k.startswith(("motor-", "kopru", "telefon-", "yazi-", "kayit-", "akil-")) or r.get("yazim"):
+        if k.endswith(("-oku", "-dayan")) or k.startswith(("motor-", "kopru", "telefon-", "yazi-", "kayit-", "akil-", "oz-")) or r.get("yazim"):
             continue
         g = _seed(r, "secim")
         if _agent_of(k) in AGIZ_AJAN and g.random() < AGIZ_FRAC:

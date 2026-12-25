@@ -93,7 +93,7 @@ def test_exam_uses_unseen_words_and_pairs():
 
 def test_exam_section_separate_and_family_wiring():
     assert build(ROWS, 8, random.Random(1)) == []
-    assert GRUP["kayit"] == "okuma" and GRUP["akil"] == "okuma" and 0 < FAMILY_SHARE["akil"] <= 0.05
+    assert GRUP["kayit"] == "okuma" and GRUP["akil"] == "okuma" and 0 < FAMILY_SHARE["akil"] <= 0.08
     assert oz_sinav.ALAN_AJAN["kayit"] == "emma" and oz_sinav.ALAN_AJAN["akil"] == "sophia"
     base = [{"alan": "hava", "tur": "hava-x", "bilgi": None, "gecmis": [], "soru": f"s{i}", "altin": "5", "beklenen": ["5"], "biri": [],
              "yasak": [], "ajan": "chloe"} for i in range(10)]
@@ -103,7 +103,7 @@ def test_exam_section_separate_and_family_wiring():
     assert res["ajan"] == tek["ajan"] and res["alan"] == tek["alan"]
     assert res["akil"]["cift"] == 0.0 and res["carpan"]["akil"] == 1.5 and "okuma" not in res
     kept, _, fam = select(ROWS, 1000, random.Random(2))
-    assert fam["akil"] <= 40 and fam["kayit"] <= 40
+    assert fam["akil"] <= 70 and fam["kayit"] <= 50
     assert kurgu_dayanik.dayanik_rows(ROWS) == []
 
 
