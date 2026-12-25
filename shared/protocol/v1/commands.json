@@ -35,9 +35,15 @@
           "values": [
             "none",
             "daily",
-            "weekly"
+            "weekly",
+            "monthly"
           ],
           "default": "none"
+        },
+        "day": {
+          "type": "int",
+          "min": 1,
+          "max": 31
         }
       }
     },

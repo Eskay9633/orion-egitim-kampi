@@ -91,3 +91,31 @@
 {"bolum": "yeni2", "src": "sabah 9'da ilaç ve vitamin almamı hatırlat", "isler": [{"cmd": "reminder.set", "args": {}}]}
 {"bolum": "gerileme", "src": "günlük özet gönderme artık", "isler": [{"cmd": "work.digest", "args": {"action": "off"}}]}
 {"bolum": "gerileme", "src": "kirayı yatırmak lazım, yarın 10:15'te uyar beni", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@10:15"}}]}
+{"bolum": "aylik", "src": "her ayın 15'inde kredi kartını ödememi hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+22@09:00", "repeat": "monthly", "day": 15}}]}
+{"bolum": "aylik", "src": "her ayın 1'inde saat 10'da kirayı yatırmamı hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+8@10:00", "repeat": "monthly", "day": 1}}]}
+{"bolum": "aylik", "src": "her ayın 31'inde akşam 8'de faturaları kontrol etmeyi hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+7@20:00", "repeat": "monthly", "day": 31}}]}
+{"bolum": "aylik", "src": "her ayın son günü öğlen 12'de puantajı göndermemi hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+7@12:00", "repeat": "monthly", "day": 31}}]}
+{"bolum": "aylik", "src": "her ayın beşinde sabah dokuzda aidatı yatırmayı hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+12@09:00", "repeat": "monthly", "day": 5}}]}
+{"bolum": "aylik", "src": "aidatı her ayın 20'sinde bana hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+27@09:00", "repeat": "monthly", "day": 20}}]}
+{"bolum": "aylik", "src": "her ayın yirmi altısında 14:30'da ilaç raporunu yenilememi hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+2@14:30", "repeat": "monthly", "day": 26}}]}
+{"bolum": "aylik", "src": "her ayın 24'ünde 18:00'de sayacı okumamı hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+0@18:00", "repeat": "monthly", "day": 24}}]}
+{"bolum": "aylik", "src": "her ayın başında bütçeyi gözden geçirmemi hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+8@09:00", "repeat": "monthly", "day": 1}}]}
+{"bolum": "aylik", "src": "her ay ayın 10'unda telefon faturası için beni uyar", "isler": [{"cmd": "reminder.set", "args": {"at": "d+17@09:00", "repeat": "monthly", "day": 10}}]}
+{"bolum": "aylik", "src": "kira için her ayın 3'üne alarm kur", "isler": [{"cmd": "reminder.set", "args": {"at": "d+10@09:00", "repeat": "monthly", "day": 3}}]}
+{"bolum": "aylik", "src": "her ayın 12'sinde saat 11.15'te kedinin mamasını almayı unutturma", "isler": [{"cmd": "reminder.set", "args": {"at": "d+19@11:15", "repeat": "monthly", "day": 12}}]}
+{"bolum": "aylik", "src": "her ay kirayı hatırlat", "isler": [{"cmd": "clarify", "args": {}}]}
+{"bolum": "aylik", "src": "her ayın 1'inde ve 15'inde maaş kontrolünü hatırlat", "isler": [{"cmd": "clarify", "args": {}}]}
+{"bolum": "aylik", "src": "ayın 15'inde kredi kartını ödememi hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+22@09:00"}}]}
+{"bolum": "aylik", "src": "her cuma 17:00'de rapor göndermeyi hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "fri@17:00", "repeat": "weekly"}}]}
+{"bolum": "aylik", "src": "her ayın 15'inde ödeme hatırlatması istemiyorum", "isler": []}
+{"bolum": "aylik2", "src": "her ayın 7'sinde internet faturasını ödemem gerek, haber ver", "isler": [{"cmd": "reminder.set", "args": {"at": "d+14@09:00", "repeat": "monthly", "day": 7}}]}
+{"bolum": "aylik2", "src": "akşam 9'da her ayın 28'inde yedek almamı hatırlatır mısın", "isler": [{"cmd": "reminder.set", "args": {"at": "d+4@21:00", "repeat": "monthly", "day": 28}}]}
+{"bolum": "aylik2", "src": "her ayın otuzunda maaş bordrosunu kontrol etmemi hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+6@09:00", "repeat": "monthly", "day": 30}}]}
+{"bolum": "aylik2", "src": "annemin ilacını her ayın 18'inde saat 9 buçukta hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+25@09:30", "repeat": "monthly", "day": 18}}]}
+{"bolum": "aylik2", "src": "her ayın ilk günü depozito için uyar beni", "isler": [{"cmd": "reminder.set", "args": {"at": "d+8@09:00", "repeat": "monthly", "day": 1}}]}
+{"bolum": "aylik2", "src": "her ayın sonunda sayaç fotoğrafı çekmemi hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+7@09:00", "repeat": "monthly", "day": 31}}]}
+{"bolum": "aylik2", "src": "her ay 5'inde aidat hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+12@09:00", "repeat": "monthly", "day": 5}}]}
+{"bolum": "aylik2", "src": "Orion her ayın 22'si akşam 7'de çiçeklere gübre vermemi unutturma", "isler": [{"cmd": "reminder.set", "args": {"at": "d+29@19:00", "repeat": "monthly", "day": 22}}]}
+{"bolum": "aylik2", "src": "yarın 8'de her ay yaptığım bağışı hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@08:00"}}]}
+{"bolum": "aylik2", "src": "her ayın ilk cuması toplantıyı hatırlat", "isler": [{"cmd": "clarify", "args": {}}]}
+{"bolum": "aylik2", "src": "her ayın 9'unda kart ekstresini hatırlat, bir de sigorta bitti diye not al", "isler": [{"cmd": "reminder.set", "args": {"at": "d+16@09:00", "repeat": "monthly", "day": 9}}, {"cmd": "note.write", "args": {"text": "sigorta bitti"}}]}

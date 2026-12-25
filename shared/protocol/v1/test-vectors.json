@@ -20,6 +20,18 @@
    "canonical": "{\"args\":{\"at\":\"d+1@10:00\",\"repeat\":\"none\",\"text\":\"toplantı\"},\"cmd\":\"reminder.set\",\"ctx\":{\"agent\":\"luna\"},\"id\":\"r1\",\"v\":1}"
   },
   {
+   "name": "aylık hatırlatıcı, ayın son günü",
+   "input": "{\"v\":1,\"id\":\"r15\",\"cmd\":\"reminder.set\",\"args\":{\"at\":\"d+0@09:00\",\"text\":\"kira\",\"repeat\":\"monthly\",\"day\":31}}",
+   "ok": true,
+   "canonical": "{\"args\":{\"at\":\"d+0@09:00\",\"day\":31,\"repeat\":\"monthly\",\"text\":\"kira\"},\"cmd\":\"reminder.set\",\"ctx\":{},\"id\":\"r15\",\"v\":1}"
+  },
+  {
+   "name": "aylık hatırlatıcıda geçersiz gün",
+   "input": "{\"v\":1,\"id\":\"r16\",\"cmd\":\"reminder.set\",\"args\":{\"at\":\"d+0@09:00\",\"text\":\"kira\",\"repeat\":\"monthly\",\"day\":32}}",
+   "ok": false,
+   "err_code": "E_ARG_RANGE"
+  },
+  {
    "name": "hatırlatıcı mutlak zaman",
    "input": "{\"v\":1,\"id\":\"r2\",\"cmd\":\"reminder.set\",\"args\":{\"at\":\"2026-10-27T09:30\",\"text\":\"ilaç\",\"repeat\":\"daily\"}}",
    "ok": true

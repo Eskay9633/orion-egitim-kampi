@@ -149,6 +149,8 @@ class _Slot:
             return {"": kok, "mek": v, "meyi": f"{kok}m{son}y{'ı' if son == 'a' else 'i'}", "mem": f"{kok}m{son}m", "meliyim": f"{kok}m{son}l{'ıyım' if son == 'a' else 'iyim'}"}[hal]
         if taban == "t":
             return self.zaman()[0]
+        if taban == "ay":  # aylık tekrar (2026-12-25): "15'inde akşam 8'de"; 31 = ayın son günü
+            return self.aylik()[0]
         if taban == "g":
             return self._num("g", [("bugün", "d+0"), ("yarın", "d+1"), ("öbür gün", "d+2")])[0]
         if taban == "ad":
@@ -189,6 +191,18 @@ class _Slot:
             self.v["t"] = (t.tr, t.when)
         return self.v["t"]
 
+    def aylik(self) -> tuple[str, int, str]:
+        """(söz, ayın günü, saat). Tarihi yürütücü günden bulur; derste "bugünden kaç gün sonra" hesabı istenmez."""
+        if "ay" not in self.v:
+            g = self.g
+            d = g.choice(list(range(1, 29)) + [30, 31])
+            ek_ = {1: "inde", 5: "inde", 8: "inde", 2: "sinde", 7: "sinde", 3: "ünde", 4: "ünde", 6: "sında", 9: "unda"}.get(d % 10) or ("sinde" if d == 20 else "unda")
+            gun = "her ayın son günü" if d == 31 else "her ayın ilk günü" if d == 1 and g.random() < 0.5 else f"her ayın {d}'{ek_}"
+            soz, saat = g.choice([("", "09:00"), ("", "09:00"), ("sabah 8'de", "08:00"), ("saat 10'da", "10:00"), ("öğlen 12'de", "12:00"), ("saat 14:30'da", "14:30"),
+                                  ("akşam 7'de", "19:00"), ("akşam 9'da", "21:00")])
+            self.v["ay"] = (f"{gun} {soz}".strip(), d, f"d+0@{saat}")
+        return self.v["ay"]
+
     def _renk(self):
         if "renk" not in self.v:
             self.v["renk"] = self.g.sample(RENK, 2)
@@ -205,6 +219,8 @@ class _Slot:
             return self.yazi("v")
         if ad == "t":
             return self.zaman()[1]
+        if ad in ("aygun", "ayan"):
+            return self.aylik()[1 if ad == "aygun" else 2]
         if ad == "g":
             self.yazi("g")
             return self.v["g"][1]
@@ -256,6 +272,10 @@ _is("reminder.set", "emma", {"at": "$t", "text": "$v"},
      "{t} olunca {v_mem} gerektiğini söyle", "{v_meyi} {t} hatırlatırsan sevinirim"],
     ["{t} {v_mek} var, uyarırsın beni di mi", "unutkanlığım tuttu yine; {v_meyi} {t} aklıma düşür", "{t} kulağıma fısılda: {v_mem} lazım"],
     ["Onaylarsan {t} hatırlatırım.", "Tamam, kuruyorum: {t}. Onayın yeter.", "Unutmazsın, {t} haber veririm; bir onayla."])
+_is("reminder.set", "emma", {"at": "$ayan", "text": "$v", "repeat": "monthly", "day": "$aygun"},
+    ["{ay} {v_meyi} hatırlat", "{ay} {v_mem} gerekiyor, haber ver", "{v_meyi} {ay} hatırlatır mısın", "{ay} {v_meliyim}, unutturma", "{ay} uyar beni, {v_mem} lazım"],
+    ["{ay} {v_mek} var, dürtüver", "{v_mem} lazım; {ay} aklıma düşür"],
+    ["Onaylarsan {ay} hatırlatırım.", "Tamam, {ay} haber veririm. Onayın yeter.", "Her ay tekrarlanacak şekilde kuruyorum, bir onayla."])
 _is("reminder.list", "emma", {},
     ["neleri hatırlatacaktın bana", "kurduğum hatırlatmalara bir bakalım", "bekleyen hatırlatmam kaldı mı", "hangi saatlere uyarı koymuştuk", "bana ne hatırlatacağını bir say",
      "aktif hatırlatıcılarım neymiş", "bugüne kurulu bir uyarım var mıydı, listele", "hatırlatmaları dök bakayım"],
