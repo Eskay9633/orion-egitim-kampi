@@ -61,6 +61,7 @@ from .kurgu_ters import ters_rows
 from .kurgu_akil import akil_rows
 from .kurgu_oz import oz_rows
 from .kurgu_basamak import basamak_rows
+from .kurgu_dunya import dunya_rows
 from . import orion_sesi
 from .kurgu_isler import isler_rows
 from .kurgu_yazi import yazi_rows
@@ -147,7 +148,7 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 "kayit": 0.05, "akil": 0.07,
                 "mahalle": 0.01,  # 2026-12-25: mahalle karşılaştırma soruları gruba yazılmamıştı (son sette 37 satır "?")
                 "oz": 0.05,
-                "basamak": 0.06}  # 2026-12-25 zorluk basamakları (kurgu_basamak.py): hesap 1-2-3 adım, mantık 2-3-4 önerme  # 2026-12-25 öz farkındalık (kurgu_oz.py)
+                "basamak": 0.06, "dunya": 0.04}  # 2026-12-25 paralel evrenler (kurgu_dunya.py): dünya kuralı, gerçek dünya, "ya öyle olsaydı" dalı  # 2026-12-25 zorluk basamakları (kurgu_basamak.py): hesap 1-2-3 adım, mantık 2-3-4 önerme  # 2026-12-25 öz farkındalık (kurgu_oz.py)
 
 # 2026-12-24 (sahibin onayı: "simülasyonu dört gruba topla"): 80 aile dört grupta toplanır; önce grup payı, sonra aile ve tür
 # sınırı uygulanır. Hiçbir ders silinmedi: kasaba dersleri depoda durur, yalnız payları küçülür. Yeni aile buraya eklenmeden
@@ -159,7 +160,7 @@ GRUP_AILE = {
     # günlük konuşmadan işi seçmek, ajanın motoruna vermek, sonucu aktarmak
     "telefon": "telefon kopru motor zoe daginik netlestir hafiza uzunhafiza takvim gun pazar aritmetik hesap",
     # önündekini okumak, bilmediğini söylemek, tarayıcıya bakmak, kandırılmamak
-    "okuma": "ters arac sayfa kayit akil oz basamak disari belge metin kutuphane ag teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
+    "okuma": "ters arac sayfa kayit akil oz basamak dunya disari belge metin kutuphane ag teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
     # dertleşmek, yazmak, ton ve üslup, rol
     "sohbet": "yazi sohbet tarz ton yazar lumo sahne kisi iliski kural kavanoz odev evren oyun acil",
     # neden-sonuç, planlama, ajanların ortak işi, kasaba dünyası
@@ -814,6 +815,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += oran_rows(d)  # gerçeklik 2: TÜİK TÜFE ile fiyat/kira/maaş hesabı, mevsim ortalaması (doğrulanmadı)
             rows += ters_rows(d)  # 2026-12-24: ikiz sorular (Bilgi'yi okumak) ve tarayıcıya uzanmak (kendi tohumu)
             rows += basamak_rows(d)  # 2026-12-25: zorluk basamakları (her basamak ayrı tür, ikiz)
+            rows += dunya_rows(d)  # 2026-12-25: paralel evrenler (ikiz)
             rows += oz_rows(d)  # 2026-12-25: öz farkındalık ikizleri (bilir/kaynak/yapar/hata)
             rows += akil_rows(d)  # 2026-12-25: kayıt okuma ve mantık ikizleri (kendi tohumu)
             rows += sayfa_rows(d)  # 2026-12-24: başlıklı sayfadan okumak (ikiz sayfalar; kendi tohumu)
@@ -835,6 +837,9 @@ def _kind_weight(kw: dict[str, float], kind: str) -> float:
         if "-".join(parts[:i]) in kw:
             return kw["-".join(parts[:i])]
     return 1.0
+
+
+KALIP_PAY, KALIP_EN_AZ = 0.08, 40
 
 
 def select(rows: list[dict], limit: int, rng: random.Random,
@@ -867,6 +872,13 @@ def select(rows: list[dict], limit: int, rng: random.Random,
     kw = {k: min(1.5, max(0.75, float(v))) for k, v in (kind_weights or {}).items()}
     credit = dict.fromkeys(kinds, 0.0)
     kept, per, fam, grup = [], Counter(), Counter(), Counter()
+    # 2026-12-25 (sahibin onayı, C adımı): kalıp başına sınır. Aynı cevap iskeleti (sayı, ad, tırnak silinince kalan;
+    # cesitlilik.skel) ailenin (havuzdaki satırı ile sınırının küçüğü) en çok %KALIP_PAY'ını alır (en az KALIP_EN_AZ):
+    # evrende satırların %36'sı, ilişkide %50'si tek kalıptı. Cevabın hepsi alıntıysa (yazı işi) iskelet kalıp sayılmaz.
+    from .cesitlilik import skel
+    kalip, kalip_atilan = Counter(), Counter()
+    var = Counter(r["kind"].split("-")[0] for r in uniq)
+    kalip_cap = {f: max(KALIP_EN_AZ, int(min(fam_cap.get(f, limit), n) * KALIP_PAY)) for f, n in var.items()}
     idx = dict.fromkeys(kinds, 0)
     hepsi, grup_sinir = list(kinds), True
     while len(kept) < limit and (kinds or grup_sinir):
@@ -889,8 +901,15 @@ def select(rows: list[dict], limit: int, rng: random.Random,
                 if idx[k] >= len(by_kind[k]) or per[k] >= int(cap * m) or fam[f] >= fam_cap.get(f, limit) \
                         or (grup_sinir and g_ is not None and grup[g_] >= grup_cap[g_]):
                     break
-                kept.append(by_kind[k][idx[k]])
+                row = by_kind[k][idx[k]]
                 idx[k] += 1
+                t_ = row.get("turns") or [[row.get("q", ""), row.get("a", "")]]
+                ks = (f, skel(t_[-1][1]))
+                if len(ks[1].replace("«T»", "").strip()) >= 20 and kalip[ks] >= kalip_cap[f]:
+                    kalip_atilan[f] += 1
+                    continue
+                kalip[ks] += 1
+                kept.append(row)
                 per[k] += 1
                 fam[f] += 1
                 grup[g_] += 1
@@ -901,6 +920,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
                 alive.append(k)
         kinds = alive
     rng.shuffle(kept)
+    select.kalip_atilan = dict(kalip_atilan)  # istatistik (kurgu.json "kalip_atilan")
     return kept, per, fam
 
 
@@ -944,7 +964,7 @@ def build(src: Path, out: Path | None, limit: int = 200000, seed: int = 11, text
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     from .cesitlilik import report
-    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "gruplar": grup_paylari(fam), "cesitlilik": report(kept), "denetim": denetim, **stats, **({"oz_sinav_carpan": weights} if weights else {}),
+    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "gruplar": grup_paylari(fam), "cesitlilik": report(kept), "kalip_atilan": getattr(select, "kalip_atilan", {}), "denetim": denetim, **stats, **({"oz_sinav_carpan": weights} if weights else {}),
             **({"oz_sinav_tur_carpan": kind_weights} if kind_weights else {})}
 
 
@@ -967,6 +987,9 @@ def main(argv=None) -> None:
     if a.weights and Path(a.weights).exists():
         cj = json.loads(Path(a.weights).read_text(encoding="utf-8"))
         wts, kwts = cj.get("carpan") or None, cj.get("tur_carpan") or None
+        if cj.get("hata_carpan"):  # hata madenciliği: biçime göre ders aileleri (aile çarpanıyla çarpılır, sınırlı)
+            from .hata_maden import birlestir as _hb
+            wts = _hb(wts or {}, cj["hata_carpan"])
     st = build(Path(a.src), None if a.out == "-" else Path(a.out), a.limit, a.seed, Path(a.kutuphane) if a.kutuphane else None,
                Path(a.ilce) if a.ilce else None, [Path(x) for x in a.rows_in], Path(a.rows_out) if a.rows_out else None, a.rows_max, wts, kwts)
     print(json.dumps({k: v for k, v in st.items() if k != "turler"}, ensure_ascii=False))

@@ -25,6 +25,7 @@ from .kurgu_ters import okuma_karnesi, okuma_sinavi
 from .kurgu_akil import akil_sinavi
 from .kurgu_oz import oz_sinavi
 from .kurgu_basamak import basamak_sinavi
+from .kurgu_dunya import dunya_sinavi
 from . import durust
 from .kurgu_yazi import yazi_sinavi
 from .sinav_salonu import karne, score
@@ -91,7 +92,7 @@ ALAN_AJAN = {
     "ortak": "mike",
     # 2026-12-24 okuma (kurgu_ters.py): ikiz sorular ve tarayıcıya uzanmak Sophia'nın (araştırma); karnede ayrı "okuma"
     "ters": "sophia", "arac": "sophia", "sayfa": "sophia", "okuma": "sophia",
-    "kayit": "emma", "akil": "sophia", "mahalle": "chloe", "oz": "sophia", "basamak": "chloe",  # 2026-12-25 (kurgu_akil.py); karnede ayrı "akil" bölümü
+    "kayit": "emma", "akil": "sophia", "mahalle": "chloe", "oz": "sophia", "basamak": "chloe", "dunya": "sophia",  # 2026-12-25 (kurgu_akil.py); karnede ayrı "akil" bölümü
     # 2026-12-24 telefon hayatı (işi seçmek Mike'ın, dağıtıcı) ve yazı işleri (Lexi); karnede ayrı "telefon" ve "yazi"
     "telefon": "mike", "yazi": "lexi",
     "iliski": "emma", "zaman": "chloe", "yanlis": "sophia", "sahne": "lexi", "kisi": "emma", "baglam": "lexi", "olay": "lexi",
@@ -261,7 +262,7 @@ def yeni_sinav(items: list[dict], a: argparse.Namespace) -> list[dict]:
     ikiz = durust.durust_ikizleri(items, getattr(a, "durust", 240), a.seed)  # 2026-12-25 dürüst ölçü: eski sorulardan ikiz
     return (items + ikiz + okuma_sinavi(a.okuma, a.seed) + isler_sinavi(a.telefon, a.seed) + yazi_sinavi(a.yazi, a.seed)
             + akil_sinavi(getattr(a, "akil", 25), a.seed) + oz_sinavi(getattr(a, "oz", 16), a.seed)
-            + basamak_sinavi(getattr(a, "basamak", 28), a.seed))
+            + basamak_sinavi(getattr(a, "basamak", 28), a.seed) + dunya_sinavi(getattr(a, "dunya", 24), a.seed))
 
 
 def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -> dict:
@@ -303,6 +304,12 @@ def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -
         if o["cift"] is not None:
             m = round(min(HI, max(LO, 1 + K * (0.8 - o["cift"]))), 3)
             res["carpan"].update({"kayit": m, "akil": m, "basamak": m})
+        # 2026-12-25 paralel evrenler: kendi çift puanı ve kendi aile çarpanı (eğitimde görülmemiş dünyalar)
+        du = [(it, a) for it, a in ak if it["tur"].startswith("dunya-")]
+        if du:
+            dk = res["dunya"] = okuma_karnesi([x for x, _ in du], [a for _, a in du])
+            if dk["cift"] is not None:
+                res["carpan"]["dunya"] = round(min(HI, max(LO, 1 + K * (0.8 - dk["cift"]))), 3)
         return res
     # Okuma bölümü (ikiz sorular) ajan karnesine karışmaz: oturumlar arası kıyas bozulmasın; kendi çift puanı var
     ok = [(it, a) for it, a in zip(items, answers) if "cift" in it]
@@ -426,9 +433,13 @@ def _jsonl(p: str) -> list[dict]:
 
 
 def _yaz(res: dict, out: Path) -> None:
+    # 2026-12-25 hata madenciliği (E adımı): yanlışlar biçimine göre (iş yok, okuma, hesap, uydurma…) → ders aileleri
+    from . import hata_maden
+    res["hata_maden"] = hata_maden.karne(res.get("cevaplar") or [])
+    res["hata_carpan"] = hata_maden.carpanlar(res["hata_maden"])
     out.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     out.with_name("carpan.json").write_text(json.dumps(
-        {"carpan": res["carpan"], "tur_carpan": res.get("tur_carpan", {}), "en_zayif": res["en_zayif"], "soru": res["soru"]},
+        {"carpan": res["carpan"], "tur_carpan": res.get("tur_carpan", {}), "hata_carpan": res["hata_carpan"], "en_zayif": res["en_zayif"], "soru": res["soru"]},
         ensure_ascii=False, indent=1), encoding="utf-8")
 
 
@@ -446,6 +457,7 @@ def main(argv: list[str] | None = None) -> None:
         ap.add_argument("--okuma", type=int, default=65, help="okuma bölümü: ikiz soru sayısı (her ikiz 2 soru)")
         ap.add_argument("--akil", type=int, default=25, help="kayıt ve akıl bölümü: ikiz grubu sayısı")
         ap.add_argument("--basamak", type=int, default=28, help="zorluk basamakları: ikiz sayısı (7 basamak)")
+        ap.add_argument("--dunya", type=int, default=24, help="paralel evrenler: ikiz sayısı (3 tür)")
         ap.add_argument("--durust", type=int, default=240, help="dürüst ölçü: eski sorulardan kurulan ikiz sayısı")
         ap.add_argument("--telefon", type=int, default=100, help="telefon bölümü: iş cümlesi sayısı (yarısı kadar da iş olmayan)")
         ap.add_argument("--yazi", type=int, default=30, help="yazı bölümü: soru sayısı")
