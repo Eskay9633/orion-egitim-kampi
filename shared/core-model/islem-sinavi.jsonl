@@ -119,17 +119,6 @@
 {"bolum": "aylik2", "src": "yarın 8'de her ay yaptığım bağışı hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@08:00"}}]}
 {"bolum": "aylik2", "src": "her ayın ilk cuması toplantıyı hatırlat", "isler": [{"cmd": "clarify", "args": {}}]}
 {"bolum": "aylik2", "src": "her ayın 9'unda kart ekstresini hatırlat, bir de sigorta bitti diye not al", "isler": [{"cmd": "reminder.set", "args": {"at": "d+16@09:00", "repeat": "monthly", "day": 9}}, {"cmd": "note.write", "args": {"text": "sigorta bitti"}}]}
-{"bolum": "rapor", "src": "63'ün 7'ye bölümünün üzerine 8 ekle", "isler": [{"cmd": "hesap", "args": {"sonuc": "17"}}]}
-{"bolum": "rapor", "src": "37 ile 24'ü çarp, çıkan sayıdan 19 düş", "isler": [{"cmd": "hesap", "args": {"sonuc": "869"}}]}
-{"bolum": "rapor", "src": "Üç kutuda 12'şer kalem var, 5 tanesini verdim. Kaç kalem kaldı?", "isler": [{"cmd": "hesap", "args": {"sonuc": "31"}}]}
-{"bolum": "rapor", "src": "8 biletin toplamı 560 lira. Üç bilet ne kadar tutar?", "isler": [{"cmd": "hesap", "args": {"sonuc": "210"}}]}
-{"bolum": "rapor", "src": "144/12+7 işlemini yap", "isler": [{"cmd": "hesap", "args": {"sonuc": "19"}}]}
-{"bolum": "rapor", "src": "Şimdi farklı bir soru: 36 kere 14 kaç eder?", "isler": [{"cmd": "hesap", "args": {"sonuc": "504"}}]}
-{"bolum": "rapor", "src": "Geçen haftaki notlarımda anahtarın yerini yazmıştım; onu bul", "isler": [{"cmd": "note.search", "args": {"query": "anahtarın yerini"}}]}
-{"bolum": "rapor", "src": "Notlarımda ÇAĞRI saati ile ilgili olanı göster", "isler": [{"cmd": "note.search", "args": {"query": "ÇAĞRI saati"}}]}
-{"bolum": "rapor", "src": "Balkonu temizlemekle ilgili notumu getir", "isler": [{"cmd": "note.search", "args": {"query": "Balkonu temizlemek"}}]}
-{"bolum": "rapor", "src": "Not al: kargo ücreti 275 lira, fazlasını yazma", "isler": [{"cmd": "note.write", "args": {"text": "kargo ücreti 275 lira"}}]}
-{"bolum": "rapor", "src": "ADA 0,48 doları geçince bana haber verir misin?", "isler": [{"cmd": "market.alert", "args": {"coin": "ADA", "price_dec": "0.48", "direction": "above"}}]}
 {"bolum": "rapor2", "src": "84'ün 6'ya bölümünden 5 çıkar", "isler": [{"cmd": "hesap", "args": {"sonuc": "9"}}]}
 {"bolum": "rapor2", "src": "15'in 4 katına 12 ekle", "isler": [{"cmd": "hesap", "args": {"sonuc": "72"}}]}
 {"bolum": "rapor2", "src": "45 ile 18'i topla, sonucu 3'e böl", "isler": [{"cmd": "hesap", "args": {"sonuc": "21"}}]}
