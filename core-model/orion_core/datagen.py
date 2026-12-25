@@ -2398,7 +2398,7 @@ def _fence() -> dict:
         base = Path(__file__).resolve().parents[2] / "shared" / "core-model"
         srcs = []
         for name in ("handwritten-eval.jsonl", "blind-eval.jsonl", "ajan-sinavi.jsonl", "ajan-sinavi-2.jsonl", "ajan-sinavi-3.jsonl", "ajan-sinavi-4.jsonl", "plan-eval.jsonl",
-                     "ajan-motor-sinavi.jsonl"):
+                     "ajan-motor-sinavi.jsonl", "islem-sinavi.jsonl"):
             p = base / name
             if p.exists():
                 srcs += [s for x in p.read_text(encoding="utf-8").splitlines() if x.strip() and (s := json.loads(x).get("src"))]

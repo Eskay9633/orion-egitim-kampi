@@ -1,7 +1,9 @@
 """Dört grup (2026-12-24): telefon hayatı, okuma, sohbet ve yazı, kasaba; telefon ve yazı dersleri, ayrı sınavları."""
+import json
 import random
 import re
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -141,3 +143,14 @@ def test_old_exam_is_unchanged_and_new_parts_are_separate():
     b = oz_sinav.sonuc(eski + yeni, ["5"] * 6 + ["Tamam."] * len(yeni), 6, [])
     assert b["alan"] == a["alan"] and b["ajan"] == a["ajan"]
     assert b["telefon"]["is"] == 0.0 and b["yazi"]["puan"] == 0.0 and b["carpan"]["telefon"] > 1
+
+
+def test_islem_sinavi_egitime_citli():
+    """İşlem sınavının cümleleri hem komut hem kurgu üreticisinde dışlanır."""
+    from orion_core import datagen, kurgu_isler, leakcheck
+    p = Path(__file__).resolve().parents[2] / "shared/core-model/islem-sinavi.jsonl"
+    src = [json.loads(x)["src"] for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+    assert len(src) >= 90
+    assert all(datagen._fenced(s) for s in src)
+    assert all(kurgu_isler._norm(s) in kurgu_isler.sinav_cumleleri() for s in src)
+    assert len(leakcheck.eval_sets(None)["islem-sinavi"]) == len(src)

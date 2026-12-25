@@ -1,0 +1,93 @@
+{"bolum": "yeni", "src": "cuma 11'de yarım saatlik veli görüşmesi ekle takvime", "isler": [{"cmd": "calendar.add", "args": {"start": "fri@11:00", "minutes": 30, "title": "veli görüşmesi"}}]}
+{"bolum": "yeni", "src": "yarın 14:00-14:45 arası toplantı ekle", "isler": [{"cmd": "calendar.add", "args": {"start": "d+1@14:00", "minutes": 45, "title": "toplantı"}}]}
+{"bolum": "yeni", "src": "takvime yarın 10'da bir buçuk saat sürecek sunum provası yaz", "isler": [{"cmd": "calendar.add", "args": {"start": "d+1@10:00", "minutes": 90, "title": "sunum provası"}}]}
+{"bolum": "yeni", "src": "pazartesi 15:00'te iki saatlik atölye ekle takvimime", "isler": [{"cmd": "calendar.add", "args": {"start": "mon@15:00", "minutes": 120, "title": "atölye"}}]}
+{"bolum": "yeni", "src": "yarın 16:00'da doktor randevusunu takvime ekle, süresi 20 dakika", "isler": [{"cmd": "calendar.add", "args": {"start": "d+1@16:00", "minutes": 20, "title": "doktor randevusu"}}]}
+{"bolum": "yeni", "src": "takvime yarın 9'dan 11'e kadar eğitim ekle", "isler": [{"cmd": "calendar.add", "args": {"start": "d+1@09:00", "minutes": 120, "title": "eğitim"}}]}
+{"bolum": "yeni", "src": "yarın 13:00'te öğle yemeği ekle takvime", "isler": [{"cmd": "calendar.add", "args": {"start": "d+1@13:00", "minutes": 60}}]}
+{"bolum": "yeni", "src": "yarın 17:00'de 90 dakikalık antrenman takvime ekle", "isler": [{"cmd": "calendar.add", "args": {"start": "d+1@17:00", "minutes": 90, "title": "antrenman"}}]}
+{"bolum": "yeni", "src": "hatırlatıcı kurmak istemiyorum", "isler": []}
+{"bolum": "yeni", "src": "zamanlayıcı kurma, vazgeçtim", "isler": []}
+{"bolum": "yeni", "src": "bunu takvime ekleme, kesin değil daha", "isler": []}
+{"bolum": "yeni", "src": "not almana gerek yok, sadece anlatıyorum", "isler": []}
+{"bolum": "yeni", "src": "Ayşe'ye mesaj yazma, kendim ararım", "isler": []}
+{"bolum": "yeni", "src": "ethereum almayı düşünüyorum ama bir şey yapma sadece dinle", "isler": []}
+{"bolum": "yeni", "src": "bana hiçbir şey hatırlatma bugün", "isler": []}
+{"bolum": "yeni", "src": "alarm falan kurmanı istemiyorum bu akşam", "isler": []}
+{"bolum": "yeni", "src": "bunu araştırmana gerek yok", "isler": []}
+{"bolum": "yeni", "src": "yarın ilacımı almayı unutmama yardım et, 9'da hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@09:00"}}]}
+{"bolum": "yeni", "src": "akşam 8'de çöpü unutma diye hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+0@20:00"}}]}
+{"bolum": "yeni", "src": "not al: şeker almayı bırakmak istemiyorum", "isler": [{"cmd": "note.write", "args": {"text": "şeker almayı bırakmak istemiyorum"}}]}
+{"bolum": "yeni", "src": "yarın 10'da geç kalma diye hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@10:00"}}]}
+{"bolum": "yeni", "src": "not al: Ali'ye söyleme", "isler": [{"cmd": "note.write", "args": {"text": "Ali'ye söyleme"}}]}
+{"bolum": "yeni", "src": "340 bölü 8 kaç yapar", "isler": [{"cmd": "hesap", "args": {"sonuc": "42,5"}}]}
+{"bolum": "yeni", "src": "96'yı 4'e böl 7 ekle", "isler": [{"cmd": "hesap", "args": {"sonuc": "31"}}]}
+{"bolum": "yeni", "src": "250 artı 75 eksi 40", "isler": [{"cmd": "hesap", "args": {"sonuc": "285"}}]}
+{"bolum": "yeni", "src": "45 ile 32'yi topla sonucu 3 ile çarp", "isler": [{"cmd": "hesap", "args": {"sonuc": "231"}}]}
+{"bolum": "yeni", "src": "1250-375+80 hesapla", "isler": [{"cmd": "hesap", "args": {"sonuc": "955"}}]}
+{"bolum": "yeni", "src": "on iki kere on beş kaç eder", "isler": [{"cmd": "hesap", "args": {"sonuc": "180"}}]}
+{"bolum": "yeni", "src": "200'den 45 çıkar", "isler": [{"cmd": "hesap", "args": {"sonuc": "155"}}]}
+{"bolum": "yeni", "src": "(18+6)*5 kaç", "isler": [{"cmd": "hesap", "args": {"sonuc": "120"}}]}
+{"bolum": "yeni", "src": "Mehmet'e yarın toplantı iptal diye nazik bir mesaj yaz", "isler": [{"cmd": "msg.reply", "args": {"contact": "Mehmet", "say": "yarın toplantı iptal"}}]}
+{"bolum": "yeni", "src": "Elif'e geç kalıyorum diye kısa bir mesaj at", "isler": [{"cmd": "msg.reply", "args": {"contact": "Elif", "say": "geç kalıyorum"}}]}
+{"bolum": "yeni", "src": "Burak'a paketi aldım teşekkürler diye resmi mesaj yaz", "isler": [{"cmd": "msg.reply", "args": {"contact": "Burak", "say": "paketi aldım teşekkürler"}}]}
+{"bolum": "yeni", "src": "Zoe, Deniz'e hafta sonu müsait değilim diye samimi bir cevap hazırla", "isler": [{"cmd": "msg.reply", "args": {"contact": "Deniz", "say": "hafta sonu müsait değilim"}}]}
+{"bolum": "yeni", "src": "kira sözleşmesi notumu bul", "isler": [{"cmd": "note.search", "args": {"query": "kira sözleşmesi"}}]}
+{"bolum": "yeni", "src": "notlarımda tesisatçı diye bir şey ara", "isler": [{"cmd": "note.search", "args": {"query": "tesisatçı"}}]}
+{"bolum": "yeni", "src": "misafir listesi notunu göster", "isler": [{"cmd": "note.search", "args": {"query": "misafir listesi"}}]}
+{"bolum": "yeni", "src": "araba bakımı ile ilgili notu bulur musun", "isler": [{"cmd": "note.search", "args": {"query": "araba bakımı"}}]}
+{"bolum": "yeni", "src": "Aklında bulunsun: Selin'in doğum günü 14 Mart. Bunu kaydet", "isler": [{"cmd": "note.write", "args": {"text": "Selin'in doğum günü 14 Mart"}}]}
+{"bolum": "yeni", "src": "kombi basıncı 1,5 olmalı, bunu notlara yaz", "isler": [{"cmd": "note.write", "args": {"text": "kombi basıncı 1,5 olmalı"}}]}
+{"bolum": "yeni", "src": "Not al: otoparkta C katındayım. Bunu unutma", "isler": [{"cmd": "note.write", "args": {"text": "otoparkta C katındayım"}}]}
+{"bolum": "yeni", "src": "hangi sürümü kullanıyorum", "isler": [{"cmd": "self.status", "args": {}}]}
+{"bolum": "yeni", "src": "uygulamanın sürümünü söyle", "isler": [{"cmd": "self.status", "args": {}}]}
+{"bolum": "yeni", "src": "Orion sürümün kaç", "isler": [{"cmd": "self.status", "args": {}}]}
+{"bolum": "yeni", "src": "yarın 9'da faturayı ödememi hatırlat ve süt al diye not al", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@09:00"}}, {"cmd": "note.write", "args": {"text": "süt al"}}]}
+{"bolum": "yeni", "src": "saat 20:00'de ilacımı hatırlat, bir de markete gideceğimi not et", "isler": [{"cmd": "reminder.set", "args": {"at": "d+0@20:00"}}, {"cmd": "note.write", "args": {}}]}
+{"bolum": "yeni", "src": "yarın 10'da kuaförü hatırlat, ayrıca 15 dakikalık zamanlayıcı kur", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@10:00"}}, {"cmd": "timer.start", "args": {"minutes": 15}}]}
+{"bolum": "yeni", "src": "anahtar komşuda diye not al, akşam 7'de de anahtarı almamı hatırlat", "isler": [{"cmd": "note.write", "args": {"text": "anahtar komşuda"}}, {"cmd": "reminder.set", "args": {"at": "d+0@19:00"}}]}
+{"bolum": "yeni", "src": "yarın 14:00'te toplantı ekle takvime ve yarın 13:30'da hazırlanmamı hatırlat", "isler": [{"cmd": "calendar.add", "args": {"start": "d+1@14:00"}}, {"cmd": "reminder.set", "args": {"at": "d+1@13:30"}}]}
+{"bolum": "yeni", "src": "10 dakikalık sayaç kur ve bitcoin fiyatına bak", "isler": [{"cmd": "timer.start", "args": {"minutes": 10}}, {"cmd": "market.crypto", "args": {}}]}
+{"bolum": "yeni", "src": "yarın 9'da ekmek ve süt almamı hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@09:00"}}]}
+{"bolum": "yeni", "src": "not al: boya al, bir de fırça lazım", "isler": [{"cmd": "note.write", "args": {"text": "boya al, bir de fırça lazım"}}]}
+{"bolum": "yeni", "src": "yarın 18:00'de Ali'yi ara ve randevuyu sor diye hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@18:00"}}]}
+{"bolum": "yeni2", "src": "salı 10:30'da 20 dakikalık telefon görüşmesi ekle takvime", "isler": [{"cmd": "calendar.add", "args": {"start": "tue@10:30", "minutes": 20, "title": "telefon görüşmesi"}}]}
+{"bolum": "yeni2", "src": "yarın 9:00-10:30 arası sınavı takvime yaz", "isler": [{"cmd": "calendar.add", "args": {"start": "d+1@09:00", "minutes": 90}}]}
+{"bolum": "yeni2", "src": "perşembe saat 15'ten 17'ye kadar kurs var, takvime ekle", "isler": [{"cmd": "calendar.add", "args": {"start": "thu@15:00", "minutes": 120}}]}
+{"bolum": "yeni2", "src": "yarın akşam 8'de iki buçuk saatlik sinema takvime ekle", "isler": [{"cmd": "calendar.add", "args": {"start": "d+1@20:00", "minutes": 150, "title": "sinema"}}]}
+{"bolum": "yeni2", "src": "takvimime yarın 12:00'ye kırk dakikalık yürüyüş koy", "isler": [{"cmd": "calendar.add", "args": {"start": "d+1@12:00", "minutes": 40, "title": "yürüyüş"}}]}
+{"bolum": "yeni2", "src": "cumartesi 11:00'de veteriner randevusu ekle", "isler": [{"cmd": "calendar.add", "args": {"start": "sat@11:00"}}]}
+{"bolum": "yeni2", "src": "hatırlatma istemiyorum, kendim takip ederim", "isler": []}
+{"bolum": "yeni2", "src": "bunu bir yere yazmana gerek yok", "isler": []}
+{"bolum": "yeni2", "src": "sakın Mehmet'e mesaj gönderme", "isler": []}
+{"bolum": "yeni2", "src": "solana hakkında konuşuyoruz sadece, alarm falan kurma", "isler": []}
+{"bolum": "yeni2", "src": "internette aramanı istemiyorum, kendi fikrini söyle", "isler": []}
+{"bolum": "yeni2", "src": "takvime bir şey ekleme şimdilik", "isler": []}
+{"bolum": "yeni2", "src": "kart oluşturmanı istemiyorum", "isler": []}
+{"bolum": "yeni2", "src": "not al: bir daha geç kalmak istemiyorum", "isler": [{"cmd": "note.write", "args": {"text": "bir daha geç kalmak istemiyorum"}}]}
+{"bolum": "yeni2", "src": "yarın 8'de sigarayı bırakma sözümü hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@08:00"}}]}
+{"bolum": "yeni2", "src": "Can'a gelmene gerek yok diye mesaj yaz", "isler": [{"cmd": "msg.reply", "args": {"contact": "Can", "say": "gelmene gerek yok"}}]}
+{"bolum": "yeni2", "src": "720 bölü 9 ne yapar", "isler": [{"cmd": "hesap", "args": {"sonuc": "80"}}]}
+{"bolum": "yeni2", "src": "60'ı 12 ile çarp sonra 20 ekle", "isler": [{"cmd": "hesap", "args": {"sonuc": "740"}}]}
+{"bolum": "yeni2", "src": "1000'den 250 çıkar kalanı 3'e böl", "isler": [{"cmd": "hesap", "args": {"sonuc": "250"}}]}
+{"bolum": "yeni2", "src": "75+25*4 hesaplar mısın", "isler": [{"cmd": "hesap", "args": {"sonuc": "175"}}]}
+{"bolum": "yeni2", "src": "kırk beş çarpı altı kaç olur", "isler": [{"cmd": "hesap", "args": {"sonuc": "270"}}]}
+{"bolum": "yeni2", "src": "90'dan 15 çıkarıp 5'e böl", "isler": [{"cmd": "hesap", "args": {"sonuc": "15"}}]}
+{"bolum": "yeni2", "src": "Seda'ya toplantı yarına kaldı diye kısa ve resmi bir mesaj yaz", "isler": [{"cmd": "msg.reply", "args": {"contact": "Seda", "say": "toplantı yarına kaldı"}}]}
+{"bolum": "yeni2", "src": "babama yoldayım diye tatlı bir mesaj yaz", "isler": [{"cmd": "msg.reply", "args": {"say": "yoldayım"}}]}
+{"bolum": "yeni2", "src": "sigorta poliçesi notumu aç", "isler": [{"cmd": "note.search", "args": {"query": "sigorta poliçesi"}}]}
+{"bolum": "yeni2", "src": "notlarımda düğün davetiyesi geçenleri bul", "isler": [{"cmd": "note.search", "args": {"query": "düğün davetiyesi"}}]}
+{"bolum": "yeni2", "src": "wifi şifresi notunu oku", "isler": [{"cmd": "note.search", "args": {"query": "wifi şifresi"}}]}
+{"bolum": "yeni2", "src": "Arabanın muayenesi 12 Mayıs'ta bitiyor. Bunu not et", "isler": [{"cmd": "note.write", "args": {"text": "Arabanın muayenesi 12 Mayıs'ta bitiyor"}}]}
+{"bolum": "yeni2", "src": "spor çantam arabada kaldı, notlarıma ekle", "isler": [{"cmd": "note.write", "args": {"text": "spor çantam arabada kaldı"}}]}
+{"bolum": "yeni2", "src": "Orion sürüm bilgisi", "isler": [{"cmd": "self.status", "args": {}}]}
+{"bolum": "yeni2", "src": "şu anki sürümün nedir", "isler": [{"cmd": "self.status", "args": {}}]}
+{"bolum": "yeni2", "src": "yarın 8'de kargoyu hatırlat, bir de peynir bitti diye not al", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@08:00"}}, {"cmd": "note.write", "args": {"text": "peynir bitti"}}]}
+{"bolum": "yeni2", "src": "20 dakikalık zamanlayıcı kur ve fırın 180 derece diye not al", "isler": [{"cmd": "timer.start", "args": {"minutes": 20}}, {"cmd": "note.write", "args": {"text": "fırın 180 derece"}}]}
+{"bolum": "yeni2", "src": "cuma 16:00'da diş randevusu ekle takvime, cuma 15:00'te de yola çıkmamı hatırlat", "isler": [{"cmd": "calendar.add", "args": {"start": "fri@16:00"}}, {"cmd": "reminder.set", "args": {"at": "fri@15:00"}}]}
+{"bolum": "yeni2", "src": "saat 21:30'da çamaşırı asmamı hatırlat ayrıca deterjan al diye not yaz", "isler": [{"cmd": "reminder.set", "args": {"at": "d+0@21:30"}}, {"cmd": "note.write", "args": {"text": "deterjan al"}}]}
+{"bolum": "yeni2", "src": "yarın 7:30'da uyandır ve bugünkü takvimimi göster", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@07:30"}}, {"cmd": "calendar.list", "args": {}}]}
+{"bolum": "yeni2", "src": "yarın 12:00'de fırını ve ocağı kontrol etmemi hatırlat", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@12:00"}}]}
+{"bolum": "yeni2", "src": "sabah 9'da ilaç ve vitamin almamı hatırlat", "isler": [{"cmd": "reminder.set", "args": {}}]}
+{"bolum": "gerileme", "src": "günlük özet gönderme artık", "isler": [{"cmd": "work.digest", "args": {"action": "off"}}]}
+{"bolum": "gerileme", "src": "kirayı yatırmak lazım, yarın 10:15'te uyar beni", "isler": [{"cmd": "reminder.set", "args": {"at": "d+1@10:15"}}]}
