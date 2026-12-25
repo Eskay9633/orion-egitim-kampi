@@ -1,1 +1,1 @@
-1798185429 2026-12-25 07:57 UTC: kayıt ve akıl dersleri (Jarvis b423ad8) içeren uzun koşu
+1798187289 2026-12-25 08:28 UTC: tek ses + kayıt/akıl dersleri (Jarvis 5fd0a5b)

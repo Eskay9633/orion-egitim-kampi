@@ -59,6 +59,7 @@ from .kurgu_matematik import matematik_rows
 from .kurgu_sayfa import sayfa_rows
 from .kurgu_ters import ters_rows
 from .kurgu_akil import akil_rows
+from . import orion_sesi
 from .kurgu_isler import isler_rows
 from .kurgu_yazi import yazi_rows
 from .kurgu_hayat import hayat_rows
@@ -812,6 +813,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += matematik_rows(d)  # 2026-12-20: Bilgi'siz hesap, çok adımlı problem, mantık, belge okuma
     rows += derlem_rows()  # gerçeklik 3: Orion Derlemi cümleleri → İş satırı (varsayılan kapalı: ORION_DERLEM_SORU=1)
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
+    rows = orion_sesi.uygula(rows)  # 2026-12-25: tek ses (cevapta uzman etiketi yok), kasaba parası "lira"
     rows += dayanik_rows(rows)  # 2026-12-19 (O8 karnesi): başka ağızdan soru + Bilgi'de ilgisiz cümle (sınava girmez)
     # 2026-12-10: gerçek kullanıcı yazımı (slm, nbr, Türkçe harfsiz klavye, harf kayması); yalnız kullanıcı turları
     return yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")

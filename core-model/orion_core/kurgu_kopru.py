@@ -83,19 +83,18 @@ def is_row(r: dict) -> dict | None:
              "gold": {"args": {"task": r["task"], "input": r["input"]}}}
     if not r.get("src"):
         return None
-    ad = kopru.ad(r["agent"])
-    g_ = _gen(ad)
     # 2026-12-12 (O4 karnesi): iş satırı EN ÖNDE, ardından kısa bir Türkçe cümle. Önce uzun cümle gelince sınavın
     # üretim sınırı JSON'u yarıda kesiyordu (663 köprü sorusunun 266'sında satır başlamış ama bitmemişti); telefonda da
     # satır ne kadar erken gelirse onay kartı o kadar erken açılır. Cümle iş satırı tek başına kalmasın diye durur.
-    lead = pick([f"Bu işi ben değil, {g_} motoru yapar; senin onayından sonra çalışır ve sonucu sana söylerim.",
-                 f"Bu iş {g_} alanında. Hesabı ben uydurmam, onun motoruna verdim; onaylarsan hemen çalışır.",
-                 f"{ad} bunu kendi motoruyla yapacak. İşi ona ilettim, sen onaylayınca sonucu sana söyleyeceğim."], r["src"])
+    # 2026-12-25 (tek ses, orion_sesi.py): sahibe yalnız Orion konuşur; araç içeride çalışır, uzman adı söylenmez
+    lead = pick(["Bunu kendi aracımla yapacağım; senin onayından sonra çalışır ve sonucu sana söylerim.",
+                 "Sonucu kafadan uydurmam, işi aracıma verdim; onaylarsan hemen çalışır.",
+                 "Bu iş için aracım hazır. Sen onaylayınca çalışır, sonucu sana söyleyeceğim."], r["src"])
     return _row(None, [(r["src"], f"{kopru.satir(r['cmd'], r['gold']['args'])}\n{lead}")], f"kopru-is-{r['agent']}")
 
 
 def takip_row(r: dict, g: random.Random) -> dict | None:
-    ad, cmd = kopru.ad(r["agent"]), _cmd(r)
+    cmd = _cmd(r)
     line = kopru.sonuc(r["agent"], cmd, r["reply"])
     short = _first(_answer(r))
     m = re.search(r"= (-?\d+(?:,\d+)?)$", r["reply"].strip()) if cmd == "calc.eval" else None
@@ -103,7 +102,7 @@ def takip_row(r: dict, g: random.Random) -> dict | None:
     k = g.choice(kinds)
     if k == "kim":
         q = g.choice(["Bunu kim yaptı?", "Bunu kim hesapladı?", "Bu sonucu kim buldu?"])
-        a = f"{ad} kendi motoruyla ({cmd}) yaptı; ben sonucu aktarıyorum: {short}"
+        a = f"Kendi aracımla ({cmd}) yaptım, uydurmadım: {short}"
     elif k == "tekrar":
         q = g.choice(["Sonucu kısaca tekrar eder misin?", "Kısaca ne çıktı?", "Özetle ne oldu?"])
         a = f"Kısaca: {short}"

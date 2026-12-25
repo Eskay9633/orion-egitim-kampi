@@ -426,9 +426,9 @@ _is("market.alert", "ekbot", {"coin": "$coin", "price": "$fiyat", "direction": "
 _is("market.journal", "ekbot", {},
     ["EK BOT tahminleri tutuyor mu", "EK BOT defterine bak, isabeti nasıl", "EK BOT karnesini göster", "sinyallerin kaçı doğru çıkmış"], ["EK BOT atıp tutuyor mu, defteri aç"], ["EK BOT defterine bakıyorum."])
 _is("news.digest", "vera", {"topic": "$haber"},
-    ["{haber} haberlerinde ne var", "{haber} dünyasında neler oluyor", "bana {haber} haberlerini derle", "kahvemi içerken {haber} haberi okuyayım", "{haber} tarafında yeni ne var, haberlere bak"], ["{haber} manşetlerini önüme koy"], ["Vera güvenilir kaynaklardan {haber} haberlerini senin için derleyecek; onaylarsan başlar.", "{haber} haberlerini Vera topluyor, kaynağıyla birlikte önüne koyacak."])
+    ["{haber} haberlerinde ne var", "{haber} dünyasında neler oluyor", "bana {haber} haberlerini derle", "kahvemi içerken {haber} haberi okuyayım", "{haber} tarafında yeni ne var, haberlere bak"], ["{haber} manşetlerini önüme koy"], ["Güvenilir kaynaklardan {haber} haberlerini senin için derleyeceğim; onaylarsan başlarım.", "{haber} haberlerini topluyorum, kaynağıyla birlikte önüne koyacağım."])
 _is("code.run", "leo", {"task": "$kod program"},
-    ["{kod} bir program yaz", "{kod} küçük bir kod lazım", "Leo {kod} bir şey yazsın, çalıştırsın", "{kod} kodu yazıp dener misin"], ["{kod} bir betik döktür"], ["Leo yazar, Nora ile Iris denetler; onaylarsan başlar."])
+    ["{kod} bir program yaz", "{kod} küçük bir kod lazım", "Leo {kod} bir şey yazsın, çalıştırsın", "{kod} kodu yazıp dener misin"], ["{kod} bir betik döktür"], ["Kodu yazıp kutuda deneyeceğim; ayrı bir test ve inceleme geçmeden \"denetlendi\" demem. Onaylarsan başlarım."])
 _is("code.repo", "leo", {"repo": "$repo", "task": "$repois"},
     ["{repo} deposunda {repois}", "{repo} projesinde şunu yap: {repois}", "{repo} deposuna girip {repois}"], ["{repo} deposunun şu işini hallet: {repois}"], ["Değişikliği hazırlıyorum; depoya yazmak senin onayınla."])
 _is("work.check", "iris", {"text": "$kontrol"},
