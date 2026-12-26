@@ -27,7 +27,7 @@ from .kurgu_oz import oz_sinavi
 from .kurgu_basamak import basamak_sinavi
 from .kurgu_dunya import dunya_sinavi
 from .kurgu_deney import arastir_kapali, arastir_karnesi, arastir_sinavi, deney_sinavi
-from .kurgu_deney_bag import bag_arastir_sinavi, enerji_sinavi, okul_sinavi
+from .kurgu_deney_bag import bag_arastir_sinavi, enerji_sinavi, okul_sinavi, zincir3_sinavi
 from .kurgu_deney_eko import eko_arastir_sinavi, eko_sinavi
 from . import durust
 from .kurgu_yazi import yazi_sinavi
@@ -270,7 +270,8 @@ def yeni_sinav(items: list[dict], a: argparse.Namespace) -> list[dict]:
             + eko_sinavi(getattr(a, "eko", 30), a.seed) + eko_arastir_sinavi(getattr(a, "eko_arastir", 20), a.seed)
             + enerji_sinavi(getattr(a, "enerji", 24), a.seed) + okul_sinavi(getattr(a, "okul", 24), a.seed)
             + bag_arastir_sinavi("enerji", getattr(a, "enerji_arastir", 20), a.seed)
-            + bag_arastir_sinavi("okul", getattr(a, "okul_arastir", 20), a.seed))
+            + bag_arastir_sinavi("okul", getattr(a, "okul_arastir", 20), a.seed)
+            + zincir3_sinavi(getattr(a, "zincir3", 16), a.seed))
 
 
 def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -> dict:

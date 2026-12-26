@@ -714,3 +714,32 @@ def test_bag_arastir_dersi_ve_sinavi():
         assert rows and all(r["kind"] == f"deney-{alan}-arastir" for r in rows)
         assert all(tuple(r["deney"].split("/")[1:]) not in B.AYRIK[alan] for r in rows)
         assert any("komut değildir" in r["turns"][-1][1] or "komut değildir" in str(r["turns"]) for r in rows)
+
+
+def test_uc_alan_tek_zincir():
+    """Okul → elektrik → pazar tek konuşmada (2026-12-27): her halkayı motor hesaplar, sonraki tur öncekinin sonucunu taşır;
+    karşı olgu turunda halkalar sırayla değişir/değişmez, etki ulaşır ve ulaşmaz birlikte; doğrudan yol söylenir."""
+    import random as _r
+    from orion_core import kurgu_deney_bag as B
+    from orion_core import kurgu_deney_eko as E
+    from orion_core.kurgu_deney import Ortam
+    o = Ortam(None, False, _r.Random(5))
+    ks = [x["_k"] for _ in range(80) for x in B.zincir3_cift(o)]
+    assert len(ks) > 60
+    for k in ks:
+        assert k["turns"][1][1].startswith("Önceki hesaptan okul") and "Önceki hesaptan: Depo kesintisi" in k["turns"][2][1]
+        assert tuple(k["deney"].split("/")[1:]) not in E.AYRIK
+    son = [k for k in ks if k["ulasir"] is not None]
+    assert {True, False} <= {k["ulasir"] for k in son}
+    metin = " ".join(k["turns"][3][1] for k in son)
+    for parca in ("alışverişe kadar ulaşıyor", "okulda kalıyor", "depo kesintisinde kalıyor", "doğrudan etki ediyor"):
+        assert parca in metin
+    ex = B.zincir3_sinavi(16, 7)
+    assert ex and all(score(i, i["altin"]) == 1 for i in ex) and len({i["no"] for i in ex}) == len(ex)
+    assert all(tuple(i["deney"].split("/")[1:]) in E.AYRIK for i in ex)
+    for i in ex:
+        if i["sirali"]:  # halkaları ters sırada ya da değişir/değişmez ters söyleyen cevap tam almaz
+            m = i["beklenen"]
+            assert score(i, " ".join(m[:-1][::-1]) + " " + m[-1] + ".") < 1
+            t = i["altin"].replace("değişmiyor", "XX").replace("değişiyor", "değişmiyor").replace("XX", "değişiyor")
+            assert score(i, t) < 1
