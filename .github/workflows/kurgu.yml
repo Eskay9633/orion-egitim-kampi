@@ -153,6 +153,10 @@ jobs:
           python -m orion_core.dilbilgisi ../kurgu-out/dilbilgisi.jsonl.gz --stats ../kurgu-out/dilbilgisi.json
       # 2026-12-04: push yalnız SINAMADIR, yayınlamaz. Kısa sınama (12 dk) uzun koşudan sonra bitince onun havuzunun
       # (93 ilçe) üstüne kendi küçük havuzunu (45 ilçe) yazmıştı. Yeni kodun verisi bir sonraki uzun koşuyla yayına girer.
+      # 2026-12-26 (paket ölçümü): Bilgi'nin sayıları değişirken cevabın sayısı hiç değişmeyen soru kalıpları (ezber şüphesi)
+      - name: Ezber şüphesi
+        run: |
+          python3 -c "import json;d=json.load(open('kurgu-out/kurgu.json')).get('ezber_suphesi',{});[print(f'::warning::ezber şüphesi: {k} (n={v[\"n\"]}, cevap {v[\"cevap_sayilari\"]})') for k,v in d.items()];print(f'Ezber şüphesi: {len(d)} kalıp')" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Sınama özeti (push)
         if: github.event_name == 'push'
         run: |

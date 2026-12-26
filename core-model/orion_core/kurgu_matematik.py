@@ -564,9 +564,11 @@ def b_kargo(g: random.Random):
     sube = g.choice(["Merkez", "Sanayi", "Çarşı", "Liman"])
     gun = g.choice(GUNLER)
     des = g.choice([1, 2, 3, 5, 8])
-    bilgi = f"{firma} gönderi {no}: {des} desi, {sube} şubesine ulaştı. Teslimat {gun} günü 09:00–18:00 arasında yapılacak."
+    # 2026-12-26 (ezber şüphesi ölçüsü): saat aralığı hep 09:00–18:00'di; artık firmaya göre değişir
+    bas, son = g.choice([("08:00", "17:00"), ("09:00", "18:00"), ("10:00", "19:00"), ("09:30", "21:00"), ("13:00", "20:00")])
+    bilgi = f"{firma} gönderi {no}: {des} desi, {sube} şubesine ulaştı. Teslimat {gun} günü {bas}–{son} arasında yapılacak."
     if g.random() < 0.5:
-        q, a = "Kargom hangi gün gelecek?", f"Bilgiye göre teslimat {gun}, 09:00–18:00 arası. Sonuç: {gun}."
+        q, a = "Kargom hangi gün gelecek?", f"Bilgiye göre teslimat {gun}, {bas}–{son} arası. Sonuç: {gun}."
     else:
         q, a = "Paket şu an nerede?", f"Gönderi {sube} şubesine ulaşmış. Sonuç: {sube} şubesinde."
     return bilgi, q, a, "belge-kargo"

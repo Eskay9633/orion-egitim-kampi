@@ -29,3 +29,23 @@ def report(rows) -> dict[str, dict]:
         n = sum(c.values())
         out[f] = {"n": n, "kalip": len(c), "en_sik_pay": round(c.most_common(1)[0][1] / n, 3)}
     return out
+
+
+def ezber_suphesi(rows, en_az: int = 30, bilgi_cesit: int = 5) -> dict[str, dict]:
+    """Sabit sayı (2026-12-26 paket ölçümü; "kaç kez geçiyor" 640 satırın hepsinde "3" diyordu): aynı tür ve aynı soru
+    iskeletinde en az `en_az` satır, Bilgi'lerin sayıları en az `bilgi_cesit` farklı biçimde değişiyor ama cevaptaki
+    (soruda geçmeyen) sayılar HİÇ değişmiyorsa cevap ezberlenebilir demektir. Satırlar yayın öncesi bu ölçüyle taranır."""
+    grp: dict[tuple, list] = defaultdict(list)
+    for r in rows:
+        turns = r.get("turns") or [[r.get("q", ""), r.get("a", "")]]
+        q, a = turns[0]
+        grp[(r["kind"], skel(q))].append((r.get("bilgi", ""), q, a))
+    out = {}
+    for (kind, sq), xs in grp.items():
+        if len(xs) < en_az:
+            continue
+        bilgi = {tuple(NUM.findall(b)) for b, _, _ in xs}
+        cevap = {tuple(n for n in NUM.findall(a) if n not in set(NUM.findall(q))) for _, q, a in xs}
+        if len(bilgi) >= bilgi_cesit and len(cevap) == 1 and next(iter(cevap)):
+            out[f"{kind} | {sq[:80]}"] = {"n": len(xs), "cevap_sayilari": list(next(iter(cevap)))}
+    return out

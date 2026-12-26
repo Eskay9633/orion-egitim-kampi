@@ -156,3 +156,13 @@ def test_iliski_say_counts_the_lines_and_varies():
             assert n == r["bilgi"].count(ad)
             sayilar.add(n)
     assert len(sayilar) >= 3
+
+
+def test_ezber_suphesi_finds_constant_answer_numbers():
+    """2026-12-26: yayın öncesi ölçü. Bilgi'nin sayıları değiştiği hâlde cevabın sayısı hiç değişmiyorsa şüphe."""
+    from orion_core.cesitlilik import ezber_suphesi
+    sabit = [{"kind": "x-say", "bilgi": f"{d}. gün Ali geldi. {d + 5}. gün Ali gitti.", "q": "Ali kaç kez geçiyor?",
+              "a": "Cevap: 3."} for d in range(40)]
+    degisen = [{"kind": "y-say", "bilgi": f"{d}. gün Ali geldi.", "q": "Hangi gün geldi?", "a": f"{d}. gün."} for d in range(40)]
+    out = ezber_suphesi(sabit + degisen)
+    assert any(k.startswith("x-say") for k in out) and not any(k.startswith("y-say") for k in out)

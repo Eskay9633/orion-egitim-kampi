@@ -1034,8 +1034,9 @@ def build(src: Path, out: Path | None, limit: int = 200000, seed: int = 11, text
     with _open(out, "wt") as f:
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    from .cesitlilik import report
-    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "gruplar": grup_paylari(fam), "cesitlilik": report(kept), "kalip_atilan": getattr(select, "kalip_atilan", {}), "ayni_cevap_atilan": getattr(select, "ayni_cevap_atilan", 0), "ayni_cevap_sinir": AYNI_CEVAP_SINIR, "denetim": denetim, **stats, **({"oz_sinav_carpan": weights} if weights else {}),
+    from .cesitlilik import ezber_suphesi, report
+    return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "gruplar": grup_paylari(fam), "cesitlilik": report(kept),
+            "ezber_suphesi": ezber_suphesi(kept), "kalip_atilan": getattr(select, "kalip_atilan", {}), "ayni_cevap_atilan": getattr(select, "ayni_cevap_atilan", 0), "ayni_cevap_sinir": AYNI_CEVAP_SINIR, "denetim": denetim, **stats, **({"oz_sinav_carpan": weights} if weights else {}),
             **({"oz_sinav_tur_carpan": kind_weights} if kind_weights else {})}
 
 
