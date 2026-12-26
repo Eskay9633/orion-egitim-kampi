@@ -1,0 +1,1 @@
+Sahibin kararı 2026-12-27: O11 sahip "başlat" diyene kadar yok; eski veriyle Kaggle oturumu açılmaz. Kaldırma yalnız sahibin "başlat"ıyla.
