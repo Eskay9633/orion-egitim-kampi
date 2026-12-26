@@ -26,6 +26,7 @@ from .kurgu_akil import akil_sinavi
 from .kurgu_oz import oz_sinavi
 from .kurgu_basamak import basamak_sinavi
 from .kurgu_dunya import dunya_sinavi
+from .kurgu_deney import deney_sinavi
 from . import durust
 from .kurgu_yazi import yazi_sinavi
 from .sinav_salonu import karne, score
@@ -92,7 +93,7 @@ ALAN_AJAN = {
     "ortak": "mike",
     # 2026-12-24 okuma (kurgu_ters.py): ikiz sorular ve tarayıcıya uzanmak Sophia'nın (araştırma); karnede ayrı "okuma"
     "ters": "sophia", "arac": "sophia", "sayfa": "sophia", "madde": "sophia", "okuma": "sophia",
-    "kayit": "emma", "akil": "sophia", "mahalle": "chloe", "oz": "sophia", "basamak": "chloe", "dunya": "sophia", "arastir": "sophia", "gunluk": "grace",  # 2026-12-25 (arastir: Kasaba Ağı 2, gunluk: günlük akıl) (kurgu_akil.py); karnede ayrı "akil" bölümü
+    "kayit": "emma", "akil": "sophia", "mahalle": "chloe", "oz": "sophia", "basamak": "chloe", "dunya": "sophia", "deney": "sophia", "arastir": "sophia", "gunluk": "grace",  # 2026-12-25 (arastir: Kasaba Ağı 2, gunluk: günlük akıl) (kurgu_akil.py); karnede ayrı "akil" bölümü
     # 2026-12-24 telefon hayatı (işi seçmek Mike'ın, dağıtıcı) ve yazı işleri (Lexi); karnede ayrı "telefon" ve "yazi"
     "telefon": "mike", "yazi": "lexi",
     "iliski": "emma", "zaman": "chloe", "yanlis": "sophia", "sahne": "lexi", "kisi": "emma", "baglam": "lexi", "olay": "lexi",
@@ -262,7 +263,8 @@ def yeni_sinav(items: list[dict], a: argparse.Namespace) -> list[dict]:
     ikiz = durust.durust_ikizleri(items, getattr(a, "durust", 240), a.seed)  # 2026-12-25 dürüst ölçü: eski sorulardan ikiz
     return (items + ikiz + okuma_sinavi(a.okuma, a.seed) + isler_sinavi(a.telefon, a.seed) + yazi_sinavi(a.yazi, a.seed)
             + akil_sinavi(getattr(a, "akil", 25), a.seed) + oz_sinavi(getattr(a, "oz", 16), a.seed)
-            + basamak_sinavi(getattr(a, "basamak", 28), a.seed) + dunya_sinavi(getattr(a, "dunya", 24), a.seed))
+            + basamak_sinavi(getattr(a, "basamak", 28), a.seed) + dunya_sinavi(getattr(a, "dunya", 24), a.seed)
+            + deney_sinavi(getattr(a, "deney", 36), a.seed))
 
 
 def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -> dict:
@@ -310,6 +312,12 @@ def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -
             dk = res["dunya"] = okuma_karnesi([x for x, _ in du], [a for _, a in du])
             if dk["cift"] is not None:
                 res["carpan"]["dunya"] = round(min(HI, max(LO, 1 + K * (0.8 - dk["cift"]))), 3)
+        # 2026-12-26 deney evreni: eğitimde görülmemiş dünyalar VE işleyiş birleşimleri; kendi çift puanı ve çarpanı
+        de = [(it, a) for it, a in ak if it["tur"].startswith("deney-")]
+        if de:
+            ek = res["deney"] = okuma_karnesi([x for x, _ in de], [a for _, a in de])
+            if ek["cift"] is not None:
+                res["carpan"]["deney"] = round(min(HI, max(LO, 1 + K * (0.8 - ek["cift"]))), 3)
         return res
     # Okuma bölümü (ikiz sorular) ajan karnesine karışmaz: oturumlar arası kıyas bozulmasın; kendi çift puanı var
     ok = [(it, a) for it, a in zip(items, answers) if "cift" in it]
@@ -458,6 +466,7 @@ def main(argv: list[str] | None = None) -> None:
         ap.add_argument("--akil", type=int, default=25, help="kayıt ve akıl bölümü: ikiz grubu sayısı")
         ap.add_argument("--basamak", type=int, default=28, help="zorluk basamakları: ikiz sayısı (7 basamak)")
         ap.add_argument("--dunya", type=int, default=24, help="paralel evrenler: ikiz sayısı (3 tür)")
+        ap.add_argument("--deney", type=int, default=36, help="deney evreni: ikiz sayısı (5 tür, görülmemiş birleşimler)")
         ap.add_argument("--durust", type=int, default=240, help="dürüst ölçü: eski sorulardan kurulan ikiz sayısı")
         ap.add_argument("--telefon", type=int, default=100, help="telefon bölümü: iş cümlesi sayısı (yarısı kadar da iş olmayan)")
         ap.add_argument("--yazi", type=int, default=30, help="yazı bölümü: soru sayısı")
