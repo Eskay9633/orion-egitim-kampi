@@ -1,0 +1,131 @@
+name: vikipedi-sinavi
+
+# Vikipedi sınavı (2026-12-26, sahibin isteği: "Vikipedi test ve Vikipedi olmadan test", Orion ne durumda).
+# Aynı gerçek soru üç hâlde: kapalı (yalnız soru), vikipedi (tr.wikipedia paragrafı Bilgi satırında), ters (paragrafta
+# cevap değiştirilmiş: okuyor mu, ezberini mi söylüyor). Sorular elle yazılı (core-model/orion_core/vikipedi_sinavi.py);
+# paragraflar sınav kurulurken tr.wikipedia'dan çekilir (az ve yavaş). Kaggle BAŞLATMAZ; yalnız GitHub işi (CPU). Eğitime girmez.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['kurgu/vikipedi-istek.txt']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vikipedi-sinavi
+  cancel-in-progress: false
+
+jobs:
+  hazirla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      yeni: ${{ steps.model.outputs.yeni }}
+      onceki: ${{ steps.model.outputs.onceki }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test
+        working-directory: core-model
+        run: |
+          pip install -r requirements.txt
+          python -m pytest -q tests/test_vikipedi_sinavi.py
+      - name: Sınavı kur (tr.wikipedia)
+        working-directory: core-model
+        run: python -m orion_core.vikipedi_sinavi kur ../vs.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vs-sinav
+          path: vs.jsonl
+          retention-days: 3
+      - name: Modeller
+        id: model
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            -q '.[] | select(.tag_name|startswith("sohbet-")) | select([.assets[].name]|index("model.bin")) | [.published_at,.tag_name]|@tsv' \
+            | sort -r | cut -f2 > /tmp/tags
+          head -3 /tmp/tags
+          Y=$(sed -n 1p /tmp/tags); O=$(sed -n 2p /tmp/tags)
+          [ -n "$Y" ] || { echo "::error::sohbet modeli bulunamadı"; exit 1; }
+          echo "yeni=$Y" >> $GITHUB_OUTPUT; echo "onceki=${O:-$Y}" >> $GITHUB_OUTPUT
+
+  sinav:
+    needs: hazirla
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        hangi: [yeni, onceki]
+        parca: [0, 1, 2, 3, 4, 5]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ matrix.hangi == 'yeni' && needs.hazirla.outputs.yeni || needs.hazirla.outputs.onceki }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Kurulum
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -r core-model/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: vs-sinav
+          path: .
+      - name: Model
+        run: mkdir -p /tmp/m && gh release download "$TAG" -p model.bin -p tokenizer.json -D /tmp/m --clobber
+      - name: Sınav (${{ matrix.hangi }}, parça ${{ matrix.parca }}/6)
+        working-directory: core-model
+        run: |
+          mkdir -p ../as
+          python -m orion_core.vikipedi_sinavi coz ../vs.jsonl /tmp/m \
+            ../as/${{ matrix.hangi }}-${{ matrix.parca }}.json --parca ${{ matrix.parca }} --parcalar 6 --ad "$TAG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: as-${{ matrix.hangi }}-${{ matrix.parca }}
+          path: as/${{ matrix.hangi }}-${{ matrix.parca }}.json
+          retention-days: 3
+
+  karne:
+    needs: [hazirla, sinav]
+    if: always() && needs.hazirla.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: vs-sinav
+          path: .
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: as-*
+          path: as
+          merge-multiple: true
+      - name: Karne
+        working-directory: core-model
+        run: |
+          ls ../as
+          S=../vs.jsonl
+          python -m orion_core.vikipedi_sinavi birlestir $S ../as/yeni.json ../as/yeni-*.json
+          python -m orion_core.vikipedi_sinavi birlestir $S ../as/onceki.json ../as/onceki-*.json
+          cp $S ../as/sinav.jsonl
+      - name: Release
+        run: |
+          gh release view vikipedi-sinavi >/dev/null 2>&1 || gh release create vikipedi-sinavi --target "$GITHUB_SHA" --prerelease \
+            --title "Vikipedi sınavı (kapalı / Vikipedi / ters)" \
+            --notes "Aynı soru üç hâlde: Bilgi'siz, tr.wikipedia paragrafıyla, cevabı değiştirilmiş paragrafla. yeni.json = en yeni sohbet modeli, onceki.json = bir önceki. Paragraflar: Vikipedi katkıcıları, CC BY-SA 4.0. Eğitime girmez."
+          gh release upload vikipedi-sinavi as/yeni.json as/onceki.json as/sinav.jsonl --clobber
