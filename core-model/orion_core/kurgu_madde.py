@@ -32,7 +32,7 @@ from .knowledge_line import MAX_LINE, PREFIX
 from .vikipedi_sinavi import BASKENT, ULKE, uydur
 
 ROOM = MAX_LINE - len(PREFIX)
-N_CIFT = 12  # ilçe başına her türden ikiz sayısı
+N_CIFT = 38  # ilçe başına her türden ikiz sayısı (2026-12-26: 12 → 38; 12 ile pay %2,5 kaldı, hedef %8)
 
 HECE = ["zar", "lor", "mev", "tir", "ven", "sol", "nel", "pin", "rus", "tem", "gol", "fir", "mir", "cel", "dor", "yel", "kas", "bel", "nar", "sen"]
 S_HECE = ["ta", "vor", "lin", "ke", "sum", "ral", "do", "fen", "mu", "rek", "sa", "nil"]  # yalnız sınav
@@ -267,7 +267,7 @@ def yok_cift(g: random.Random, sinav: bool = False) -> list:
     if tur == "dogum":
         ad, m = _kisi(g, sinav), g.choice(MESLEK)
         d = g.randint(1750, 1950)
-        o = d + g.randint(40, 90)
+        o = min(2020, d + g.randint(40, 90))
         q = f"{ad} hangi yılda doğdu?"
         return [_row(_dogum_sayfa(g, ad, m, d, o, *g.sample(SEHIR, 2), o - 10), q, f"{ad} {d} yılında doğmuş.", "madde-yok", [str(d)], [str(o)]),
                 _row(_dogum_sayfa(g, ad, m, d, o, *g.sample(SEHIR, 2), o - 10, var_dogum=False), q, g.choice(YOK).format(k="doğum yılı"), "madde-yok", [], [str(d), str(o)])]

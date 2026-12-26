@@ -17,11 +17,12 @@ def _fake(arts):
 
 
 def test_three_families_and_loader(tmp_path):
-    rows, st = ajan_veri.build_rows(random.Random(1), fetch=_fake)
-    assert st["ajan-uzmanlik"] > 100 and st["ajan-devretme"] > 50 and st["ajan-yontem"] > 30, st
-    ex = [r for r in rows if r["source"].startswith("ajan:uzmanlik:")]
-    assert any("bilgi" in r for r in ex) and any("Kaynak: Vikipedi" in r["a"] for r in ex)
-    assert not any("Bitcoin nedir" in r["q"] for r in ex)
+    def _no_fetch(arts):  # 2026-12-26: uzmanlık ailesi Vikipedi'den geliyordu, kaldırıldı; ağa istek gitmemeli
+        raise AssertionError("Vikipedi'ye istek gitti")
+    rows, st = ajan_veri.build_rows(random.Random(1), fetch=_no_fetch)
+    assert st["ajan-uzmanlik"] == 0 and st["ajan-devretme"] > 50 and st["ajan-yontem"] > 30, st
+    assert not any(r["source"].startswith("ajan:uzmanlik:") for r in rows)
+    assert not any(re.search(r"vikipedi|wikipedia", r["a"] + r["q"] + r.get("bilgi", ""), re.I) for r in rows)
     names = {a["name"] for a in team.agents()} | {"ben bakıyorum"}
     ho = [r for r in rows if r["source"].startswith("ajan:devretme:")]
     assert all(any(n in r["a"] for n in names) and '"' in r["a"] for r in ho)  # ajan adı + çalıştıran cümle

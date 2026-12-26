@@ -1,6 +1,6 @@
 """Ajan gelişim verisi (sahibin isteği 2026-11-29: "agentları geliştirecek veri, bireysel gelişim odaklı").
 
-Sohbet beyni için üç aile (bilgi.py ile aynı Release'e, "diyalog-bilgi"; kaynak adları "ajan:" ile başlar):
+Sohbet beyni için aileler (2026-12-26'dan beri 1. aile üretilmez: Vikipedi'siz) (bilgi.py ile aynı Release'e, "diyalog-bilgi"; kaynak adları "ajan:" ile başlar):
 
 1) Uzmanlık okuma: her ajanın alanındaki terimlerin Türkçe Vikipedi girişi (CC BY-SA 4.0) "Bilgi:" satırı olarak verilir,
    cevap girişin ilk cümlesidir (okuyarak; uydurma yok). Aynı soru bilgisiz de sorulur: o zaman cevap yine girişin ilk
@@ -235,12 +235,11 @@ def method_dialogs() -> list[dict]:
 
 
 def build_rows(rng: random.Random, fetch=None) -> tuple[list[dict], dict]:
-    """Üç aile; fetch: madde adresleri → giriş sözlüğü (varsayılan bilgi.wiki_extracts_batch)."""
+    """Devretme + yöntem. 2026-12-26 (sahibin kararı "Vikipedi'siz yola devam", paket ölçümü: 183 satır Vikipedi girişinin
+    ilk cümlesiydi): uzmanlık okuma ailesi artık üretilmez, Vikipedi'ye istek gitmez; `expertise_dialogs` yalnız eski
+    setleri okumak için durur. fetch yok sayılır (eski çağıranlar kırılmasın)."""
     ags = team.agents()
-    by_id = {a["id"]: a for a in ags}
-    arts = [WIKI + t.replace(" ", "_") for ts in TERMS.values() for t in ts]
-    ext = (fetch or bilgi.wiki_extracts_batch)(arts)
-    ex = expertise_dialogs(ext, by_id, rng)
+    ex: list[dict] = []
     ho = handoff_dialogs(ags, rng)
     me = method_dialogs()
     return ex + ho + me, {"ajan-uzmanlik": len(ex), "ajan-devretme": len(ho), "ajan-yontem": len(me)}

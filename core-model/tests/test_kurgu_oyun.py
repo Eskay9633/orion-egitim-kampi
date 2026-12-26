@@ -29,8 +29,8 @@ def test_anagram_letters_and_unique():
 
 def test_harf_counts():
     for s in range(200):
-        (q, a), = harf(random.Random(s))[1]
-        w = q.split()[0]
+        ctx, ((q, a),) = harf(random.Random(s))
+        w = ctx.split("tahtada: ")[1].rstrip(".") if "tahtada: " in ctx else q.split()[0]
         assert f"{len(w)} harf" in a and f"{sum(c in VOWELS for c in w)} tanesi" in a
 
 

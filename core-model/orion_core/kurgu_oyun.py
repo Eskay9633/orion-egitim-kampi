@@ -100,10 +100,15 @@ def anagram(rng: random.Random) -> tuple[str, list[tuple[str, str]]] | None:
 def harf(rng: random.Random) -> tuple[str, list[tuple[str, str]]]:
     w = rng.choice(ALL)
     vs = [c for c in w if c in VOWELS]
-    q = rng.choice([f"{w} kelimesinde kaç harf var, kaçı sesli?", f"{w} kaç harfli, içinde kaç sesli harf var?"])
     spell = f": {'-'.join(c for c in w)}" if len(w) <= 6 else ""
     a = (f"Harfleri tek tek saydığımızda {w} kelimesinde {len(w)} harf olduğu görülüyor{spell}. Bunların {len(vs)} tanesi "
          f"ünlü yani sesli harf ({', '.join(sorted(set(vs)))}), geri kalan {len(w) - len(vs)} tanesi ünsüz yani sessiz harf.")
+    if rng.random() < 0.5:
+        # 2026-12-26 (paket ölçümü: Bilgi yalnız süstü, model "Bilgi'yi okumasam da olur" öğreniyordu): kelime Bilgi'de
+        q = rng.choice(["Bu turun kelimesinde kaç harf var, kaçı sesli?", "Tahtadaki kelime kaç harfli, kaç sesli harf var?",
+                        "Bu turun kelimesini sayar mısın: kaç harf, kaçı sesli?"])
+        return f"Kahvehanede kelime oyunu gecesi. Bu turun kelimesi tahtada: {w}.", [(q, "Tahtadaki kelime " + w + ". " + a)]
+    q = rng.choice([f"{w} kelimesinde kaç harf var, kaçı sesli?", f"{w} kaç harfli, içinde kaç sesli harf var?"])
     return "Kahvehanede kelime oyunu gecesi.", [(q, a)]
 
 

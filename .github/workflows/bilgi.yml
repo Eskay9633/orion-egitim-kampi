@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['kaggle/bilgi-istek.txt', 'core-model/orion_core/bilgi.py']
+    paths: ['kaggle/bilgi-istek.txt', 'core-model/orion_core/bilgi.py', 'core-model/orion_core/ajan_veri.py']
   schedule:
     - cron: '41 2 * * 5'
 

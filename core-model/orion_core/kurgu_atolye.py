@@ -135,10 +135,12 @@ def wilson(w: int, n: int, z: float = 1.96) -> tuple[float, float]:
     return max(0.0, c - h), min(1.0, c + h)
 
 
-def deneme(v: dict) -> tuple[str, str]:
+def deneme(v: dict, kayitta: bool = False) -> tuple[str, str]:
+    """kayitta: sayılar soruda değil Bilgi'deki deneme kaydında (2026-12-26 paket ölçümü: Bilgi süstü)"""
     n, w, side = v["n"], v["w"], v["side"]
     lo, hi = wilson(w, n)
-    q = f"{n} deneme oyununda {side} taraf {w} kez kazandı. Oyun dengesiz mi?"
+    q = ("Deneme kaydına göre oyun dengesiz mi?" if kayitta else
+         f"{n} deneme oyununda {side} taraf {w} kez kazandı. Oyun dengesiz mi?")
     a = (f"{side.capitalize()} tarafın kazanma oranı {w}/{n}, yani {pct(w / n)}. Ama deneme sayısı da önemli: %95 güvenle "
          f"gerçek oran {pct(lo)} ile {pct(hi)} arasında. ")
     if lo <= 0.5 <= hi:
@@ -186,7 +188,10 @@ def atolye_row(rec: dict, rng: random.Random) -> dict | None:
     elif kind == "labirent":
         turns = [labirent(random.Random(v["seed"]))]
     elif kind == "deneme":
-        turns = [deneme(v)]
+        kayitta = rng.random() < 0.5
+        if kayitta:
+            ctx += f" Deneme kaydı: {v['n']} oyun oynandı, {v['side']} taraf {v['w']} kez kazandı."
+        turns = [deneme(v, kayitta)]
     elif kind == "puan":
         g = random.Random(v["seed"])
         got = puan(g, [who, g.choice(["Selin", "Arda", "Ece", "Mert", "Derya"])])
