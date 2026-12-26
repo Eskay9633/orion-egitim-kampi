@@ -46,6 +46,7 @@ from .kurgu_olaylar import _abl, _dat, _loc, _people, _towns
 
 SOURCE, LICENSE = "kurgu-kasaba", "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
+N_EKO = 4  # ilçe başına ekonomi ikizi (her dersten; araştırmadan 2×)
 N_CIFT = 8  # ilçe başına her türden ikiz (93 ilçede ~7 500 satır, kurgu setinin karakterce ~%13; 2026-12-26 ölçüm)
 
 DUNYA = ["Kehribar Vadisi", "Bakır Ova", "Sırça Kıyı", "Pusula Yaylası", "Lacivert Koy", "Çınar Ovası", "Bulut Geçidi",
@@ -1020,7 +1021,8 @@ def arastir_konusma(o: Ortam, sc: str | None = None, ikiz: bool = False, hazir: 
         turns[-1][1] = a
         olcu.append({"karar": (["bulamadım"], [f"Sonuç: {X}", f"Sonuç: {Y}"])})
         return {"bilgi": b, "turns": turns, "olcu": olcu, "w": w, "sc": sc, "kisi": kisi, "sorgu": soz, "hazir": h}
-    site, tarih = S("resmi"), date_of(dogru[2])
+    secilen = next(t for t in (ikinci[1] if ikinci else s1) if t[0] == "dogru")  # okunan sayfanın kendi tarihi
+    site, tarih = S("resmi"), date_of(secilen[2])
     deg = neden.format(**nn, site=site)
     a = (deg + f" Kaynak: [{nn['dogru']}] {site} ({tarih}). Kural: {rt} " + " ".join(gercek["iz"])
          + f" Karar: kural resmî kaynaktan, zincir yukarıda. Sonuç: {X}.")
@@ -1197,6 +1199,11 @@ def deney_rows(d: dict, n: int = N_CIFT) -> list[dict]:
             k += 1
             if k >= 2 * n:
                 break
+    from .kurgu_deney_eko import eko_rows  # ekonomi dünyaları: aynı evren, aynı Ortam (2026-12-26)
+    for r in eko_rows(d, N_EKO):
+        for f in ("olcu", "sorgu", "kisi"):
+            r.pop(f, None)
+        out.append(r)
     for fn in URETEN.values():
         k = 0
         for _ in range(n * 6):
@@ -1295,7 +1302,7 @@ def cesitlilik(rows: list[dict]) -> dict:
             for k, v in sorted(by.items())}
 
 
-def arastir_kapali(cevapla, cift: int = 10, seed: int = 7) -> dict:
+def arastir_kapali(cevapla, cift: int = 10, seed: int = 7, alan: str = "ulasim") -> dict:
     """Kapalı döngü araştırma sınavı (Vera P2, 2026-12-26): geçmiş altın cevaplardan DEĞİL, modelin kendi cevaplarından
     kurulur. Model kendi arama sözünü yazar; motor sözü tartar (dünyanın adı ve konu geçiyor mu, kişinin adı girmiş mi):
     iyi söze o dünyanın sonuç sayfaları, kötü söze ilgisiz sonuçlar döner. Model en çok iki kez arayabilir; sonra kararı,
@@ -1303,17 +1310,21 @@ def arastir_kapali(cevapla, cift: int = 10, seed: int = 7) -> dict:
     `bilgi`, `gecmis`, `soru` taşır (oz_sinav.prompt_of ile aynı biçim). Altın geçmişli adım karnesi ayrı kalır."""
     from .kopru import cagri
     from .sinav_salonu import score
-    o = Ortam(None, True, random.Random(f"deney-arastir-kapali-{seed}"))
+    if alan == "eko":
+        from .kurgu_deney_eko import arastir_konusma as konusma
+    else:
+        konusma = arastir_konusma
+    o = Ortam(None, True, random.Random(f"deney-arastir-kapali-{seed}" + ("" if alan == "ulasim" else f"-{alan}")))
     by: dict[str, list[float]] = {}
     n, deneme = 0, 0
     while n < cift and deneme < cift * 60:
         deneme += 1
-        k = arastir_konusma(o, SENARYO[n % len(SENARYO)])
+        k = konusma(o, SENARYO[n % len(SENARYO)])
         if not k:
             continue
         n += 1
         x, ad, kisi = k["hazir"]["x"], k["w"]["ad"].lower(), k["kisi"].lower()
-        konu = YER[x][1].split()[0]
+        konu = k.get("konu") or YER[x][1].split()[0]
         turns, olcu = k["turns"], k["olcu"]
         sayfa = [q for q, _ in turns if q.startswith("Arama «")]
         karar_i = next(i for i, m in enumerate(olcu) if "karar" in m)  # karar turu (aramalardan sonraki)

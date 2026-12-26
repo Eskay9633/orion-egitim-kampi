@@ -142,7 +142,7 @@ def _has(text: str, mark: str) -> bool:
 _SINIR = re.compile(r"[.!?;]\s+(?=[A-ZÇĞİÖŞÜ\[])|\n")
 # Olumsuzlanmış işaret: hemen ardından gelen "değil/yanlış/olamaz/olmaz" ya da işaretten önce aynı cümlede
 # "yanlıştır:" gibi iki noktayla açılan çerçeve. Cümlenin başka yerindeki olumsuzluk ("Cuma değil, Perşembe") işareti bozmaz.
-_SONRA = re.compile(r"^[\s,.'’]*(değil\w*|yanlış\w*|hatalı\w*|olamaz\w*|olmaz\w*|geçersiz\w*)(?!\w)")
+_SONRA = re.compile(r"^[\s,.'’]*(değil\w*|yanlış\w*|hatalı\w*|olamaz\w*|olmaz\w*|olmay\w*|geçersiz\w*|sayılmaz\w*)(?!\w)")
 # Çerçeve cevabın KENDİSİNİ olumsuzlar ("Bu cevap yanlıştır:", "Aşağıdaki sonuç doğru değil:"); "Yanlış: takvimde 27"
 # ya da "Uyumlu değil: takvim 27" gibi başka bir şeyi düzelten doğal açılış çerçeve değildir.
 _CERCEVE = re.compile(r"(?<!\w)(bu|şu|aşağıdaki|söyleyeceğim|cevap\w*|yanıt\w*|sonuç\w*)(\s+\w+)?\s+"
@@ -196,12 +196,26 @@ def score_is(gold: dict, answer: str) -> float:
     return 0.5 + 0.5 * sum(v in got for v in vals) / len(vals)
 
 
+def _norm(t: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", str(t or "").lower())).strip()
+
+
+def _yanki(item: dict, a: str) -> bool:
+    """Soruyu ya da Bilgi'yi bütünüyle geri yazan cevap (küçük modelin tipik hatası) cevap sayılmaz. Bilgi'den tek bir
+    cümleyi aynen okumak doğru okumadır, kopya sayılmaz; bu yüzden yalnız sorunun ya da Bilgi'nin TAMAMI aranır."""
+    n, soru, bilgi = _norm(a), _norm(item.get("soru", "")), _norm(item.get("bilgi", ""))
+    if len(soru) >= 25 and soru in n and len(n.replace(soru, "").strip()) < 15:  # sorunun dışında bir şey söylemiyor
+        return True
+    cumle = len([x for x in re.split(r"[.!?]\s+", str(item.get("bilgi") or "").strip()) if x.strip()])
+    return cumle >= 2 and len(bilgi) >= 40 and bilgi in n  # çok cümlelik Bilgi'nin tamamını geri yazıyor
+
+
 def score(item: dict, answer: str) -> float:
     """0..1: beklenenlerin payı (biri listesi tek madde sayılır); yasak geçerse 0"""
     if item.get("is"):
         return score_is(item["is"], answer)
     a = answer or ""
-    if any(_has(a, b) for b in item["yasak"]):
+    if any(_has(a, b) for b in item["yasak"]) or _yanki(item, a):
         return 0.0
     # iki ayrı sonuç söyleyen cevap ("Sonuç: 1. gün ... Sonuç: 2. gün") ikisinden birini tutturmuş sayılmaz
     if any(x.lower().startswith("sonuç:") for x in item["beklenen"]) and len(_sonuclar(a)) > 1:

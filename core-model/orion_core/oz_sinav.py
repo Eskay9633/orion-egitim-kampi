@@ -27,6 +27,7 @@ from .kurgu_oz import oz_sinavi
 from .kurgu_basamak import basamak_sinavi
 from .kurgu_dunya import dunya_sinavi
 from .kurgu_deney import arastir_kapali, arastir_karnesi, arastir_sinavi, deney_sinavi
+from .kurgu_deney_eko import eko_arastir_sinavi, eko_sinavi
 from . import durust
 from .kurgu_yazi import yazi_sinavi
 from .sinav_salonu import karne, score
@@ -264,7 +265,8 @@ def yeni_sinav(items: list[dict], a: argparse.Namespace) -> list[dict]:
     return (items + ikiz + okuma_sinavi(a.okuma, a.seed) + isler_sinavi(a.telefon, a.seed) + yazi_sinavi(a.yazi, a.seed)
             + akil_sinavi(getattr(a, "akil", 25), a.seed) + oz_sinavi(getattr(a, "oz", 16), a.seed)
             + basamak_sinavi(getattr(a, "basamak", 28), a.seed) + dunya_sinavi(getattr(a, "dunya", 24), a.seed)
-            + deney_sinavi(getattr(a, "deney", 36), a.seed) + arastir_sinavi(getattr(a, "arastir", 30), a.seed))
+            + deney_sinavi(getattr(a, "deney", 36), a.seed) + arastir_sinavi(getattr(a, "arastir", 30), a.seed)
+            + eko_sinavi(getattr(a, "eko", 30), a.seed) + eko_arastir_sinavi(getattr(a, "eko_arastir", 20), a.seed))
 
 
 def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -> dict:
@@ -403,8 +405,9 @@ def birlestir(parts: list[dict], items: list[dict]) -> dict:
             log.append(e)
     res = _arastir_tam(sonuc(asked, answers, len(items), log), items, asked, answers)
     for p in parts:  # kapalı döngü araştırma yalnız 0. parçada koşar; karneye aynen taşınır
-        if p.get("deney_arastir_kapali"):
-            res["deney_arastir_kapali"] = p["deney_arastir_kapali"]
+        for kk in ("deney_arastir_kapali", "deney_arastir_kapali_eko"):
+            if p.get(kk):
+                res[kk] = p[kk]
     return res
 
 
@@ -531,6 +534,8 @@ def main(argv: list[str] | None = None) -> None:
     if a.kapali > 0 and a.parca <= 0:  # 2026-12-26 kapalı döngü araştırma: modelin kendi aramaları (Vera P2); tek parçada
         res["deney_arastir_kapali"] = arastir_kapali(
             lambda it: generate(model, bpe, prompt_of(it), max_new=a.max_new * 3), a.kapali, 7)
+        res["deney_arastir_kapali_eko"] = arastir_kapali(  # ekonomi dünyaları, aynı ölçüler
+            lambda it: generate(model, bpe, prompt_of(it), max_new=a.max_new * 3), a.kapali, 7, "eko")
     _yaz(res, Path(a.out))
     print(json.dumps({k: res[k] for k in ("soru", "toplam", "en_zayif", "ajan", "carpan")}, ensure_ascii=False))
 

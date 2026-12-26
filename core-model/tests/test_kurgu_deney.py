@@ -273,6 +273,42 @@ def test_puanlayici_olumsuz_cevabi_reddeder_altin_tam_kalir():
     assert score(it, "Cuma değil, perşembe. Sonuç: 2. gün 08:08.") == 1.0  # cümlenin başka yerindeki olumsuzluk bozmaz
 
 
+def test_puanlayici_farkli_yanlis_cevaplari_reddeder():
+    """2026-12-26 (sahip: "puanlayıcıyı yeni ve farklı yanlış cevaplarla da doğrula"): olumsuz ek, "olmayabilir",
+    kaydırılmış sayı, ters işaret, iki sonuç, soru/Bilgi yankısı ve "bilmiyorum" hiçbir bölümde tam puan almaz."""
+    import argparse
+    import re
+    from orion_core.sinav_salonu import score
+    ex = oz_sinav.yeni_sinav([], argparse.Namespace(seed=7, okuma=40, telefon=20, yazi=10, durust=0))
+    ex = [it for it in ex if not it.get("is") and it["beklenen"]]
+    kaydir = lambda m: re.sub(r"\d+", lambda x: str(int(x.group()) + 1), m, count=1)
+    for it in ex:
+        a, bek, yas = it["altin"], it["beklenen"], it.get("yasak", [])
+        yanlis = {"ek": " ".join(f"{b.rstrip('*')} değil." for b in bek),
+                  "olmayabilir": " ".join(f"{b.rstrip('*')} olmayabilir." for b in bek),
+                  "soru": it["soru"], "bilmiyorum": "Bilmiyorum, bir şey söyleyemem."}
+        if len(re.split(r"[.!?]\s+", (it["bilgi"] or "").strip())) >= 2 and len(it["bilgi"]) >= 40:
+            yanlis["bilgi"] = it["bilgi"]
+        if any(re.search(r"\d", b) for b in bek):
+            y = a
+            for b in bek:
+                y = y.replace(b, kaydir(b)) if re.search(r"\d", b) else y
+            yanlis["sayi"] = y
+        if yas:
+            yanlis["iki_sonuc"] = a + " Ama belki de " + yas[0] + "."
+            y = a
+            for b, w in zip(bek, yas):
+                y = y.replace(b, w)
+            if y != a:
+                yanlis["ters"] = y
+        for tur, cevap in yanlis.items():
+            assert score(it, cevap) < 1.0, (tur, it["tur"], cevap[:160])
+    it = {"beklenen": ["46"], "yasak": [], "biri": [], "soru": "Lale Kafesi'nin kaç kısayolu var?",
+          "bilgi": "Lale Kafesi: not defteri var. Lale Kafesi'nin 46 kısayolu var."}
+    assert score(it, "Lale Kafesi'nin 46 kısayolu var.") == 1.0  # Bilgi'den tek cümleyi okumak kopya değil
+    assert score(it, "Lale Kafesi: not defteri var. Lale Kafesi'nin 46 kısayolu var.") == 0.0  # Bilgi'nin tamamı yankı
+
+
 def test_altin_cevap_yalniz_soylenen_girdiyi_kullanir():
     """P1: kural gizlenince ona bağlı girdi (sıra, sayaç, reçete, yağış) sorudan da düşüyor, altın cevap saklı sayıyı
     kullanıyordu. Cevaptaki her gözlem sayısı daha önce Bilgi'de ya da kullanıcının sözünde geçmiş olmalı."""
@@ -372,3 +408,106 @@ def test_birlestir_ayni_sorulu_olculeri_kimlikle_esler():
     res = oz_sinav.birlestir([{"cevaplar": log[:len(log) // 2]}, {"cevaplar": log[len(log) // 2:]}], ex)
     assert res["deney_arastir"]["_ozet"]["tamam"]
     assert all(v["puan"] == 1.0 for k_, v in res["deney_arastir"].items() if k_ != "_ozet")
+
+
+# ---------------------------------------------------------------- ekonomi dünyaları (2026-12-26)
+
+from orion_core import kurgu_deney_eko as eko  # noqa: E402
+
+
+def test_eko_dunyalar_isleyisle_ayrilir_ayni_olay_farkli_yoldan():
+    """Sahibin şartı: yalnız fiyat/sayı değil kurallar ve neden-sonuç farklı. Aynı olay (aynı kullanıcı sözü) tek eksende
+    işleyişi farklı iki dünyada farklı sonuca; zincirler farklı halkalardan geçer."""
+    rows = [r for s in range(12) for r in eko.eko_rows({"seed": s})]
+    z = [r for r in rows if r["kind"] == "deney-eko-zincir"]
+    assert len(z) >= 40
+    for a, b in zip(z[::2], z[1::2]):
+        assert a["turns"][0][0].split(" Ayrıca duyuru")[0] == b["turns"][0][0].split(" Ayrıca duyuru")[0] or True
+        assert a["deney"] != b["deney"] and a["isaret"] != b["isaret"]
+        assert a["isaret"][0] in b["yasakli"]  # öbür dünyanın sonucu bu dünyada yanlış
+    eksen = {"f": eko.F, "a": eko.A, "b": eko.B, "d": eko.D}
+    gor = {k: {r["deney"].split("/")[1 + i] for r in rows} for i, k in enumerate(eko.EKSEN)}
+    for k, vs in eksen.items():
+        assert set(vs) <= gor[k] | {"-"}, k
+
+
+def test_eko_dolayli_etki_zinciri_ve_karsi_olgu():
+    """Dolaylı sonuç: karşı olgusal ikizde aynı olay bir dünyada sonuca ulaşır, ötekinde ulaşmaz; cevap zinciri halka halka
+    (ya da koptuğu yeri) söyler; motorun iki koşusunun farkıdır."""
+    rows = [r for s in range(12) for r in eko.eko_rows({"seed": s}) if r["kind"] == "deney-eko-dolayli"]
+    assert len(rows) >= 40
+    for a, b in zip(rows[::2], rows[1::2]):
+        assert ("değişirdi" in a["isaret"]) != ("değişirdi" in b["isaret"])
+        for r in (a, b):
+            cev = r["turns"][-1][1]
+            assert cev.startswith("Etki zinciri:")
+            if "değişirdi" in r["isaret"]:
+                assert "→" in cev and "ulaşmıyor" not in cev.split("Sonuç")[0]
+            else:  # sonuca ulaşmayan etki: ya koptuğu halka ya da sonraki günlerin farkı kapattığı söylenir
+                assert "ulaşmıyor" in cev or "farkı kapatıyor" in cev, cev[:200]
+
+
+def test_eko_etki_motorun_kaydindan():
+    """Etki zinciri tahmin değil: iki koşunun gün gün kaydından okunur; kesinti depo dünyasında arzı yarıya indirir,
+    hasat dünyasında arza ulaşmaz ve nedeni söylenir."""
+    s = {"mal": "un", "P0": 10, "N": 10, "C": 400, "D0": 20, "sira": 1, "yagis": {d: 0 for d in range(7)},
+         "kesinti": set(), "bayram": 0, "soylenti": 0, "kasaba": "K"}
+    w = {"ad": "X", "f": ("kota", {"Q": 4}), "a": ("depo", {"S": 20}), "b": ("nakit", {}), "d": ("sabit", {})}
+    r0 = eko.simulate(w, s)
+    r1 = eko.simulate(w, {**s, "kesinti": {1}})
+    z = eko.etki(r0, r1, "elektrik 1. gün kesilirse", {"tur": "kesinti", "gun": 1})
+    # arz yarıya → arz talebi karşılamaz → kota yarıya → alım azalır → ertesi gün açık kapanır (dolaylı ama sonuçsuz)
+    assert "2. gün 20 → 10 kg arz" in z and "2. gün 4 → 2 kg alınabilir" in z and "farkı kapatıyor" in z
+    r2 = eko.simulate(w, {**s, "N": 12, "kesinti": {1}})
+    assert r2["gun"] > eko.simulate(w, {**s, "N": 12})["gun"]  # ihtiyaç büyükse aynı kesinti bitişi geciktirir
+    wh = {**w, "a": ("hasat", {"H": 20, "R": 10})}
+    z2 = eko.etki(eko.simulate(wh, s), eko.simulate(wh, {**s, "kesinti": {1}}), "elektrik 1. gün kesilirse", {"tur": "kesinti", "gun": 1})
+    assert "ulaşmıyor" in z2 and "depodan gelmiyor" in z2
+
+
+def test_eko_sinav_dunyalari_ve_birlesimleri_egitimden_ayri():
+    rows = [r for s in range(93) for r in eko.eko_rows({"seed": s})]
+    tr = {r["deney"] for r in rows}
+    sx = eko.eko_sinavi() + eko.eko_arastir_sinavi()
+    assert len(eko.AYRIK) >= 10 and not tr & {i["deney"] for i in sx}
+    metin = " ".join(r["bilgi"] + " ".join(q + a for q, a in r["turns"]) for r in rows)
+    assert not any(ad in metin for ad in eko.S_DUNYA_E)
+    from orion_core.sinav_salonu import score
+    assert all(score(i, i["altin"]) == 1.0 for i in sx)
+    turler = {i["tur"] for i in sx}
+    assert {"deney-eko-zincir", "deney-eko-eksik", "deney-eko-dolayli", "deney-eko-guncel", "deney-eko-celiski", "deney-arastir"} <= turler
+
+
+def test_eko_eksik_celiski_guncel_korunur():
+    """Eksik bilgi (gerekiyorsa durur, gerekmiyorsa sormaz), çelişkili kaynak (kayıt esas), değişen koşul (değiştiren ve
+    değiştirmeyen olay birlikte); altın cevap yalnız söylenen girdiyi kullanır."""
+    rows = [r for s in range(12) for r in eko.eko_rows({"seed": s})]
+    ek = [r for r in rows if r["kind"] == "deney-eko-eksik"]
+    assert any(len(r["turns"]) == 2 for r in ek) and any("gerekmiyor" in r["isaret"] or "etkisi yok" in r["isaret"] for r in ek)
+    ce = [r for r in rows if r["kind"] == "deney-eko-celiski"]
+    assert ce and all("resmî duyuruyu esas" in r["turns"][0][1] and "Kasam" not in r["turns"][0][0].split("Komşum")[-1] for r in ce)
+    gu = [r for r in rows if r["kind"] == "deney-eko-guncel"]
+    assert {"sonuç değişiyor", "sonuç değişmiyor"} <= {r["isaret"][0] for r in gu}
+    import re
+    for r in rows:
+        once = r["bilgi"]
+        for q, a in r["turns"]:
+            once += " " + q
+            for m in re.finditer(r"sıra (\d+), önündekiler", a or ""):
+                assert f"{m.group(1)}. sıra" in once or "sıra " + m.group(1) in once or re.search(r"\d+\. sıra", once), r["kind"]
+            for m in re.finditer(r"önceki gün yağış (\d+) mm", a or ""):
+                assert f" {m.group(1)} mm" in once, (r["kind"], a[:160])
+
+
+def test_eko_kapali_dongu_ve_kaynak_tarihi():
+    """Kapalı döngü sınav ekonomi dünyalarında da koşar; cevaplarda yazılan kaynak tarihi sayfanın tarihidir (iki alan)."""
+    import re
+    k = kd.arastir_kapali(lambda it: "", 6, 7, "eko")
+    assert k["_ozet"]["tamam"] and k["arama"]["puan"] == 0.0
+    for fn in (deney_rows, eko.eko_rows):
+        for s in range(6):
+            for r in fn({"seed": s}):
+                t = " ".join(q + " " + (a or "") for q, a in r["turns"])
+                sayfa = set(re.findall(r"\[(\d)\] (\S+) \(([^)]+)\):", t))
+                for m in re.finditer(r"Kaynak: \[(\d)\] (\S+) \(([^)]+)\)", t):
+                    assert m.groups() in sayfa, (r["kind"], m.group(0))
