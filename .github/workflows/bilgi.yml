@@ -1,7 +1,7 @@
 name: bilgi-verisi
 
 # Sohbet beyni için bilgi ve okuduğunu anlama verisini GitHub'ın makinesinde üretir (core-model/orion_core/bilgi.py):
-# Wikidata gerçekleri (CC0) → Türkçe soru-cevap; XQuAD tr ve Belebele tr (CC BY-SA 4.0, veri kartına göre; doğrulanmadı).
+# (2026-12-26: Wikidata gerçekleri artık yok, sahibin kararı) XQuAD tr ve Belebele tr (CC BY-SA 4.0, veri kartına göre; doğrulanmadı).
 # Sonuç "diyalog-bilgi" Release'ine konur; Kaggle oturumu "diyalog-*" Release'lerini ek diyalog olarak indirir.
 # Tetikleme: kaggle/bilgi-istek.txt'ye işlemek, elle, ya da haftada bir.
 on:
@@ -41,7 +41,7 @@ jobs:
         run: |
           N=$(python3 -c "import json;print(json.load(open('bilgi-out/bilgi.json'))['toplam'])")
           if [ "$N" -lt 500 ]; then echo "::error::çok az diyalog ($N); yayınlanmadı"; cat bilgi-out/bilgi.json; exit 1; fi
-          NOTES="Bilgi ve okuduğunu anlama diyalogları: $(tr -d '\n ' < bilgi-out/bilgi.json). Kaynaklar: Wikidata (CC0), Türkçe Vikipedi özetleri (CC BY-SA 4.0), XQuAD tr ve Belebele tr (CC BY-SA 4.0), XCOPA tr (CC BY 4.0), SQuAD-TR (lisans Hugging Face veri kartından çalışırken okundu; izinli değilse alınmadı), Orion kendi kalıpları (güncel bilgi). XQuAD/Belebele/XCOPA lisansları veri kartına göre, doğrulanmadı."
+          NOTES="Bilgi ve okuduğunu anlama diyalogları: $(tr -d '\n ' < bilgi-out/bilgi.json). Kaynaklar (2026-12-26'dan beri Wikidata ve Vikipedi yok): XQuAD tr ve Belebele tr (CC BY-SA 4.0), XCOPA tr (CC BY 4.0), SQuAD-TR (lisans Hugging Face veri kartından çalışırken okundu; izinli değilse alınmadı), Orion kendi kalıpları (güncel bilgi). XQuAD/Belebele/XCOPA lisansları veri kartına göre, doğrulanmadı."
           gh release view diyalog-bilgi >/dev/null 2>&1 || gh release create diyalog-bilgi --prerelease --title "Diyalog: bilgi ve anlama" --notes "$NOTES"
           gh release edit diyalog-bilgi --notes "$NOTES"
           gh release upload diyalog-bilgi bilgi-out/bilgi.jsonl.gz bilgi-out/bilgi.json --clobber

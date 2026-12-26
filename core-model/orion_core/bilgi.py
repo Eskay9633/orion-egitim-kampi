@@ -3,7 +3,7 @@
 Sohbet beyninin zayıf yerleri: bilgi ("Türkiye'nin başkenti" → "Tokyo"), metni anlama ve mantık. Bu üretici GitHub'ın
 makinesinde çalışır (bilgi.yml), çıktıyı "diyalog-bilgi" Release'ine koyar; Kaggle oturumu ek diyalog olarak indirir.
 Kaynaklar (lisans veri kartından; DOĞRULANMADI, çalışma anında yeniden denetlenmez):
-  - Wikidata (CC0-1.0): ülke → başkent / kıta / para birimi; Türkiye illeri → plaka; kimyasal elementler → sembol, numara.
+  - Wikidata (CC0-1.0; 2026-12-26'dan beri ÜRETİLMEZ, sahibin kararı): ülke → başkent / kıta / para birimi; Türkiye illeri → plaka; kimyasal elementler → sembol, numara.
     Gerçekler sabit kalıplarla Türkçe soru-cevaba çevrilir (çok soru biçimi × birkaç cevap biçimi; ters sorular da).
   - XQuAD tr (google/xquad, CC BY-SA 4.0): okuduğunu anlama; bağlamın cevabı içeren cümlesi + soru → cevap.
   - Belebele tur_Latn (facebook/belebele, CC BY-SA 4.0): okuduğunu anlama, dört şıklı.
@@ -830,18 +830,14 @@ def build(out: Path, seed: int = 7) -> dict:
     rows: list[dict] = []
     stats: dict[str, object] = {}
     retry: list = []
-    for name, fn in [("ulkeler", lambda: country_dialogs(sparql(Q_COUNTRY), rng)), ("iller", lambda: province_dialogs(sparql(Q_PROVINCE))),
-                     ("elementler", lambda: element_dialogs(sparql(Q_ELEMENT))),
-                     ("xquad", lambda: xquad_dialogs(_records(_hf_get("google/xquad", "xquad.tr") or b"x.json\n[]"))),
+    # 2026-12-26 (sahibin kararı: "Vikiveri satırlarını da çıkar"; Araştıran Orion: model bilgi deposu değildir): Wikidata
+    # gerçekleri (ülke, il, element, dil, komşu, kitap, film, kulüp, üniversite, kişi) artık üretilmez. Fonksiyonlar duruyor,
+    # çağrılmıyor; bilgi telefonda tarayıcıdan aranır.
+    for name, fn in [("xquad", lambda: xquad_dialogs(_records(_hf_get("google/xquad", "xquad.tr") or b"x.json\n[]"))),
                      ("bilgi-satiri", lambda: xquad_context_dialogs(_records(_hf_get("google/xquad", "xquad.tr") or b"x.json\n[]"), rng)),
                      ("xcopa", _xcopa),
                      ("belebele", lambda: belebele_dialogs(_records(_hf_get("facebook/belebele", "tur_Latn") or b"x.json\n[]"))),
-                     # 2026-11-28: veri açığı (bilgi + okuyarak cevaplama + güncel bilgide uydurmama)
-                     ("diller", lambda: language_dialogs(_q("lang", Q_LANG))), ("komsular", lambda: neighbor_dialogs(_q("nb", Q_NEIGHBOR))),
-                     ("kitaplar", lambda: book_dialogs(_q("book", Q_BOOK))), ("filmler", lambda: film_dialogs(_q("film", Q_FILM))),
-                     ("kulupler", lambda: club_dialogs(_q("club", Q_CLUB))), ("universiteler", lambda: university_dialogs(_q("uni", Q_UNI))),
                      ("ajan", lambda: _ajan_rows(rng)),
-                     ("kisiler", lambda: people_dialogs(_q("people", Q_PEOPLE), rng)[:15000]),
                      # 2026-12-25 (sahibin kararı, Araştıran Orion): "vikipedi-okuma" çıktı; Vikipedi okuma derslerine ezber
                      # kaynağı olarak girmez (_wiki_rows duruyor, çağrılmıyor)
                      ("squad-tr", lambda: _squad_rows(rng)),
