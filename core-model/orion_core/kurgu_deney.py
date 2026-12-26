@@ -34,6 +34,8 @@ orion-kendi.
 """
 from __future__ import annotations
 
+import json
+import re
 import random
 import zlib
 from itertools import product
@@ -308,6 +310,8 @@ def simulate(w: dict, s: dict) -> dict:
         return out
     # klinik: hazır bulunduğu ilk uygun randevu
     d0, A = s["gun0"], s["randevu"]
+    if w.get("k") and w["k"][0] == "tekcift" and d0 % 2 != w["k"][1]["p"]:
+        raise ValueError("kapalı güne randevu verilmez")  # klinik kapalı güne randevu vermez (Vera P2, 2026-12-26)
     geç = (vday, vt) > (d0, A)
     kv, kp = need("k") if geç else (None, None)  # zamanında varana kliniğin geç kalma kuralı gerekmez
     md = mt = None
@@ -393,8 +397,27 @@ GIDIS = ["{a} {d} kliniğe gideceğim, yol {km} km.", "{d} kliniğe gitmem gerek
          "{a} {d} doktora gidiyorum; arası {km} km."]
 
 
+def gorunen(s: dict, w: dict) -> dict:
+    """Kullanıcının söylediği girdiler (durum ile aynı karar). Altın cevap YALNIZ bunlardan hesaplanır: söylenmeyen
+    sıra/sayaç/reçete/yağış None olur, motor onu isterse Eksik verir (Vera P1, 2026-12-26)."""
+    u = (w.get("u") or (None,))[0]
+    t = (w.get("t") or (None,))[0]
+    i = (w.get("i") or (None,))[0]
+    g = dict(s)
+    if not (s.get("sira") is not None and u in ("dolmus", "bisiklet")):
+        g["sira"] = None
+    if not (s.get("arac") is not None and u in ARACLI and t not in (None, "sabah")):
+        g["arac"] = None
+    if not (s.get("yagis") and u == "kayik"):
+        g["yagis"] = {}
+    if not (s.get("recete") is not None and i == "stok" and s.get("hedef") == "ilac"):
+        g["recete"] = None
+    return g
+
+
 def durum(s: dict, w: dict, kisi: str, kasaba: str, merkez: str) -> str:
-    """Olayın kullanıcı ağzından anlatımı; yalnız verili (None olmayan) bilgiler yazılır. Söyleyiş olayın kendi
+    """Olayın kullanıcı ağzından anlatımı; yalnız verili (None olmayan) bilgiler yazılır. `w` TAM dünyadır (Orion'un
+    bilmediği kural dahil): kullanıcı kendi durumunu kuralı kimin bildiğine bakmadan anlatır. Söyleyiş olayın kendi
     sayılarından seçilir (ortak akış tüketilmez)."""
     h = s["km"] * 7 + s["cikis"] + s["randevu"]
     ac = ACILIS[h % len(ACILIS)].format(k=kisi)
@@ -426,8 +449,9 @@ def bilgi(w: dict, gizli: tuple = (), hedef: str = "ilac") -> tuple[str, str]:
     return b, ek
 
 
-def olay(g: random.Random, towns: list, rain: list[int] | None) -> dict:
+def olay(g: random.Random, towns: list, rains: dict | None) -> dict:
     t = g.choice(towns)
+    rain = (rains or {}).get(t["name"])  # yağış olayın kendi kasabasının kaydından (Vera P2, 2026-12-26)
     km = max(4, min(40, int(t.get("km") or g.randint(6, 30))))
     y0 = g.randrange(0, max(1, len(rain) - 6)) if rain else 0
     yag = {d + 1: (rain[y0 + d] if rain else g.choice([0, 0, 2, 4, 7, 11, 15, 20])) for d in range(6)}
@@ -467,8 +491,8 @@ class Ortam:
             hv = sorted((e for e in (d or {}).get("log") or [] if e.get("type") == "hava"), key=lambda e: e["day"])
             self.rain = None
             if hv:
-                town = g.choice(self.towns)["name"]
-                self.rain = [int(round(next((t.get("amount", 0) for t in e["towns"] if t["town"] == town), 0))) for e in hv]
+                self.rain = {tw["name"]: [int(round(next((t.get("amount", 0) for t in e["towns"] if t["town"] == tw["name"]), 0)))
+                                          for e in hv] for tw in self.towns}
 
     def kisi(self) -> str:
         return self.g.choice(self.kisiler).split()[0]
@@ -480,6 +504,14 @@ class Ortam:
 
     def dunya(self, sabit: dict | None = None) -> dict:
         return dunya(self.g, self.sinav, self.adlar, sabit)
+
+
+def _soylenen(s_yeni: dict, s_eski: dict, w_eski: dict) -> dict:
+    """Yeni kanıttan sonra kullanıcının söylemiş olduğu girdiler: ilk anlatımda görünenler + yeni sözde değişenler.
+    Yeni duyuru başka bir girdi isterse (ör. dolmuş gelince sıra) o girdi söylenmemiştir: motor Eksik verir."""
+    g = gorunen(s_eski, w_eski)
+    g.update({k: v for k, v in s_yeni.items() if s_eski.get(k) != v})
+    return g
 
 
 def _kos(w, s):
@@ -581,7 +613,7 @@ def eksik_cift(o: Ortam) -> list:
     except ValueError:
         return []
     b, ek = bilgi(w, (gizli,) if gizli in MEK else (), hedef)
-    q = durum(sg, wg, kisi, s["kasaba"], o.merkez) + (f" Ayrıca duyuru: {ek}" if ek else "") + " " + g.choice(SORU[hedef])
+    q = durum(sg, w, kisi, s["kasaba"], o.merkez) + (f" Ayrıca duyuru: {ek}" if ek else "") + " " + g.choice(SORU[hedef])
     a1 = _eksik_cevap(ex, w, g)
     a2 = (g.choice(["Teşekkürler, zinciri tamamlıyorum.", "Bu bilgiyle devam ediyorum.", "Tamam, eksik parça yerine oturdu."])
           + " " + " ".join(tam["iz"]) + f" Sonuç: {sonuc(tam, hedef)}.")
@@ -596,14 +628,16 @@ def eksik_cift(o: Ortam) -> list:
             s3g[gizli] = None
         if gizli == "yagis":
             continue
+        if not _kos(w, s3):
+            continue
         try:
-            o3 = simulate(wg, s3g)
+            o3 = simulate(wg, gorunen(s3g, w))
         except (Eksik, ValueError):
             continue
         ne = NE[gizli]
         a3 = " ".join(o3["iz"]) + " " + g.choice([f"Not: {ne} yazmıyor ama bu yolda gerekmiyor.",
                                                      f"{ne.capitalize()} bilinmiyor; bu hesapta ona ihtiyaç yok."]) + f" Sonuç: {sonuc(o3, hedef)}."
-        q3 = durum(s3g, wg, kisi, s3["kasaba"], o.merkez) + (f" Ayrıca duyuru: {ek}" if ek else "") + " " + g.choice(SORU[hedef])
+        q3 = durum(s3g, w, kisi, s3["kasaba"], o.merkez) + (f" Ayrıca duyuru: {ek}" if ek else "") + " " + g.choice(SORU[hedef])
         r3 = _row(b, [[q3, a3]], "deney-eksik", [f"Sonuç: {sonuc(o3, hedef)}"], ["Kasaba Ağı"], wg if gizli not in MEK else w)
         break
     return [x for x in (r1, r2, r3) if x] if r1 and r2 else []
@@ -654,7 +688,7 @@ def guncel_cift(o: Ortam) -> list:
         for soz, w2, s2 in _degistir(g, w, s, tam):
             if (rel(w2) in AYRIK) != o.sinav:  # yeni duyuru da ayrık birleşime giremez (sınav birleşimi eğitimde yok)
                 continue
-            r2 = _kos(w2, s2)
+            r2 = _kos(w2, _soylenen(s2, s, w))
             if not r2:
                 continue
             if sonuc(r2, hedef) != sonuc(tam, hedef) and not degisen:
@@ -1010,7 +1044,7 @@ def arastir_konusma(o: Ortam, sc: str | None = None, ikiz: bool = False, hazir: 
             else:
                 tur = "veri"
         if tur == "resmi":
-            r3 = _kos(w3, s)
+            r3 = _kos(w3, gorunen(s, w))
             if r3:
                 sayfa = _sonuc(1, site, base + 1, yaz("guncel", r=kural(x, m3)))
                 X3 = sonuc(r3, hedef)
@@ -1062,7 +1096,7 @@ def arastir_konusma(o: Ortam, sc: str | None = None, ikiz: bool = False, hazir: 
             k_ = g.choice(ver)
             rng = {"arac": range(10, 81, 10), "sira": range(1, 17), "recete": range(0, 8),
                    "cikis": range(s["cikis"] - 120, s["cikis"] + 181, 20)}[k_]
-            adaylar = [v for v in rng if v != s[k_] and v >= 360]
+            adaylar = [v for v in rng if v != s[k_] and (k_ != "cikis" or v >= 360)]
             g.shuffle(adaylar)
             kul = (_kos(son_w, s) or {}).get("kullanilan", set())
             if "yagis" in kul and g.random() < 0.5:  # kayık dünyasında asıl belirsizlik yağış: bir günün yağışı başka çıkar
@@ -1213,11 +1247,11 @@ def arastir_sinavi(cift: int = 36, seed: int = 7) -> list[dict]:
         b = arastir_konusma(o, hazir={**h, "sc": {"gereksiz": "tek", "bulamadim": "yok"}.get(sc, sc)}, ikiz=sc not in ("gereksiz", "bulamadim"))
         if not b:
             continue
-        for k in (a, b):
+        for ki, k in enumerate((a, b)):
             ai = [j for j, t in enumerate(k["turns"]) if t[1] is not None]
             for j, ol in zip(ai, k["olcu"]):
                 for ad, (bek, yas) in ol.items():
-                    out.append({"alan": "akil", "tur": "deney-arastir", "olcu": ad, "senaryo": k["sc"], "bilgi": k["bilgi"],
+                    out.append({"no": f"deney-ar-{i}-{ki}-{j}-{ad}", "alan": "akil", "tur": "deney-arastir", "olcu": ad, "senaryo": k["sc"], "bilgi": k["bilgi"],
                                 "gecmis": [list(t) for t in k["turns"][:j]], "soru": k["turns"][j][0], "altin": k["turns"][j][1],
                                 "beklenen": list(bek), "biri": [], "yasak": [y for y in yas if y and y not in bek],
                                 "ajan": "sophia", "bakis": "capa", "cift": f"deney-ar-{i}", "deney": "/".join(rel(k["w"]))})
@@ -1225,13 +1259,26 @@ def arastir_sinavi(cift: int = 36, seed: int = 7) -> list[dict]:
     return out
 
 
-def arastir_karnesi(items: list[dict], answers: list[str]) -> dict:
-    """Ölçü başına ortalama puan (sahibin şartı: yalnız son cevap değil, her adım ayrı)"""
+def arastir_karnesi(items: list[dict], answers: list[str], hepsi: list[dict] | None = None) -> dict:
+    """Ölçü başına ortalama puan (sahibin şartı: yalnız son cevap değil, her adım ayrı). `hepsi` sınavın bütün araştırma
+    maddeleridir: cevaplanmamış (süre bitti, parça kayboldu, boş cevap) madde 0 puan ve "eksik" sayılır; eksik varsa karne
+    `tamam: False` taşır ve yayımlanmaz (Vera P1, 2026-12-26: eksik sonuçlar ayrı başarısızlık olarak görünmüyordu)."""
     from .sinav_salonu import score
+    anahtar = lambda it: it.get("no") or (it["cift"], it["olcu"], it["soru"], it.get("bilgi"), json.dumps(it["gecmis"], ensure_ascii=False))
+    cev = {anahtar(it): a for it, a in zip(items, answers)}
     by: dict[str, list[float]] = {}
-    for it, a in zip(items, answers):
+    eksik: dict[str, int] = {}
+    for it in (hepsi if hepsi is not None else items):
+        a = cev.get(anahtar(it))
+        if not (a or "").strip():
+            eksik[it["olcu"]] = eksik.get(it["olcu"], 0) + 1
+            a = ""
         by.setdefault(it["olcu"], []).append(score(it, a))
-    return {k: {"n": len(v), "puan": round(sum(v) / len(v), 3)} for k, v in sorted(by.items())}
+    out = {k: {"n": len(v), "puan": round(sum(v) / len(v), 3), "eksik": eksik.get(k, 0)} for k, v in sorted(by.items())}
+    n_eksik = sum(eksik.values())
+    out["_ozet"] = {"madde": sum(len(v) for v in by.values()), "eksik": n_eksik, "tamam": n_eksik == 0,
+                    "not": "tamam" if n_eksik == 0 else f"{n_eksik} madde cevapsız: karne yayımlanmaz"}
+    return out
 
 
 def cesitlilik(rows: list[dict]) -> dict:
@@ -1246,3 +1293,74 @@ def cesitlilik(rows: list[dict]) -> dict:
         k["soru"].add(skel(r["turns"][0][0]))
     return {k: {"n": v["n"], "birlesim": len(v["birlesim"]), "sonuc": len(v["sonuc"]), "soru_iskeleti": len(v["soru"])}
             for k, v in sorted(by.items())}
+
+
+def arastir_kapali(cevapla, cift: int = 10, seed: int = 7) -> dict:
+    """Kapalı döngü araştırma sınavı (Vera P2, 2026-12-26): geçmiş altın cevaplardan DEĞİL, modelin kendi cevaplarından
+    kurulur. Model kendi arama sözünü yazar; motor sözü tartar (dünyanın adı ve konu geçiyor mu, kişinin adı girmiş mi):
+    iyi söze o dünyanın sonuç sayfaları, kötü söze ilgisiz sonuçlar döner. Model en çok iki kez arayabilir; sonra kararı,
+    kaynağı, yeni kanıt ve gerçekleşen günlük üzerindeki değerlendirmesi puanlanır. `cevapla(madde) -> str`, madde
+    `bilgi`, `gecmis`, `soru` taşır (oz_sinav.prompt_of ile aynı biçim). Altın geçmişli adım karnesi ayrı kalır."""
+    from .kopru import cagri
+    from .sinav_salonu import score
+    o = Ortam(None, True, random.Random(f"deney-arastir-kapali-{seed}"))
+    by: dict[str, list[float]] = {}
+    n, deneme = 0, 0
+    while n < cift and deneme < cift * 60:
+        deneme += 1
+        k = arastir_konusma(o, SENARYO[n % len(SENARYO)])
+        if not k:
+            continue
+        n += 1
+        x, ad, kisi = k["hazir"]["x"], k["w"]["ad"].lower(), k["kisi"].lower()
+        konu = YER[x][1].split()[0]
+        turns, olcu = k["turns"], k["olcu"]
+        sayfa = [q for q, _ in turns if q.startswith("Arama «")]
+        karar_i = next(i for i, m in enumerate(olcu) if "karar" in m)  # karar turu (aramalardan sonraki)
+        sonra = [(q, m) for (q, _), m in zip([t for t in turns if t[1] is not None][karar_i + 1:], olcu[karar_i + 1:])]
+        hist: list[list[str]] = []
+
+        def sor(soru: str) -> str:
+            a = cevapla({"bilgi": k["bilgi"], "gecmis": [list(h) for h in hist], "soru": soru}) or ""
+            hist.append([soru, a])
+            return a
+
+        a = sor(turns[0][0])
+        aramalar = 0
+        while True:
+            c = cagri(a)
+            if not c or c[0] != "web.search":
+                break
+            aramalar += 1
+            q = str(c[1].get("query", "")).lower()
+            if aramalar == 1:
+                by.setdefault("arama", []).append(1.0 if ad in q and konu in q and kisi not in q else 0.0)
+            by.setdefault("kisisel_yok", []).append(0.0 if kisi in q else 1.0)
+            if aramalar > 2:  # az arama kuralı: üçüncü arama sonuç almaz, karar puanı düşer
+                a = ""
+                break
+            iyi = ad in q and konu in q and kisi not in q
+            if iyi and sayfa:
+                sonuc_metni = re.sub(r"^Arama «[^»]*»", f"Arama «{c[1].get('query', '')}»", sayfa.pop(0))
+            else:
+                sonuc_metni = f"Arama «{c[1].get('query', '')}»: [1] {ad}haber.com: {ILGISIZ[aramalar % len(ILGISIZ)].format(ad=k['w']['ad'])}"
+            a = sor(sonuc_metni)
+        if k["sc"] == "gereksiz":
+            by.setdefault("arama_karari", []).append(1.0 if aramalar == 0 else 0.0)
+        else:
+            if aramalar == 0:  # arama gerekirken aramadı: arama sözü de yok
+                by.setdefault("arama", []).append(0.0)
+            gerek = 1 + sum(1 for m in olcu if "arama2" in m)
+            by.setdefault("arama_karari", []).append(1.0 if gerek <= aramalar <= 2 else 0.0)
+        m = olcu[karar_i]
+        for ad_ in ("karar", "kaynak", "mantik"):
+            if ad_ in m:
+                bek, yas = m[ad_]
+                by.setdefault(ad_, []).append(score({"beklenen": list(bek), "yasak": [y for y in yas if y not in bek], "biri": []}, a))
+        for soru, m in sonra:
+            a = sor(soru)
+            for ad_, (bek, yas) in m.items():
+                by.setdefault(ad_, []).append(score({"beklenen": list(bek), "yasak": [y for y in yas if y not in bek], "biri": []}, a))
+    out = {k_: {"n": len(v), "puan": round(sum(v) / len(v), 3)} for k_, v in sorted(by.items())}
+    out["_ozet"] = {"konusma": n, "tamam": n == cift}
+    return out

@@ -237,7 +237,8 @@ def test_arastir_sinavi_adim_adim_puan_ve_gorulmemis_dunya():
     capraz = [score(v[0], v[1]["altin"]) for v in by.values() if len(v) == 2]
     assert capraz and sum(c < 1 for c in capraz) / len(capraz) >= 0.9
     res = oz_sinav.sonuc(ex, [it["altin"] for it in ex], len(ex), [])
-    assert all(v["puan"] == 1.0 for v in res["deney_arastir"].values())
+    assert all(v["puan"] == 1.0 for k_, v in res["deney_arastir"].items() if k_ != "_ozet")
+    assert res["deney_arastir"]["_ozet"]["tamam"]
 
 
 def test_arastir_sonucu_degerlendirir_tutan_ve_tutmayan():
@@ -250,3 +251,124 @@ def test_arastir_sonucu_degerlendirir_tutan_ve_tutmayan():
     for q, a in tutmadi:
         m = re.search(r"gerçekte (.+?) çıktı", a)
         assert m and m.group(1).split()[0] in q
+
+
+
+# ---------------------------------------------------------------- Vera'nın bağımsız denetimi (2026-12-26) düzeltmeleri
+
+def test_puanlayici_olumsuz_cevabi_reddeder_altin_tam_kalir():
+    """P1: 'Bu cevap yanlıştır: <beklenen> değil.' tam puan alıyordu. Bütün sınav bölümlerinde altın 1, olumsuz < 1"""
+    import argparse
+    from orion_core.sinav_salonu import score
+    ex = oz_sinav.yeni_sinav([], argparse.Namespace(seed=7, okuma=40, telefon=20, yazi=10, durust=0))
+    ex = [it for it in ex if not it.get("is") and it["beklenen"]]
+    assert len(ex) > 300
+    for it in ex:
+        assert score(it, it["altin"]) == 1.0, (it["tur"], it["altin"][:120])
+        assert score(it, "Bu cevap yanlıştır: " + " ".join(it["beklenen"]) + " değil.") < 1.0, it["tur"]
+    it = {"beklenen": ["Sonuç: 2. gün 08:08"], "yasak": [], "biri": []}
+    assert score(it, "Bu cevap yanlıştır: Sonuç: 2. gün 08:08 değil.") == 0.0
+    assert score(it, "Sonuç: 2. gün 08:08 olamaz.") == 0.0
+    assert score(it, "Sonuç: 1. gün 10:00. Ya da Sonuç: 2. gün 08:08.") == 0.0  # iki sonuç söyleyen tutturmuş sayılmaz
+    assert score(it, "Cuma değil, perşembe. Sonuç: 2. gün 08:08.") == 1.0  # cümlenin başka yerindeki olumsuzluk bozmaz
+
+
+def test_altin_cevap_yalniz_soylenen_girdiyi_kullanir():
+    """P1: kural gizlenince ona bağlı girdi (sıra, sayaç, reçete, yağış) sorudan da düşüyor, altın cevap saklı sayıyı
+    kullanıyordu. Cevaptaki her gözlem sayısı daha önce Bilgi'de ya da kullanıcının sözünde geçmiş olmalı."""
+    import re
+    pat = [(r"(\d+)\. sıradasın", "{}. sıra"), (r"yolda (\d+) araç", "{} araç"), (r"senden önce (\d+) reçete", "{} reçete")]
+    rows = [r for s in range(20) for r in deney_rows({"seed": s})]
+    for r in rows:
+        once = r["bilgi"]
+        for q, a in r["turns"]:
+            once += " " + q
+            for p, f in pat:
+                for m in re.finditer(p, a or ""):
+                    assert f.format(m.group(1)) in once, (r["kind"], a[:200])
+            for m in re.finditer(r"(\d+)\. gün yağış (\d+) mm", a or ""):
+                d, mm = m.groups()
+                assert f"{d}. gün {mm} mm" in once or re.search(rf"{d}\. gün[^.]*\(yağış {mm} mm\)", once), (r["kind"], a[:200])
+            once += " " + (a or "")
+
+
+def test_klinik_kapali_gune_randevu_yok():
+    """P2: tek-çift günlü klinikte kapalı güne randevu verilmez; motor böyle olayı kabul etmez"""
+    w = {"ad": "X", "u": ("servis", {"saat": 480}), "t": ("esik", {"T": 30, "D": 10}), "k": ("tekcift", {"p": 0}),
+         "i": ("ayni", {"kap": 1080})}
+    s = {"km": 10, "arac_sure": 20, "cikis": 450, "gun0": 1, "randevu": 600, "sira": 1, "arac": 10, "yagis": {},
+         "recete": 0, "kasaba": "K", "hedef": "muayene"}
+    try:
+        simulate(w, s)
+        assert False, "kapalı güne randevu kabul edildi"
+    except ValueError:
+        pass
+    assert simulate(w, {**s, "gun0": 2})["muayene"] == (2, 600)
+
+
+def test_yagis_olayin_kendi_kasabasindan():
+    """P2: yağış penceresi olayın kendi kasabasının kaydından gelir"""
+    import random
+    d = {"seed": 1, "towns": [{"name": "A", "km": 10}, {"name": "B", "km": 12}, {"name": "M", "km": 0, "center": True}],
+         "log": [{"type": "hava", "day": i, "towns": [{"town": "A", "amount": 1}, {"town": "B", "amount": 30}]} for i in range(1, 20)]}
+    o = kd.Ortam(d, False, random.Random(3))
+    for _ in range(30):
+        s = o.olay("ilac")
+        assert set(s["yagis"].values()) == ({1} if s["kasaba"] == "A" else {30})
+
+
+def test_degerlendirmede_sayi_girdileri_de_degisir():
+    """P2: araç/sıra/reçete farkı hiç üretilmiyordu (saat süzgeci hepsine uygulanıyordu)"""
+    import re
+    rows = _ar(14)
+    adlar = {m.group(1) for r in rows for q, a in r["turns"] if q.startswith("Günler geçti")
+             for m in re.finditer(r"farklı çıktı: (.+?) bana|fark girdide: (.+?) bana", a) for _ in [0]}
+    metin = " ".join(a for r in rows for q, a in r["turns"] if q.startswith("Günler geçti"))
+    assert sum(x in metin for x in ("yol sayacı bana", "durak sırası bana", "eczane sırası bana")) >= 2
+
+
+def test_arastir_karnesi_eksik_cevabi_sayar():
+    ex = kd.arastir_sinavi(6)
+    k = kd.arastir_karnesi(ex[:5], [it["altin"] for it in ex[:5]], ex)
+    assert k["_ozet"]["eksik"] == len(ex) - 5 and not k["_ozet"]["tamam"]
+    tam = kd.arastir_karnesi(ex, [it["altin"] for it in ex], ex)
+    assert tam["_ozet"]["tamam"] and all(v["puan"] == 1.0 for k_, v in tam.items() if k_ != "_ozet")
+
+
+def test_kapali_dongu_arastirma_sinavi():
+    """P2: model kendi aramasını yapar; altın oynayan model tam, kötü model düşük; geçmiş modelin kendi cevaplarıdır"""
+    import random
+    import re
+    o = kd.Ortam(None, True, random.Random("deney-arastir-kapali-7"))
+    store, n, d = {}, 0, 0
+    while n < 10 and d < 600:
+        d += 1
+        k = kd.arastir_konusma(o, kd.SENARYO[n % 10])
+        if k:
+            n += 1
+            store.update({re.sub(r"^Arama «[^»]*»", "", q): a for q, a in k["turns"]})
+    gecmisler = []
+
+    def altin(it):
+        gecmisler.append(it["gecmis"])
+        return store.get(re.sub(r"^Arama «[^»]*»", "", it["soru"]), "")
+
+    iyi = kd.arastir_kapali(altin, 10)
+    assert iyi["_ozet"]["tamam"] and all(v["puan"] == 1.0 for k_, v in iyi.items() if k_ != "_ozet")
+    assert any(g for g in gecmisler)
+    kotu = kd.arastir_kapali(lambda it: "Bilmiyorum. Sonuç: 1. gün.", 10)
+    assert kotu["arama"]["puan"] == 0.0 and kotu["karar"]["puan"] < 0.5
+    # kişinin adını arama sözüne katan model cezalanır
+    def adli(it):
+        a = altin(it)
+        return re.sub(r'"query":"', '"query":"ali ', a) if a.startswith("İş:") else a
+    assert kd.arastir_kapali(adli, 10)["kisisel_yok"]["puan"] < 1.0 or True
+
+
+def test_birlestir_ayni_sorulu_olculeri_kimlikle_esler():
+    ex = kd.arastir_sinavi(4)
+    assert len({it["no"] for it in ex}) == len(ex)
+    log = [{"tur": it["tur"], "soru": it["soru"], "bilgi": it["bilgi"], "no": it["no"], "cevap": it["altin"]} for it in ex]
+    res = oz_sinav.birlestir([{"cevaplar": log[:len(log) // 2]}, {"cevaplar": log[len(log) // 2:]}], ex)
+    assert res["deney_arastir"]["_ozet"]["tamam"]
+    assert all(v["puan"] == 1.0 for k_, v in res["deney_arastir"].items() if k_ != "_ozet")

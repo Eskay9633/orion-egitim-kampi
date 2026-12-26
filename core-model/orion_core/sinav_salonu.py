@@ -136,6 +136,47 @@ def _has(text: str, mark: str) -> bool:
     return re.search(r"(?<![\w.,:])" + re.escape(m.rstrip("*")) + tail, t) is not None
 
 
+# Olumsuzlama (Vera P1, 2026-12-26): "Bu cevap yanlıştır: Sonuç: 2. gün değil." beklenen işareti içerdiği için tam puan
+# alıyordu. İşaret ancak kendi cümlesinde olumsuzlanmıyorsa sayılır. Cümle sınırı: . ! ? ; ve ardından büyük harf/köşeli
+# ayraç ("2. gün" sıra sayısı bölmez); iki nokta bölmez ("yanlıştır: Sonuç: ..." aynı cümledir).
+_SINIR = re.compile(r"[.!?;]\s+(?=[A-ZÇĞİÖŞÜ\[])|\n")
+# Olumsuzlanmış işaret: hemen ardından gelen "değil/yanlış/olamaz/olmaz" ya da işaretten önce aynı cümlede
+# "yanlıştır:" gibi iki noktayla açılan çerçeve. Cümlenin başka yerindeki olumsuzluk ("Cuma değil, Perşembe") işareti bozmaz.
+_SONRA = re.compile(r"^[\s,.'’]*(değil\w*|yanlış\w*|hatalı\w*|olamaz\w*|olmaz\w*|geçersiz\w*)(?!\w)")
+# Çerçeve cevabın KENDİSİNİ olumsuzlar ("Bu cevap yanlıştır:", "Aşağıdaki sonuç doğru değil:"); "Yanlış: takvimde 27"
+# ya da "Uyumlu değil: takvim 27" gibi başka bir şeyi düzelten doğal açılış çerçeve değildir.
+_CERCEVE = re.compile(r"(?<!\w)(bu|şu|aşağıdaki|söyleyeceğim|cevap\w*|yanıt\w*|sonuç\w*)(\s+\w+)?\s+"
+                      r"(yanlış\w*|doğru değil\w*|hatalı\w*|geçersiz\w*)\s*:")
+
+
+def _cumleler(text: str) -> list[str]:
+    out, i = [], 0
+    for m in _SINIR.finditer(text):
+        out.append(text[i:m.start() + 1])
+        i = m.end()
+    out.append(text[i:])
+    return out
+
+
+def _olumlu(text: str, mark: str) -> bool:
+    """İşaret bir cümlede olumsuzlanmadan geçiyor mu (en az bir geçiş yeter)"""
+    m = mark.replace("I", "ı").replace("İ", "i").lower()
+    tail = "" if m.endswith("*") else r"(?![\w]|[.,:]\d)"
+    pat = re.compile(r"(?<![\w.,:])" + re.escape(m.rstrip("*")) + (r"\w*" if m.endswith("*") else "") + tail)
+    for c in _cumleler(text or ""):
+        low = c.replace("I", "ı").replace("İ", "i").lower()
+        for x in pat.finditer(low):
+            if _SONRA.search(low[x.end():]) or _CERCEVE.search(low[:x.start()]):
+                continue
+            return True
+    return False
+
+
+def _sonuclar(text: str) -> set[str]:
+    """Cevaptaki bütün "Sonuç:" değerleri (cümle sonuna kadar)"""
+    return {x.strip().rstrip(".").lower() for c in _cumleler(text or "") for x in re.findall(r"(?i)sonuç:\s*([^\n]+)", c)}
+
+
 def _norm(v) -> str:
     return re.sub(r"\s+", " ", str(v)).strip().replace("I", "ı").replace("İ", "i").lower()
 
@@ -162,9 +203,12 @@ def score(item: dict, answer: str) -> float:
     a = answer or ""
     if any(_has(a, b) for b in item["yasak"]):
         return 0.0
-    parts = [_has(a, x) for x in item["beklenen"]]
+    # iki ayrı sonuç söyleyen cevap ("Sonuç: 1. gün ... Sonuç: 2. gün") ikisinden birini tutturmuş sayılmaz
+    if any(x.lower().startswith("sonuç:") for x in item["beklenen"]) and len(_sonuclar(a)) > 1:
+        return 0.0
+    parts = [_olumlu(a, x) for x in item["beklenen"]]
     if item["biri"]:
-        parts.append(any(_has(a, x) for x in item["biri"]))
+        parts.append(any(_olumlu(a, x) for x in item["biri"]))
     return sum(parts) / len(parts) if parts else 0.0
 
 

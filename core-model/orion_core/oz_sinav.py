@@ -26,7 +26,7 @@ from .kurgu_akil import akil_sinavi
 from .kurgu_oz import oz_sinavi
 from .kurgu_basamak import basamak_sinavi
 from .kurgu_dunya import dunya_sinavi
-from .kurgu_deney import arastir_karnesi, arastir_sinavi, deney_sinavi
+from .kurgu_deney import arastir_kapali, arastir_karnesi, arastir_sinavi, deney_sinavi
 from . import durust
 from .kurgu_yazi import yazi_sinavi
 from .sinav_salonu import karne, score
@@ -391,16 +391,30 @@ def tur_carpanlari(tur: dict[str, dict]) -> dict[str, float]:
 def birlestir(parts: list[dict], items: list[dict]) -> dict:
     """Parça sonuçlarının cevap günlüklerinden tek karne (soru metni + tür ile eşlenir)"""
     key = {(it["tur"], it["soru"], it.get("bilgi")): it for it in items}
+    kimlik = {it["no"]: it for it in items if it.get("no")}  # aynı soruyu taşıyan ölçüler (deney-arastir) kimlikle eşlenir
     asked, answers, log = [], [], []
     for p in parts:
         for e in p["cevaplar"]:
-            it = key.get((e["tur"], e["soru"], e.get("bilgi")))
+            it = kimlik.get(e["no"]) if e.get("no") else key.get((e["tur"], e["soru"], e.get("bilgi")))
             if it is None:
                 continue
             asked.append(it)
             answers.append(e["cevap"])
             log.append(e)
-    return sonuc(asked, answers, len(items), log)
+    res = _arastir_tam(sonuc(asked, answers, len(items), log), items, asked, answers)
+    for p in parts:  # kapalı döngü araştırma yalnız 0. parçada koşar; karneye aynen taşınır
+        if p.get("deney_arastir_kapali"):
+            res["deney_arastir_kapali"] = p["deney_arastir_kapali"]
+    return res
+
+
+def _arastir_tam(res: dict, hepsi: list[dict], asked: list[dict], answers: list[str]) -> dict:
+    """Araştırma karnesi sınavın BÜTÜN araştırma maddelerine göre: cevapsız madde 0 ve eksik (Vera P1, 2026-12-26)"""
+    tum = [it for it in hepsi if it.get("tur") == "deney-arastir"]
+    if tum:
+        ar = [(it, a) for it, a in zip(asked, answers) if it.get("tur") == "deney-arastir"]
+        res["deney_arastir"] = arastir_karnesi([x for x, _ in ar], [a for _, a in ar], tum)
+    return res
 
 
 def _iki(fn) -> bool:
@@ -434,9 +448,9 @@ def run(items: list[dict], answer, minutes: float, seed: int = 7, ordered: bool 
         a = answer(prompt_of(it), it) if _iki(answer) else answer(prompt_of(it))
         asked.append(it)
         answers.append(a)
-        log.append({"tur": it["tur"], "soru": it["soru"], "bilgi": it.get("bilgi"), "cevap": a, "altin": it["altin"],
+        log.append({"tur": it["tur"], "soru": it["soru"], "bilgi": it.get("bilgi"), "no": it.get("no"), "cevap": a, "altin": it["altin"],
                     "puan": round(score(it, a), 3), "bakis": it.get("bakis", "capa")})
-    return sonuc(asked, answers, len(items), log)
+    return _arastir_tam(sonuc(asked, answers, len(items), log), items, asked, answers)
 
 
 def _jsonl(p: str) -> list[dict]:
@@ -503,6 +517,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--max-new", type=int, default=70)
     ap.add_argument("--parca", type=int, default=-1, help="paralel iş: bu parça (0..parcalar-1)")
     ap.add_argument("--parcalar", type=int, default=1)
+    ap.add_argument("--kapali", type=int, default=10, help="kapalı döngü araştırma konuşması (0: yok)")
     a = ap.parse_args(argv)
     from .bpe import BPE
     from .chat import generate
@@ -513,6 +528,9 @@ def main(argv: list[str] | None = None) -> None:
     ask = items if a.parca < 0 else parca(items, a.parca, a.parcalar)
     res = run(ask, lambda p, it: generate(model, bpe, p, max_new=butce(len(bpe.encode(it["altin"])), a.max_new, tur=it.get("tur", ""))),
               a.dakika, ordered=a.parca >= 0)
+    if a.kapali > 0 and a.parca <= 0:  # 2026-12-26 kapalı döngü araştırma: modelin kendi aramaları (Vera P2); tek parçada
+        res["deney_arastir_kapali"] = arastir_kapali(
+            lambda it: generate(model, bpe, prompt_of(it), max_new=a.max_new * 3), a.kapali, 7)
     _yaz(res, Path(a.out))
     print(json.dumps({k: res[k] for k in ("soru", "toplam", "en_zayif", "ajan", "carpan")}, ensure_ascii=False))
 
