@@ -315,6 +315,35 @@ def profile_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
     return out
 
 
+def _say_row(town: dict, b: str, lines: list, rng: random.Random) -> dict | None:
+    """"X adı kaç kez geçiyor?" (2026-12-26 ölçümü: eski ders 640 satırın hepsinde "3" diyordu, cevap ezberdi).
+    Şimdi 1-4 satırda X, 0-3 satırda başkaları; sıra gün sırası. Sayı yalnız satırlar okunarak bulunur."""
+    k = 0 if rng.random() < 0.15 else rng.randint(1, min(4, len(lines)))  # bazen ad hiç geçmez: "0" da cevaptır
+    mine = rng.sample(lines, k)
+    others = [(s["day"], x) for s in town["scenes"] for x in s["acts"]
+              if x.get("to") and x["who"] != b and x.get("to") != b and b not in x["act"]]
+    extra = rng.sample(others, min(len(others), rng.randint(0, 3)))
+    rows = sorted(mine + extra, key=lambda t: t[0])
+    if not rows:
+        return None
+    ctx = _fit([f"{d}. gün {x['who']} {x['act']} (muhatap: {x['to']})." for d, x in rows])
+    if not ctx:
+        return None
+    seen = [f"{d}. gün" for d, x in rows if f"{d}. gün {x['who']} {x['act']}" in ctx and b in (x["who"], x.get("to"))]
+    n = ctx.count(b)
+    if n != len(seen):  # ad bir satırda iki kez geçerse tek sayım bozulur: atla
+        return None
+    if n == 0:
+        ans = f"Satırlara tek tek baktım; {b} adı hiçbirinde geçmiyor. Cevap: 0."
+    elif n == 1:
+        ans = f"Satırları tek tek sayalım: {b} yalnız {seen[0]} satırında geçiyor. Cevap: 1."
+    else:
+        tum = len([1 for d, x in rows if f"{d}. gün {x['who']} {x['act']}" in ctx])
+        ek = "" if tum == n else f" (öteki {tum - n} satırda başkaları var)"
+        ans = f"Satırları tek tek sayalım: {', '.join(seen)} satırlarında {b} geçiyor{ek}. Cevap: {n}."
+    return _row(ctx, f"Metinde {b} adı kaç kez geçiyor?", ans, "iliski-say")
+
+
 def relation_rows(town: dict, rng: random.Random) -> list[dict]:
     """Sebep-sonuç: A'nın B hakkındaki görüşü B'nin A'ya yaptıklarından doğar. Birkaç satır birleştirilip açıklanır."""
     out: list[dict] = []
@@ -345,8 +374,9 @@ def relation_rows(town: dict, rng: random.Random) -> list[dict]:
                    f"Tekrar eden suçlama ve tehdit güveni düşürür; bu yüzden aralarındaki ilişki kötü.")
         out.append(_row(ctx, q, ans, "iliski-neden"))
         if rng.random() < 0.5:
-            out.append(_row(ctx, f"Metinde {b} adı kaç kez geçiyor?",
-                            f"Satırları tek tek sayalım: {len(used)} satırın hepsinde {b} var. Cevap: {len(used)}.", "iliski-say"))
+            say = _say_row(town, b, lines, rng)
+            if say:
+                out.append(say)
         if len(used) >= 2 and used[0][0] != used[-1][0]:
             (d1, x1), (d2, x2) = used[0], used[-1]
             k = (a, b, d1, d2)

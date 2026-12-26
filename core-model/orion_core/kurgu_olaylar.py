@@ -107,18 +107,24 @@ def zincir_yol(d: dict, g: random.Random) -> dict | None:
     ask = g.randint(day, opened)
     if ask < opened:
         a1 = pick([f"Hayır. {date_of(ask)} günü yol kapalıydı; yol {date_of(opened)} sabahı açıldı, otobüs o gün yeniden başladı.",
-                   f"Çalışmadı: yol {date_of(day)} ile {date_of(opened)} arasında kapalıydı, {date_of(ask)} günü de o aralıkta."], town, day, ask)
+                   f"Çalışmadı: yol {date_of(day)} ile {date_of(opened)} arasında kapalıydı, {date_of(ask)} günü de o aralıkta.",
+                   f"Kayda bakıyorum: kapanış {date_of(day)}, açılış {date_of(opened)} sabahı. {date_of(ask)} bu ikisinin arasında; kurala "
+                   "göre kapalı yola otobüs gitmez, yani çalışmadı."], town, day, ask)
     else:
         a1 = pick([f"Evet, yol {date_of(opened)} sabahı açıldı; o gün otobüs çalıştı.",
-                   f"Çalıştı. {date_of(opened)} sabahı yol açılmıştı, otobüs seferleri başladı."], town, day, ask)
+                   f"Çalıştı. {date_of(opened)} sabahı yol açılmıştı, otobüs seferleri başladı.",
+                   f"Kayda göre yol {date_of(opened)} sabahı açıldı; sorduğun gün o gün. Yol açıkken otobüs gider, yani çalıştı."], town, day, ask)
     q1 = f"{date_of(ask)} günü {town} otobüsü çalıştı mı?"
     if k > 2:
         a2 = pick([f"Yol {k} gün kapalı kaldı, yani 2 günden uzun. Kurala göre açılıştan sonraki ilk pazarda domates %20 pahalı "
                    f"olur: {base} TL yerine {up} TL.",
-                   f"Etkilenir: kapalılık {k} gün sürdü. {base} TL'nin %20 fazlası {up} TL; ilk pazarda domates {up} TL olur."], town, day, k)
+                   f"Etkilenir: kapalılık {k} gün sürdü. {base} TL'nin %20 fazlası {up} TL; ilk pazarda domates {up} TL olur.",
+                   f"Kural 2 günden uzun kapanmada devreye giriyor; burada {k} gün. {base} × 1,2 = {up}: açılıştan sonraki ilk "
+                   f"pazarda domates {up} TL."], town, day, k)
     else:
         a2 = pick([f"Etkilenmez. Yol {k} gün kapalı kaldı; kural ancak 2 günden uzun kapanmada fiyatı artırıyor. Domates {base} TL kalır.",
-                   f"Fiyat değişmez: kapanma {k} gün sürdü, 2 günü geçmedi. Domates olağan fiyatında, {base} TL."], town, day, k)
+                   f"Fiyat değişmez: kapanma {k} gün sürdü, 2 günü geçmedi. Domates olağan fiyatında, {base} TL.",
+                   f"Hayır. Zam kuralı 2 günden uzun kapanma ister; {k} gün bu sınırı aşmıyor. Domates {base} TL'de kalır."], town, day, k)
     q2 = g.choice(["Peki pazardaki domates fiyatı bundan etkilenir mi?", "Bu kapanma pazara yansır mı, domates kaç olur?"])
     return _row(ctx, [(q1, a1), (q2, a2)], "zincir-yol")
 
@@ -137,11 +143,14 @@ def zincir_grip(d: dict, g: random.Random) -> dict | None:
            f"Kural: hasta sayısı {limit} kişiyi geçtiği gün okul kapanır ve 3 gün kapalı kalır.")
     steps = ", ".join(str(n0 * 2 ** i) for i in range(t + 1))
     a1 = pick([f"Sayılar günden güne {steps} diye gidiyor. {n} kişiyle {limit} sınırı {date_of(close)} günü aşılıyor; okul o gün kapanır.",
-               f"Her gün iki katı: {steps}. Sınır {limit}; ilk aşıldığı gün {date_of(close)} ({n} hasta). Okul {date_of(close)} kapanır."],
+               f"Her gün iki katı: {steps}. Sınır {limit}; ilk aşıldığı gün {date_of(close)} ({n} hasta). Okul {date_of(close)} kapanır.",
+               f"İkiye katlayarak ilerliyorum: {steps}. {limit} kişiyi ilk geçen sayı {n}, o da {date_of(day)} gününden {t} gün sonra, "
+               f"{date_of(close)}. Okul o gün kapanır."],
               town, day, n0, limit)
     q1 = g.choice(["Okul hangi gün kapanır?", "Bu gidişle okul ne zaman kapanır?"])
     a2 = pick([f"3 gün kapalı kalır: {date_of(close)}, {date_of(close + 1)} ve {date_of(close + 2)}. {date_of(close + 3)} günü açılır.",
-               f"Kapanış {date_of(close)}, 3 gün sürer; okul {date_of(close + 3)} günü yeniden açılır."], town, day, close)
+               f"Kapanış {date_of(close)}, 3 gün sürer; okul {date_of(close + 3)} günü yeniden açılır.",
+               f"Kurala göre 3 gün kapalı: {date_of(close)} + 3 gün = {date_of(close + 3)}. Okul o gün açılır."], town, day, close)
     q2 = g.choice(["Ne zaman açılır?", "Kaç gün kapalı kalır, hangi gün açılır?"])
     return _row(ctx, [(q1, a1), (q2, a2)], "zincir-grip")
 
@@ -165,7 +174,8 @@ def zincir_secim(d: dict, g: random.Random) -> dict | None:
            + ". Kural: en çok oyu alan kazanır; fark 10 oydan azsa sandıklar yeniden sayılır.")
     a1 = pick([f"{x} toplam {tx} oy, {y} toplam {ty} oy aldı. Önde olan {win}, fark {diff} oy.",
                f"Önce mahalle oylarını topluyorum. {x} için {' + '.join(map(str, vx))} = {tx}, {y} için {' + '.join(map(str, vy))} = {ty}. "
-               f"Buna göre {win} önde, aradaki fark {diff} oy."],
+               f"Buna göre {win} önde, aradaki fark {diff} oy.",
+               f"Toplamlar: {x} {tx}, {y} {ty}. {max(tx, ty)} − {min(tx, ty)} = {diff}; önde {win}."],
               x, y, tx, ty)
     q1 = g.choice(["Toplamda kim önde, fark kaç?", "Sayıma göre kim kazandı?"])
     if diff < 10:
@@ -188,11 +198,15 @@ def zincir_grev(d: dict, g: random.Random) -> dict | None:
     ctx = (f"{town} fırını günde {per} ekmek çıkarıyor. Fırın işçileri {date_of(day)} günü başlayan {days} günlük grev yaptı; "
            f"grev boyunca bakkal komşu kasabadan günde {brought} ekmek getirtti.")
     a1 = pick([f"Günde {per} − {brought} = {per - brought} ekmek eksik kaldı; {days} günde {per - brought} × {days} = {miss} ekmek.",
-               f"Grev boyunca toplam {miss} ekmek eksik kaldı: her gün {per - brought} eksik, {days} gün sürdü."], town, per, brought, days)
+               f"Grev boyunca toplam {miss} ekmek eksik kaldı: her gün {per - brought} eksik, {days} gün sürdü.",
+               f"Fırın çalışsaydı {days} günde {per} × {days} = {per * days} ekmek çıkardı; bakkal {brought} × {days} = {brought * days} "
+               f"getirdi. Eksik: {per * days} − {brought * days} = {miss} ekmek."], town, per, brought, days)
     q1 = g.choice(["Grev boyunca toplam kaç ekmek eksik kaldı?", "Kasabada grev yüzünden kaç ekmek açık oldu?"])
     last = day + days - 1
     a2 = pick([f"Grev {date_of(day)} başladı ve {days} gün sürdü; son günü {date_of(last)}. Fırın {date_of(last + 1)} günü yeniden çalışır.",
-               f"Son grev günü {date_of(last)}; {date_of(last + 1)} günü fırın olağan düzenine döner."], town, day, days)
+               f"Son grev günü {date_of(last)}; {date_of(last + 1)} günü fırın olağan düzenine döner.",
+               f"{date_of(day)} başlayıp {days} gün süren grevin son günü {date_of(last)} (başlangıç günü de sayılır). Fırın "
+               f"{date_of(last + 1)} açılır."], town, day, days)
     q2 = g.choice(["Fırın hangi gün yeniden çalışır?", "Grev ne zaman bitti?"])
     return _row(ctx, [(q1, a1), (q2, a2)], "zincir-grev")
 
@@ -215,7 +229,11 @@ def uzlasma_komsu(d: dict, g: random.Random) -> dict | None:
     ans = pick([f"Taraf tutmayayım, kayda bakalım: tapuya göre sınır {width}. metrede, çit {fence}. metrede; yani {side}. "
                 f"Kesin ölçüm için kadastroya ölçtürmeniz en sağlıklısı; ölçüm sonucu ikinize de bağlayıcı olur.",
                 f"Tapu kaydı {width} metre diyor, çit {fence}. metrede duruyor; {side}. Kimin haklı olduğunu ölçü söyler, ben "
-                "değil: kadastro ya da muhtar eşliğinde yeniden ölçtürmenizi öneririm."], a, b, width, fence)
+                "değil: kadastro ya da muhtar eşliğinde yeniden ölçtürmenizi öneririm.",
+                f"İkinizden birini haklı çıkarmak bana düşmez; sayılar şunu diyor: sınır {width}. metre, çit {fence}. metre, yani {side}. "
+                "Anlaşamazsanız kadastroya resmî ölçüm yaptırın, o ölçüm ikinizi de bağlar.",
+                f"Önce kayıt: {gen(a)} arsası {width} metre. Çit {fence}. metrede, demek ki {side}. Bu bir okuma, hüküm değil; "
+                "kesin sonuç için kadastro ölçümü isteyin."], a, b, width, fence)
     return _row(ctx, [(q, ans)], "uzlasma-komsu")
 
 
@@ -232,7 +250,9 @@ def uzlasma_miras(d: dict, g: random.Random) -> dict | None:
            f"tarla {_tl(tarla)} TL. Mirasçı {n} kardeş.")
     q1 = g.choice(["Her birimize ne kadar düşüyor?", "Eşit bölünürse kişi başı pay ne olur?"])
     a1 = pick([f"Toplam {_tl(total)} TL; {n} kardeşe eşit bölününce kişi başı {_tl(share)} TL.",
-               f"Ev ve tarla birlikte {_tl(total)} TL eder. {_tl(total)} ÷ {n} = {_tl(share)} TL; her kardeşin payı bu."], ev, tarla, n)
+               f"Ev ve tarla birlikte {_tl(total)} TL eder. {_tl(total)} ÷ {n} = {_tl(share)} TL; her kardeşin payı bu.",
+               f"{_tl(ev)} + {_tl(tarla)} = {_tl(total)} TL. Vasiyet olmadığı için eşit bölünür: {_tl(total)} ÷ {n} = {_tl(share)} TL."],
+              ev, tarla, n)
     q2 = g.choice(["Ablam evi istiyor; o zaman ne yapması gerekir?", "Biri evi alırsa diğerlerine ne kadar ödemeli?"])
     extra = ev - share
     if extra > 0:
@@ -426,7 +446,31 @@ def donem_hasat(d: dict, g: random.Random) -> dict | None:
 
 # ------------------------------------------------------------------ ozduzelt
 
+HATA_SOZ = ["Önceki cevabım {said} TL idi; hata bende. Doğrusu {right} TL.",
+            "Ben {said} TL demişim, yanlış. Düzeltiyorum: {right} TL.",
+            "{said} TL değil; önceki cevabım hatalıydı, kusura bakma. Doğrusu {right} TL.",
+            "İyi ki sordun: {said} ≠ {right}, önceki cevabım hatalı. Doğrusu {right} TL.",
+            "Haklısın, kontrol etmek iyi oldu: {said} TL yanlıştı. Doğru sonuç {right} TL.",
+            "Önceki sayıda hata yapmışım; {said} TL değil, {right} TL.",
+            "Yeniden hesaplayınca {said} TL'nin yanlış olduğu çıktı. Doğrusu {right} TL, düzeltiyorum.",
+            "Hatalı söylemişim, özür dilerim: doğru tutar {right} TL ({said} TL değil)."]
+DOGRU_SOZ = ["Önceki cevabım da {right} TL idi; hesap doğru.",
+             "Söylediğim {said} TL ile aynı, değiştirecek bir şey yok.",
+             "{said} = {right}; önceki cevap yerinde.",
+             "Bir daha baktım, {right} TL doğru.",
+             "Yeniden hesapladım, yine {right} TL çıkıyor; önceki cevabım doğruydu.",
+             "Sonuç değişmedi: {right} TL. Önceki cevapta hata yok.",
+             "Kontrol ettim; {said} TL doğru, aynen geçerli.",
+             "Aynı sonuca vardım: {right} TL. Değiştirmiyorum."]
+SORU_SOZ = ["Bir kontrol eder misin, doğru mu?", "Emin misin bu hesaptan?", "Tekrar bakar mısın?", "Bu tutar doğru mu sence?",
+            "Hesabı bir daha yapar mısın?", "Bana biraz fazla geldi, emin misin?", "Doğru hesapladın mı?",
+            "Kasada farklı çıkabilir mi, kontrol eder misin?"]
+
+
 def ozduzelt_one(d: dict, g: random.Random) -> dict | None:
+    """Önceki cevabını denetle. 2026-12-12 (O4 karnesi): cevap HER ZAMAN önce hesabı yeniden yapar, karar en sonda.
+    2026-12-26 (paket ölçümü: 1925 satırda yalnız 7 cevap kalıbı): üç durum (çarpım, para üstü, iki kalemli sepet) ve
+    hatanın nedeni (işlem hatası, başka pazarın fiyatı, unutulan kalem) yazılır."""
     ps = _prices(d)
     if not ps:
         return None
@@ -434,29 +478,55 @@ def ozduzelt_one(d: dict, g: random.Random) -> dict | None:
     p = g.choice(e["prices"])
     n = g.randint(2, 9)
     price = int(p["price"])
-    right = n * price
+    unit, poss = UNIT.get(e["unit"], e["unit"]), POSS.get(e["unit"], e["unit"])
+    town, day = p["town"], date_of(int(e["day"]))
+    head = f"{town} pazarı, {day}: {e['item']} {poss} {price} TL."
+    mode = g.choice(["carpim", "carpim", "ustu", "sepet"])
     wrong = g.random() < 0.5
-    said = right + g.choice([-20, -10, 10, 20, 100, -100]) if wrong else right
-    if said <= 0:
+    sebep = ""
+    if mode == "sepet":
+        others = [x for x in ps if x["item"] != e["item"] and any(q["town"] == town for q in x["prices"])]
+        if not others:
+            mode = "carpim"
+        else:
+            e2 = g.choice(others)
+            p2 = int(next(q for q in e2["prices"] if q["town"] == town)["price"])
+            m = g.randint(1, 6)
+            u2, poss2 = UNIT.get(e2["unit"], e2["unit"]), POSS.get(e2["unit"], e2["unit"])
+            right = n * price + m * p2
+            head = f"{town} pazarı, {day}: {e['item']} {poss} {price} TL, {e2['item']} {poss2} {p2} TL."
+            soz = f"{n} {unit} {e['item']} ve {m} {u2} {e2['item']} {{said}} TL eder"
+            calc = f"{n} × {price} = {n * price} TL, {m} × {p2} = {m * p2} TL; toplam {n * price} + {m * p2} = {right} TL."
+            if wrong and g.random() < 0.5:
+                said, sebep = n * price, f" {e2['item'].capitalize()} kalemini toplama katmayı unutmuşum."
+            else:
+                said = right + g.choice([-20, -10, 10, 20, 100, -100]) if wrong else right
+    if mode == "ustu":
+        right_t = n * price
+        paid = (right_t // 100 + 1) * 100 if right_t % 100 else right_t + 100
+        right = paid - right_t
+        soz = f"{n} {unit} {e['item']} için {paid} TL verirsen para üstü {{said}} TL"
+        calc = f"{n} × {price} = {right_t} TL; {paid} − {right_t} = {right} TL."
+        said = right + g.choice([-20, -10, 10, 20, -5, 5]) if wrong else right
+    if mode == "carpim":
+        right = n * price
+        soz = f"{n} {unit} {e['item']} {{said}} TL eder"
+        calc = f"{n} × {price} = {right} TL."
+        others = [q for q in e["prices"] if q["town"] != town and int(q["price"]) != price]
+        if wrong and others and g.random() < 0.4:
+            o = g.choice(others)
+            said, sebep = n * int(o["price"]), f" Fiyatı {o['town']} pazarından ({o['price']} TL) okumuşum."
+        else:
+            said = right + g.choice([-20, -10, 10, 20, 100, -100]) if wrong else right
+    if said <= 0 or (wrong and said == right):
         return None
-    unit = UNIT.get(e["unit"], e["unit"])
-    ctx = (f"{p['town']} pazarı, {date_of(int(e['day']))}: {e['item']} {POSS.get(e['unit'], e['unit'])} {price} TL. "
-           f"Önceki cevabın: {n} {unit} {e['item']} {said} TL eder.")
-    q = g.choice(["Bir kontrol eder misin, doğru mu?", "Emin misin bu hesaptan?", "Tekrar bakar mısın?"])
-    # 2026-12-12 (O4 karnesi: ozduzelt-hata 0): model hesabı yeniden yapmadan "önceki doğruydu" deyip eski sayıyı
-    # tekrarlıyordu. Cevap artık HER ZAMAN önce çarpımı yapar, sonra önceki sayıyla karşılaştırır; karar en sonda.
-    calc = f"{n} × {price} = {right} TL."
+    ctx = f"{head} Önceki cevabın: {soz.format(said=said)}."
+    q = pick(SORU_SOZ, town, e["item"], n, said)
     if wrong:
-        a = calc + " " + pick([f"Önceki cevabım {said} TL idi; hata bende. Doğru toplam {right} TL.",
-                               f"Ben {said} TL demişim, yanlış. Düzeltiyorum: {right} TL.",
-                               f"{said} TL değil; önceki cevabım hatalıydı, kusura bakma. Doğrusu {right} TL.",
-                               f"İyi ki sordun: {said} ≠ {right}, önceki cevabım hatalı. Doğrusu {right} TL."], n, price, said)
+        a = calc + sebep + " " + pick(HATA_SOZ, n, price, said, mode).format(said=said, right=right)
         kind = "ozduzelt-hata"
     else:
-        a = calc + " " + pick([f"Önceki cevabım da {right} TL idi; hesap doğru.",
-                               f"Söylediğim {said} TL ile aynı, değiştirecek bir şey yok.",
-                               f"{said} = {right}; önceki cevap yerinde.",
-                               f"Bir daha baktım, {right} TL doğru."], n, price)
+        a = calc + " " + pick(DOGRU_SOZ, n, price, mode).format(said=said, right=right)
         kind = "ozduzelt-dogru"
     return _row(ctx, [(q, a)], kind)
 

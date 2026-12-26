@@ -138,3 +138,21 @@ def test_build_family_share_caps(tmp_path):
         f.write(json.dumps(town, ensure_ascii=False) + "\n")
     st = kurgu.build(src, tmp_path / "o.jsonl.gz", limit=300)
     assert st["aileler"].get("borsa", 0) <= 60 and st["aileler"].get("yonetim", 0) <= 24
+
+
+def test_iliski_say_counts_the_lines_and_varies():
+    """2026-12-26 paket ölçümü: "kaç kez geçiyor" 640 satırın hepsinde "3" diyordu (ezber). Cevap Bilgi'deki sayıma eşit olmalı."""
+    import re
+    town = _town()
+    town["scenes"] += [{"day": 40 + d, "phase": "sabah", "type": "sohbet", "place": "Liman", "people": [],
+                        "acts": [{"who": "Can Er", "to": "Su Ak", "act": "onaylıyor", "kind": "Agree"}]} for d in range(5)]
+    sayilar = set()
+    for seed in range(40):
+        for r in kurgu.relation_rows(town, random.Random(seed)):
+            if r["kind"] != "iliski-say":
+                continue
+            ad = re.search(r"Metinde (.+) adı kaç kez", r["q"]).group(1)
+            n = int(r["a"].split("Cevap: ")[-1].rstrip("."))
+            assert n == r["bilgi"].count(ad)
+            sayilar.add(n)
+    assert len(sayilar) >= 3

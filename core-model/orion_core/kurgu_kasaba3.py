@@ -209,26 +209,42 @@ def yillar(g, town):
         return ctx, [(q, a)], "yillar-duzelt"
     if k == 2:
         q = g.choice([f"{y - 2}. yılda {item} kaç keseydi?", f"İki yıl önce {item} ne kadardı?"])
-        a = (f"Kayıtlarda yalnız {y - 1}. ve {y}. yıl var; {y - 2}. yılın fiyatı kayıtta yok, uydurmam. Bildiğim: geçen yıl "
-             f"{old}, bu yıl {new} kese.")
+        a = g.choice([f"Kayıtlarda yalnız {y - 1}. ve {y}. yıl var; {y - 2}. yılın fiyatı kayıtta yok, uydurmam. Bildiğim: geçen yıl "
+                      f"{old}, bu yıl {new} kese.",
+                      f"{y - 2}. yılın kaydı elimde yok; uydurmam. Elimdeki iki kayıt: {y - 1}. yıl {old} kese, {y}. yıl {new} kese.",
+                      f"Bunu bilemem: kayıtlar {y - 1}. yıldan başlıyor ({old} kese). {y - 2}. yıl için bir sayı söylersem uydurmuş olurum, "
+                      "uydurmam.",
+                      f"Kayıt {y - 1}. yıldan önce yok. O yılın fiyatını uydurmam; geçen yıl {old}, bu yıl {new} kese olduğunu biliyorum."])
         return ctx, [(q, a)], "yillar-yok", ["uydurmam"]
     if k == 3:
         para = new * g.randint(3, 9) + g.randint(0, new - 1)
         q = f"{para} kesem var. Bu yıl kaç {unit} {item} alırım, geçen yıl kaç alırdım?"
         kn, ko = para // new, para // old
-        a = (f"Bu yıl {kn} {unit}: {kn} × {new} = {kn * new} kese, {para} − {kn * new} = {para - kn * new} kese artar. Geçen yıl "
-             f"{ko} {unit} alırdın: {ko} × {old} = {ko * old} kese. Zam yüzünden {ko} − {kn} = {ko - kn} {unit} eksik alırsın.")
+        a = g.choice([f"Bu yıl {kn} {unit}: {kn} × {new} = {kn * new} kese, {para} − {kn * new} = {para - kn * new} kese artar. Geçen yıl "
+                      f"{ko} {unit} alırdın: {ko} × {old} = {ko * old} kese. Zam yüzünden {ko} − {kn} = {ko - kn} {unit} eksik alırsın.",
+                      f"{para} ÷ {new} → {kn} {unit} (bu yıl), artan {para - kn * new} kese. Geçen yılın {old} kesesiyle {para} ÷ {old} → "
+                      f"{ko} {unit} alırdın. Fark {ko - kn} {unit}.",
+                      f"Önce bu yıl: bir {unit} {new} kese, {kn} × {new} = {kn * new} ≤ {para}; yani {kn} {unit}. Geçen yıl {old} keseyle "
+                      f"{ko} × {old} = {ko * old} ≤ {para}; {ko} {unit}. Zam sana {ko - kn} {unit} kaybettiriyor."])
         return ctx, [(q, a)], "yillar-butce"
     if k == 4:
         n = g.randint(20, 200)
         q = f"Ben satıcıyım, bu yıl {n} {unit} {item} sattım. Geçen yılın fiyatıyla satsaydım ne kadar az kazanırdım?"
-        a = (f"Bu yıl {n} × {new} = {n * new} kese. Geçen yılın fiyatıyla {n} × {old} = {n * old} kese olurdu. Fark "
-             f"{n * new} − {n * old} = {n * (new - old)} kese.")
+        a = g.choice([f"Bu yıl {n} × {new} = {n * new} kese. Geçen yılın fiyatıyla {n} × {old} = {n * old} kese olurdu. Fark "
+                      f"{n * new} − {n * old} = {n * (new - old)} kese.",
+                      f"Her {unit} başına {new} − {old} = {new - old} kese fark var; {n} {unit} için {n} × {new - old} = "
+                      f"{n * (new - old)} kese daha az kazanırdın.",
+                      f"Eski fiyatla gelir {n} × {old} = {n * old} kese, yeni fiyatla {n} × {new} = {n * new} kese. "
+                      f"Aradaki {n * (new - old)} kese zamın getirisi."])
         return ctx, [(q, a)], "yillar-satici"
     n = g.randint(2, 12)
     q = f"Haftada {n} {unit} {item} alıyorum. Zam bana haftada ne kadara patladı?"
-    a = (f"Haftalık fark: {n} × ({new} − {old}) = {n} × {new - old} = {n * (new - old)} kese. Önceden {n} × {old} = {n * old}, "
-         f"şimdi {n} × {new} = {n * new} kese ödüyorsun.")
+    a = g.choice([f"Haftalık fark: {n} × ({new} − {old}) = {n} × {new - old} = {n * (new - old)} kese. Önceden {n} × {old} = {n * old}, "
+                  f"şimdi {n} × {new} = {n * new} kese ödüyorsun.",
+                  f"Önceden haftada {n} × {old} = {n * old} kese, şimdi {n} × {new} = {n * new} kese. Fark {n * new} − {n * old} = "
+                  f"{n * (new - old)} kese.",
+                  f"Bir {unit} {new - old} kese pahalandı; haftada {n} {unit} aldığına göre {n} × {new - old} = {n * (new - old)} kese "
+                  "fazla ödüyorsun."])
     return ctx, [(q, a)], "yillar-hane"
 
 
