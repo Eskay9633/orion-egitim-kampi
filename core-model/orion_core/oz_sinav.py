@@ -91,7 +91,7 @@ ALAN_AJAN = {
     # zayıf ajan payı için takımın lideri Mike'a bağlanır
     "ortak": "mike",
     # 2026-12-24 okuma (kurgu_ters.py): ikiz sorular ve tarayıcıya uzanmak Sophia'nın (araştırma); karnede ayrı "okuma"
-    "ters": "sophia", "arac": "sophia", "sayfa": "sophia", "okuma": "sophia",
+    "ters": "sophia", "arac": "sophia", "sayfa": "sophia", "madde": "sophia", "okuma": "sophia",
     "kayit": "emma", "akil": "sophia", "mahalle": "chloe", "oz": "sophia", "basamak": "chloe", "dunya": "sophia", "arastir": "sophia", "gunluk": "grace",  # 2026-12-25 (arastir: Kasaba Ağı 2, gunluk: günlük akıl) (kurgu_akil.py); karnede ayrı "akil" bölümü
     # 2026-12-24 telefon hayatı (işi seçmek Mike'ın, dağıtıcı) ve yazı işleri (Lexi); karnede ayrı "telefon" ve "yazi"
     "telefon": "mike", "yazi": "lexi",
@@ -323,7 +323,7 @@ def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -
         res["tur"].update(tk)
         if o["cift"] is not None:  # zayıfsa sonraki sette daha çok yer (çift puanla; [0,75; 1,5])
             m = round(min(HI, max(LO, 1 + K * (0.8 - o["cift"]))), 3)
-            res["carpan"].update({"ters": m, "arac": m, "sayfa": m})
+            res["carpan"].update({"ters": m, "arac": m, "sayfa": m, "madde": m})
         return res
     alan = karne(items, answers)
     ajan = ajan_karnesi(alan)
@@ -454,7 +454,7 @@ def main(argv: list[str] | None = None) -> None:
         ap.add_argument("--per-agent", type=int, default=PER_AGENT)
         ap.add_argument("--seed", type=int, default=7)
         ap.add_argument("--yeni-pay", type=float, default=yeni_bakis.YENI_PAY, help="yeni bakışa çevrilen pay (0: hepsi çapa)")
-        ap.add_argument("--okuma", type=int, default=65, help="okuma bölümü: ikiz soru sayısı (her ikiz 2 soru)")
+        ap.add_argument("--okuma", type=int, default=95, help="okuma bölümü: ikiz soru sayısı (her ikiz 2 soru)")
         ap.add_argument("--akil", type=int, default=25, help="kayıt ve akıl bölümü: ikiz grubu sayısı")
         ap.add_argument("--basamak", type=int, default=28, help="zorluk basamakları: ikiz sayısı (7 basamak)")
         ap.add_argument("--dunya", type=int, default=24, help="paralel evrenler: ikiz sayısı (3 tür)")

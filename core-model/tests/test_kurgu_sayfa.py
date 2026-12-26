@@ -33,7 +33,7 @@ def test_twin_pages_need_the_page():
 
 def test_exam_is_separate():
     assert build(ROWS, 8, random.Random(1)) == []
-    items = [x for x in okuma_sinavi(65, 5) if x["tur"].startswith("sayfa-")]
+    items = [x for x in okuma_sinavi(95, 5) if x["tur"].startswith("sayfa-")]
     assert len(items) >= 40 and okuma_karnesi(items, [x["altin"] for x in items])["cift"] == 1.0
     ders = " ".join(r["bilgi"] + r["turns"][0][0] for r in ROWS)
     assert not any(w in ders for w in K.S_IS + K.S_OLAY)

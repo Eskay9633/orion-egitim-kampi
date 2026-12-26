@@ -59,6 +59,7 @@ from .kurgu_koy import koy_rows
 from .kurgu_kasaba3 import kasaba3_rows
 from .kurgu_gercek import daginik_rows, derlem_rows, oran_rows
 from .kurgu_matematik import matematik_rows
+from .kurgu_madde import madde_rows
 from .kurgu_sayfa import sayfa_rows
 from .kurgu_ters import ters_rows
 from .kurgu_akil import akil_rows
@@ -146,6 +147,9 @@ FAMILY_SHARE = {"borsa": 0.20, "yonetim": 0.08, "yarisma": 0.07, "tv": 0.07, "ar
                 "ters": 0.10, "arac": 0.04,
                 # 2026-12-24 sayfa okuma (kurgu_sayfa.py): başlıklı sayfadan doğru bölüm, adımlar sırayla, "sayfada yazmıyor"
                 "sayfa": 0.07,
+                # 2026-12-26 (Vikipedi sınavı, sahibin isteği: "okuma derslerini güçlendir"): madde okuma (kurgu_madde.py) —
+                # doğum/ölüm yılı, başkent/en büyük şehir, ülke/komşu ülke, yazar/çevirmen; ezbere karşı gerçek adlar
+                "madde": 0.08,
                 # 2026-12-24 (sahibin onayı): telefon hayatı (kurgu_isler.py; 51 komutun hepsi, iş olmayan benzerleriyle) ve
                 # yazı işleri/dertleşme (kurgu_yazi.py)
                 "telefon": 0.08, "yazi": 0.08,
@@ -166,7 +170,7 @@ GRUP_AILE = {
     # günlük konuşmadan işi seçmek, ajanın motoruna vermek, sonucu aktarmak
     "telefon": "telefon kopru motor zoe daginik netlestir hafiza uzunhafiza takvim gun pazar aritmetik hesap",
     # önündekini okumak, bilmediğini söylemek, tarayıcıya bakmak, kandırılmamak
-    "okuma": "ters arac sayfa kayit akil oz basamak dunya disari belge metin kutuphane ag arastir gunluk teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
+    "okuma": "ters arac sayfa madde kayit akil oz basamak dunya disari belge metin kutuphane ag arastir gunluk teyit itiraz kabul kandirma yerinde yanlis baglam ozduzelt hataavi ders arsiv",
     # dertleşmek, yazmak, ton ve üslup, rol
     "sohbet": "yazi sohbet tarz ton yazar lumo sahne kisi iliski kural kavanoz odev evren oyun acil",
     # neden-sonuç, planlama, ajanların ortak işi, kasaba dünyası
@@ -831,6 +835,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += dunya_rows(d)  # 2026-12-25: paralel evrenler (ikiz)
             rows += oz_rows(d)  # 2026-12-25: öz farkındalık ikizleri (bilir/kaynak/yapar/hata)
             rows += akil_rows(d)  # 2026-12-25: kayıt okuma ve mantık ikizleri (kendi tohumu)
+            rows += madde_rows(d)  # 2026-12-26: yoğun sayfadan ilişkiyle okumak (Vikipedi sınavının dört hatası; ikiz; kendi tohumu)
             rows += sayfa_rows(d)  # 2026-12-24: başlıklı sayfadan okumak (ikiz sayfalar; kendi tohumu)
             rows += isler_rows(d)  # 2026-12-24 telefon hayatı: konuşmanın içindeki işi seçmek, iş olmayanı ayırmak (kendi tohumu)
             rows += yazi_rows(d)  # 2026-12-24 yazı işleri ve dertleşme (kendi tohumu)

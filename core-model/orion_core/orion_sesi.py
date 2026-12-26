@@ -27,7 +27,7 @@ _EK = {"nın": "ın", "nin": "ın", "ın": "ın", "in": "ın", "un": "ın", "ün
 _ADLI = re.compile(rf"(?<![›\w])(?:{_AD})(?!\w| ›)")
 _UYUM = str.maketrans("eiöü", "aıou")
 # ad VERİ olan aileler (soru "kim" diye sorar ya da görünen bölüm adıdır)
-ATLA = ("ters", "sayfa", "lumo", "evren")
+ATLA = ("ters", "sayfa", "madde", "lumo", "evren")
 
 
 def _buyut(s: str) -> str:

@@ -32,10 +32,10 @@ DERS = {
     "is-yok": ["telefon", "arac", "kopru"],
     "is-fazla": ["telefon", "arac", "sohbet"],
     "is-yanlis": ["telefon", "arac"],
-    "uydurma": ["disari", "kayit", "ters", "yanlis", "teyit"],
-    "kacma": ["yerinde", "ters", "sayfa", "metin"],
+    "uydurma": ["disari", "kayit", "ters", "madde", "yanlis", "teyit"],
+    "kacma": ["yerinde", "ters", "sayfa", "madde", "metin"],
     "hesap": ["basamak", "aritmetik", "hesap", "akil"],
-    "okuma": ["ters", "sayfa", "basamak", "metin", "kutuphane"],
+    "okuma": ["ters", "sayfa", "madde", "basamak", "metin", "kutuphane"],
     "bos": ["sohbet", "yerinde"],
 }
 LO, HI, K = 0.75, 1.5, 1.5
