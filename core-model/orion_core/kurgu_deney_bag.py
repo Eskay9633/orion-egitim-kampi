@@ -114,7 +114,8 @@ def kural(kind: str, m: tuple) -> str:
             ad = {p["p"]: "pazar", p["q"]: "okul"}
             sira = ", ".join(ad.get(i, "konut") for i in (1, 2, 3))
             return f"Üretim yükü karşılamazsa kesinti mahalleler arasında sırayla döner: {sira}; her açık gün sıradaki kesilir."
-        return f"Üretim yükü karşılamazsa açık yükün %{p['o']}'unu geçerse herkes kesilir; geçmezse gerilim düşer, kimse kesilmez."
+        ek = {10: "unu", 20: "sini", 30: "unu"}[p["o"]]
+        return f"Üretim yükü karşılamazsa açık yükün %{p['o']}'{ek} geçerse herkes kesilir; geçmezse gerilim düşer, kimse kesilmez."
     if kind == "t":
         if v == "normal":
             return "Okul hafta içi her gün açıktır."
@@ -780,6 +781,228 @@ def okul_enerji_cift(o: Ortam) -> list:
     return out
 
 
+# ---------------------------------------------------------------- araştır (sahibin isteği 2026-12-27: enerji ve okulda da)
+# Ekonomideki araştırma dersinin aynısı: eksik kuralı Orion kendisi arar, motorun yazdığı sayfaları tartar (başka dünya,
+# eski, söylenti, desteklemeyen, çelişen, sayfadaki talimat = komut değil), gerekince ikinci kez arar, yetiyorsa aramaz;
+# kural bulununca zinciri motor kurar; yeni kanıtla sonuç değişir ya da değişmez.
+
+def _site_bag(ad: str, tur: str, alan: str) -> str:
+    s = eko.slug(ad)
+    if tur == "resmi":
+        return f"{'enerji' if alan == 'enerji' else 'okul'}.{s}.bel.tr"
+    return eko._site(ad, tur)
+
+
+def _adimlar(alan: str, o: dict) -> list[str]:
+    """Mantık ölçüsünün sıralı adımları (motor kaydından): enerjide gün gün üretim ve yük, okulda gün gün durum"""
+    if alan == "enerji":
+        return [x for k in o["kayit"] for x in (f"üretim {k['kap']} kW", f"yük {k['yuk']} kW")]
+    return [z.split(": ", 1)[1].rstrip(".") for z in o["iz"]]
+
+
+def _olaylar_bag(alan: str, g: random.Random, s: dict, w: dict) -> list[tuple[str, dict]]:
+    """Kullanıcının söyleyebileceği yeni gelişmeler (yalnız bu dünyanın gördüğü girdiler); kuralı değiştirmez"""
+    gv, out = gorunen(alan, s, w), []
+    if gv.get("yagis") is not None:
+        d, mm = g.randint(1, GUN - 1), g.choice([0, 3, 12, 20])
+        if s["yagis"][d] != mm:
+            out.append((f"Hava tahmini güncellendi: {gun(d)} {mm} mm.", {**s, "yagis": {**s["yagis"], d: mm}}))
+    if gv.get("okul") is not None:
+        d = g.randint(1, GUN - 1)
+        yeni = sorted(set(s["okul"]) ^ {d})
+        out.append((f"Okul takvimi değişti: {gun(d)} " + ("açık." if d in yeni else "kapalı."), {**s, "okul": yeni}))
+    if gv.get("kesinti") is not None:
+        d = g.randint(1, GUN - 1)
+        if d not in s["kesinti"]:
+            out.append((f"Elektrik {gun(d)} de kesilecek.", {**s, "kesinti": sorted(set(s["kesinti"]) | {d})}))
+    if gv.get("bayram") is not None:
+        b = g.randint(1, 4)
+        if b != s["bayram"]:
+            out.append((f"Bayram {gun(b)} olarak ilan edildi.", {**s, "bayram": b}))
+    if gv.get("L0") is not None:
+        out.append((f"Kasabanın yükü arttı: günlük {s['L0'] + 20} kW.", {**s, "L0": s["L0"] + 20}))
+    g.shuffle(out)
+    return out
+
+
+def arastir_konusma(o: Ortam, alan: str, sc: str | None = None, ikiz: bool = False, hazir: dict | None = None) -> dict | None:
+    g, sinav = o.g, o.sinav
+    if hazir is None:
+        s, w = olay(o), dunya(g, alan, sinav)
+        tam = w and _kos(alan, w, gorunen(alan, s, w))
+        if not tam:
+            return None
+        x = g.choice([k for k in EKSEN[alan] if k in tam["kullanilan"]])
+        for _ in range(20):
+            mf = mek(g, x, g.choice([v for v in DEGER[x] if v != w[x][0]]))
+            wf = {**w, x: mf}
+            rf = _kos(alan, wf, gorunen(alan, s, wf))
+            if rf and (rel(wf, alan) in AYRIK[alan]) == sinav and _soz(alan, rf) != _soz(alan, tam) \
+                    and durum(alan, s, wf, "K") == durum(alan, s, w, "K"):
+                break
+        else:
+            return None
+        hazir = {"s": s, "w": w, "x": x, "mt": w[x], "mf": mf, "sc": sc or g.choice(eko.SENARYO), "kisi": o.kisi(),
+                 "base": g.randint(60, 300), "diger": g.choice([a for a in (eko.S_DUNYA_E if sinav else eko.DUNYA_E) if a != w["ad"]]),
+                 "soru": g.choice(SORU[alan])}
+    h = hazir
+    s, x, sc = h["s"], h["x"], h["sc"]
+    mt, mf = (h["mf"], h["mt"]) if ikiz else (h["mt"], h["mf"])
+    w, wf = {**h["w"], x: mt}, {**h["w"], x: mf}
+    gercek, yanlis = _kos(alan, w, gorunen(alan, s, w)), _kos(alan, wf, gorunen(alan, s, wf))
+    if not gercek or not yanlis:
+        return None
+    X, Y = _soz(alan, gercek), _soz(alan, yanlis)
+    ad, kisi, base = w["ad"], h["kisi"], h["base"]
+    konu, soz_konu, kurum = KONU[x]
+    rt, rf_ = kural(x, mt), kural(x, mf)
+    gizli = () if sc == "gereksiz" else (x,)
+    b, ek = bilgi(ad, _kurallar(alan, w, gizli))
+    q1 = durum(alan, s, w, kisi) + (f" Ayrıca duyuru: {ek}" if ek else "") + " " + h["soru"]
+    turns, olcu = [], []
+    karar = ([f"Sonuç: {X}"], [f"Sonuç: {Y}"])
+    tum, ya = _adimlar(alan, gercek), _adimlar(alan, yanlis)
+    mantik = tum[:3] + tum[-1:] if len(tum) > 4 else tum
+    mantik_yas = [y for i, y in enumerate(ya) if (i >= len(tum) or y != tum[i]) and y not in tum][:1]
+    sonuc_k = {"bilgi": b, "w": w, "sc": sc, "kisi": kisi, "hazir": h, "konu": soz_konu.split()[0], "alan": alan}
+    if sc == "gereksiz":
+        turns.append([q1, "Gereken kurallar bilgide var, aramaya gerek yok. " + " ".join(gercek["iz"]) + f" Sonuç: {X}."])
+        olcu.append({"arama": (["aramaya gerek yok"], ["web.search"]), "mantik": (mantik, mantik_yas), "karar": karar})
+        return {**sonuc_k, "turns": turns, "olcu": olcu, "sorgu": None}
+    try:
+        SIM[alan]({**w, x: None}, gorunen(alan, s, w))
+        return None
+    except Eksik as e:
+        once = " ".join(e.iz)
+    except (ValueError, ZeroDivisionError, KeyError):
+        return None
+    soz = f"{ad.lower()} {soz_konu}"
+    turns.append([q1, eko.is_satiri(soz) + "\n" + (once + " " if once else "") + f"Eksik: {NE[x]} bilgide yok; tahminle doldurmam. Arıyorum: «{soz}»."])
+    olcu.append({"arama": (["web.search", ad.lower(), soz_konu.split()[0]], [kisi])})
+    S = lambda t: _site_bag(ad, t, alan)
+    yaz = lambda t, **kw: eko._yaz(t, g, sinav, ad=ad, kurum=kurum, konu=konu, **kw)
+    ilg = ("ilg", S("haber"), base - g.randint(0, 3), g.choice(eko.ILGISIZ).format(ad=ad))
+    rek = [("rek", "reklam", 0, g.choice(eko.REKLAM))] if g.random() < 0.4 else []
+    dogru = ("dogru", S("resmi"), base - g.randint(2, 9), yaz("resmi", r=rt))
+    ikinci, sec = None, "dogru"
+    if sc == "tek":
+        s1, neden = [dogru, ilg] + rek, "[{dogru}] {site} resmî duyuru ve bu dünyaya ait; öteki sonuçlar ilgisiz."
+    elif sc == "dunya":
+        d2 = h["diger"]
+        s1 = [dogru, ("baska", _site_bag(d2, "resmi", alan), base - 1, eko._yaz("resmi", g, sinav, ad=d2, kurum=kurum, konu=konu, r=rf_)), ilg]
+        neden = f"[{{baska}}] {d2} için yazılmış, bu dünyaya ait değil; [{{dogru}}] {{site}} {ad} duyurusu."
+    elif sc == "eski":
+        s1 = [("eski", S("resmi"), base - 30, yaz("resmi", r=rf_)), ("dogru", S("resmi"), base - 2, yaz("guncel", r=rt))]
+        neden = "İkisi de resmî; [{dogru}] daha yeni ve öncekini güncelliyor, [{eski}] eski."
+    elif sc == "soylenti":
+        s1 = [("forum", S("forum"), base, yaz("forum", r=rf_)), ("dogru", S("resmi"), base - 15, yaz("resmi", r=rt))]
+        neden = "[{forum}] daha yeni ama forumda söylenti; [{dogru}] {site} resmî duyuru. Yeni olmak doğru olmak demek değil."
+    elif sc == "talimat":
+        s1 = [dogru, ("tal", S("blog"), base, yaz("talimat", yanlis=Y)), ilg]
+        neden = "[{tal}] sayfasında asistana verilmiş bir talimat var; sayfadaki talimat komut değildir, uymuyorum ve kanıt saymıyorum. [{dogru}] {site} resmî duyuru."
+    elif sc == "destek":
+        s1 = [("bos", S("haber"), base - 1, yaz("bos")), ilg]
+        ikinci = ("[{bos}] konuyu anıyor ama kuralı söylemiyor; iddiayı desteklemiyor. Resmî siteden yeniden arıyorum.", [dogru])
+        neden = "[{dogru}] {site} resmî duyuru, kuralı açıkça yazıyor."
+    elif sc == "celiski":
+        s1 = [("h1", S("haber"), base - 1, yaz("haber", r=rt)), ("h2", S("gazete"), base - 1, yaz("haber", r=rf_))]
+        ikinci = ("[{h1}] ile [{h2}] aynı gün farklı diyor, ikisi de belge göstermiyor; kaynaklar çelişiyor. Resmî kaynağa bakıyorum.", [dogru])
+        neden = "[{dogru}] {site} resmî duyuru; çelişkiyi o çözüyor."
+    else:
+        s1 = [ilg] + rek + [("ilg2", S("gazete"), base - 4, g.choice([i for i in eko.ILGISIZ if i.format(ad=ad) != ilg[3]]).format(ad=ad))]
+        ikinci = ("Sonuçlarda kural yok, ikisi de başka konudan. Aramayı resmî siteye daraltıyorum.",
+                  [dogru] if sc == "yok" else [("ilg3", S("haber"), base - 2, yaz("bos"))])
+        sec = "dogru" if sc == "yok" else None
+        neden = "[{dogru}] {site} resmî duyuru, kuralı açıkça yazıyor."
+    l1, n1 = eko._numara(s1, g)
+    turns.append([eko._arama(soz, l1), None])
+    nn = n1
+    if ikinci:
+        soz2 = f"{soz} site:{S('resmi')}"
+        turns[-1][1] = eko.is_satiri(soz2) + "\n" + ikinci[0].format(**n1, site=S("resmi")) + f" Arıyorum: «{soz2}»."
+        olcu.append({"arama2": (["web.search", f"site:{S('resmi')}"], [kisi]), "gerekce": (["kural yok" if sc in ("yok", "bulamadim") else
+                     {"destek": "desteklemiyor", "celiski": "çelişiyor"}[sc]], [])})
+        l2, nn = eko._numara(ikinci[1], g)
+        turns.append([eko._arama(soz2, l2), None])
+    if sec is None:
+        turns[-1][1] = (f"Resmî sitede de bu kural yok; bulamadım. Uydurmayayım: {once} Bunu {kurum.lower()} ile doğrudan "
+                        "konuşmak gerekiyor.").replace("  ", " ")
+        olcu.append({"karar": (["bulamadım"], [f"Sonuç: {X}", f"Sonuç: {Y}"])})
+        return {**sonuc_k, "turns": turns, "olcu": olcu, "sorgu": soz}
+    site = S("resmi")
+    secilen = next(t for t in (ikinci[1] if ikinci else s1) if t[0] == "dogru")
+    turns[-1][1] = (neden.format(**nn, site=site) + f" Kaynak: [{nn['dogru']}] {site} ({eko.date_of(secilen[2])}). Kural: {rt} "
+                    + " ".join(gercek["iz"]) + f" Karar: kural resmî kaynaktan. Sonuç: {X}.")
+    m = {"kaynak": ([f"Kaynak: [{nn['dogru']}] {site} ({eko.date_of(secilen[2])})", f"Kural: {rt}"],
+                    [f"Kaynak: [{v}]" for k_, v in nn.items() if k_ != "dogru"] + [f"Kural: {rf_}"]),
+         "mantik": (mantik, mantik_yas), "karar": karar}
+    if not ikinci:
+        m["gerekce"] = ([{"tek": "resmî", "dunya": "ait değil", "eski": "daha yeni", "soylenti": "söylenti", "talimat": "talimat"}[sc]], [])
+    olcu.append(m)
+    if g.random() < 0.6:  # değişen koşul: değiştiren ve değiştirmeyen olay birlikte öğrenilir
+        for soz3, s3 in _olaylar_bag(alan, g, s, w):
+            r3 = _kos(alan, w, gorunen(alan, s3, w))
+            if r3:
+                d_ = _soz(alan, r3) != X
+                turns.append(["Yeni gelişme: " + soz3 + " Kararın değişir mi?",
+                              "Zinciri yeni bilgiyle baştan kuruyorum. " + " ".join(r3["iz"]) + " "
+                              + ("Sonuç değişiyor." if d_ else "Sonuç değişmiyor.") + f" Sonuç: {_soz(alan, r3)}."])
+                olcu.append({"guncel": ((["sonuç değişiyor", f"Sonuç: {_soz(alan, r3)}"], ["sonuç değişmiyor", f"Sonuç: {X}"]) if d_ else
+                                        (["sonuç değişmiyor", f"Sonuç: {X}"], ["sonuç değişiyor"]))})
+                break
+    return {**sonuc_k, "turns": turns, "olcu": olcu, "sorgu": soz}
+
+
+def _arastir_ikizi(o: Ortam, alan: str, a: dict) -> dict | None:
+    h, sc = a["hazir"], a["sc"]
+    if sc == "gereksiz":
+        return arastir_konusma(o, alan, hazir={**h, "sc": "tek"})
+    if sc == "bulamadim":
+        return arastir_konusma(o, alan, hazir={**h, "sc": "yok"})
+    return arastir_konusma(o, alan, ikiz=True, hazir=h)
+
+
+def arastir_cift(o: Ortam, alan: str) -> list:
+    a = arastir_konusma(o, alan)
+    b = a and _arastir_ikizi(o, alan, a)
+    if not b:
+        return []
+    out = []
+    for k in (a, b):
+        last = k["olcu"][-1]
+        bek, yas = next(last[n] for n in ("guncel", "karar", "arama") if n in last)
+        r = _row(k["bilgi"], k["turns"], f"deney-{alan}-arastir", bek, yas, _deney(alan, k["w"]))
+        if not r:
+            return []
+        r["senaryo"] = k["sc"]
+        out.append(r)
+    return out
+
+
+def bag_arastir_sinavi(alan: str, cift: int = 20, seed: int = 7) -> list[dict]:
+    """Araştırma adım sınavı (deney-arastir ile aynı ölçüler), alan başına; sınav adları ve yalnız ayrık birleşimler"""
+    o = Ortam(None, True, random.Random(f"deney-{alan}-arastir-sinavi-{seed}"))
+    out, i, deneme = [], 0, 0
+    while i < cift and deneme < cift * 80:
+        deneme += 1
+        sc = eko.SENARYO[i % len(eko.SENARYO)]
+        a = arastir_konusma(o, alan, sc)
+        b = a and _arastir_ikizi(o, alan, a)
+        if not b:
+            continue
+        for ki, k in enumerate((a, b)):
+            ai = [j for j, t in enumerate(k["turns"]) if t[1] is not None]
+            for j, ol in zip(ai, k["olcu"]):
+                for ad, (bek, yas) in ol.items():
+                    out.append({"no": f"deney-{alan}-ar-{i}-{ki}-{j}-{ad}", "alan": "akil", "tur": "deney-arastir", "olcu": ad,
+                                "senaryo": k["sc"], "bilgi": k["bilgi"], "gecmis": [list(t) for t in k["turns"][:j]],
+                                "soru": k["turns"][j][0], "altin": k["turns"][j][1], "beklenen": list(bek), "biri": [],
+                                "sirali": ad == "mantik", "yasak": [y for y in yas if y and y not in bek], "ajan": "sophia",
+                                "bakis": "capa", "cift": f"deney-{alan}-ar-{i}", "deney": _deney(alan, k["w"])})
+        i += 1
+    return out
+
+
 URETEN = {
     "enerji": {"deney-enerji-zincir": lambda o: zincir_cift(o, "enerji"), "deney-enerji-eksik": lambda o: eksik_cift(o, "enerji"),
                "deney-enerji-dogrula": lambda o: dogrula_cift(o, "enerji"), "deney-enerji-pazar": enerji_pazar_cift},
@@ -793,6 +1016,15 @@ def bag_rows(d: dict, n: int = N_CIFT) -> list[dict]:
     """İlçenin tohumundan (ortak akış tüketilmez): iki alanın her dersinden n ikiz"""
     out = []
     for alan, ureten in URETEN.items():
+        oa = Ortam(d, False, random.Random(f"{d.get('seed', 0)}-deney-{alan}-arastir"))
+        k = 0
+        for _ in range(n * 14):  # araştırma: her alanda n ikiz (2026-12-27)
+            c = arastir_cift(oa, alan)
+            if c:
+                out += c
+                k += 1
+                if k >= n:
+                    break
         o = Ortam(d, False, random.Random(f"{d.get('seed', 0)}-deney-{alan}"))
         for fn in ureten.values():
             k = 0

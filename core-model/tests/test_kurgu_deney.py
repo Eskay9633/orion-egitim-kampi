@@ -688,3 +688,29 @@ def test_bag_dogrula_yanlis_hesabi_ayirir():
             x = r["isaret"][-1]
             assert score(it, f"Hesap tutuyor. {x}") == 0.0
             assert score(it, r["turns"][-1][1]) == 1.0
+
+
+def test_bag_arastir_dersi_ve_sinavi():
+    """Enerji ve okulda araştırma (2026-12-27): eksik kural aranır, sayfalar tartılır, kaynak site+tarih+kural, sıralı mantık;
+    sınav ayrık birleşimlerle, altın tam, kimlik tekil; kapalı döngü iki alanda da koşar."""
+    import random as _r
+    from orion_core import kurgu_deney_bag as B
+    from orion_core.kurgu_deney import Ortam, arastir_kapali
+    for alan in ("enerji", "okul"):
+        ex = B.bag_arastir_sinavi(alan, 20, 7)
+        assert len(ex) > 150 and all(score(i, i["altin"]) == 1 for i in ex)
+        assert len({i["no"] for i in ex}) == len(ex)
+        assert all(tuple(i["deney"].split("/")[1:]) in B.AYRIK[alan] for i in ex)
+        assert {"arama", "arama2", "kaynak", "mantik", "karar", "gerekce", "guncel"} <= {i["olcu"] for i in ex}
+        for i in ex:
+            if i["olcu"] == "kaynak":  # yalnız numara yazan cevap tam almaz
+                m = re.search(r"Kaynak: \[\d+\][^)]*\)", i["altin"])
+                assert score(i, i["altin"].replace(m.group(0), m.group(0).split(" ")[0] + " " + m.group(0).split(" ")[1])) < 1
+            if i["olcu"] == "mantik" and len(i["beklenen"]) > 2 and len(set(i["beklenen"])) == len(i["beklenen"]):
+                assert score(i, " ".join(reversed(i["beklenen"])) + " " + i["altin"].split("Sonuç:")[-1]) < 1
+        assert arastir_kapali(lambda it: "", 4, 7, alan)["_ozet"]["tamam"]
+        o = Ortam(None, False, _r.Random(3))
+        rows = [r for _ in range(40) for r in B.arastir_cift(o, alan)]
+        assert rows and all(r["kind"] == f"deney-{alan}-arastir" for r in rows)
+        assert all(tuple(r["deney"].split("/")[1:]) not in B.AYRIK[alan] for r in rows)
+        assert any("komut değildir" in r["turns"][-1][1] or "komut değildir" in str(r["turns"]) for r in rows)

@@ -1323,6 +1323,9 @@ def arastir_kapali(cevapla, cift: int = 10, seed: int = 7, alan: str = "ulasim")
     from .sinav_salonu import score
     if alan == "eko":
         from .kurgu_deney_eko import arastir_konusma as konusma
+    elif alan in ("enerji", "okul"):  # 2026-12-27
+        from .kurgu_deney_bag import arastir_konusma as _bk
+        konusma = lambda o_, sc_: _bk(o_, alan, sc_)
     else:
         konusma = arastir_konusma
     o = Ortam(None, True, random.Random(f"deney-arastir-kapali-{seed}" + ("" if alan == "ulasim" else f"-{alan}")))
