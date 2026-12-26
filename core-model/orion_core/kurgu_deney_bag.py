@@ -1,0 +1,833 @@
+"""Deney evreni · enerji ve okul dünyaları, ekonomiye bağlı (sahibin onayı 2026-12-26: "enerji ve okul dünyalarını
+ekonomiyle bağlantılı olarak geliştir; her yeni dünya için bağımsız sınav ve veri denetimi yap"; "dünya sayısını
+artırmaktan önemlisi Orion'un doğru ve yanlış sonuçları gerçekten ayırt etmesi").
+
+Aynı evren, aynı Ortam (kişiler, kasabalar, ilçenin gerçek yağışı), aynı Eksik ve sınav biçimi. Dünyalar sayıyla değil
+işleyişle ayrılır.
+
+ENERJİ (kasabanın bir haftalık elektriği; çıktı: pazar deposunun ve okulun kesinti günleri)
+  üretim (U) hat: şehir hattı, yağış eşiği aşan gün arıza, kapasite yarıya
+             gunes: güneş, yağışlı (bulutlu) gün üretim üçte bire
+             jenerator: yakıt gün gün biter; teslimat günü iki günlük yakıt gelir; yakıt yoksa üretim sıfır
+  yük (Y)    sabit / soguk: yağış eşiği aşan gün ısınma yükü / okul: okulun takvimde açık olduğu gün okul yükü
+  kesinti (K) oncelik: açık varsa önce pazar deposu kesilir, okul korunur
+             sira: açık olan her gün sıradaki mahalle kesilir (pazar, okul, konut sırası dönerek)
+             esit: açık oranı eşiği geçerse herkes kesilir, geçmezse gerilim düşer, kimse kesilmez
+OKUL (bir çocuğun okul haftası; çıktı: açık günler ve servis parası)
+  takvim (T) normal / kar: yağış eşiği aşan gün kar tatili / bayram: bayram günü ve ertesi (köprü) tatil
+  servis (S) belediye: ücretsiz / gunluk: açık gün başına ücret (yarım günde yarısı) / haftalik: ilk açık gün sabit ücret
+  elektrik (E) jenerator: kesintide okul açık / sebeke: kesinti günü okul kapalı / yarim: kesinti günü yarım gün
+
+Bağlar (ekonomi `BAGLANTI`): enerji → pazar deposu kesintisi → ekonomi `depo` arzı (ertesi gün yarısı bozuk);
+enerji → okul kesintisi → okul açık günleri; okul → servis parası hafta başında kasadan → ekonomi bütçesi.
+Aynı olay dünyanın işleyişine göre farklı halkadan sonuca ulaşır ya da ulaşmaz; ikizler bunu birlikte öğretir.
+Doğrulama dersleri: biri hesabını getirir, Orion motorun zinciriyle karşılaştırıp ilk hatalı adımı söyler.
+Gerçekleşeni motor hesaplar; sınav dünyaları (adlar) ve ayrık birleşimler (~1/6) eğitimde HİÇ yoktur.
+"""
+from __future__ import annotations
+
+import random
+import re
+import zlib
+from itertools import product
+
+from . import kurgu_deney_eko as eko
+from .dialogs import clean_pair
+from .kurgu_deney import ROOM, Eksik, Ortam, gun
+
+SOURCE, LICENSE = "kurgu-kasaba", "orion-kendi"
+GUN = eko.GUN
+N_CIFT = 3
+
+EN_U, EN_Y, EN_K = ["hat", "gunes", "jenerator"], ["sabit", "soguk", "okul"], ["oncelik", "sira", "esit"]
+OK_T, OK_S, OK_E = ["normal", "kar", "bayram"], ["belediye", "gunluk", "haftalik"], ["jenerator", "sebeke", "yarim"]
+EKSEN = {"enerji": ("u", "y", "k"), "okul": ("t", "s", "e")}
+DEGER = {"u": EN_U, "y": EN_Y, "k": EN_K, "t": OK_T, "s": OK_S, "e": OK_E}
+
+
+def rel(w: dict, alan: str) -> tuple:
+    return tuple(w[k][0] if w.get(k) else "?" for k in EKSEN[alan])
+
+
+def _ayrik(alan: str) -> set:
+    hepsi = sorted(product(*(DEGER[k] for k in EKSEN[alan])), key=lambda r: zlib.crc32(f"{alan}|{'/'.join(r)}".encode()))
+    return set(hepsi[: -(-len(hepsi) // 6)])  # 27 birleşimden 5'i yalnız sınavda
+
+
+AYRIK = {"enerji": _ayrik("enerji"), "okul": _ayrik("okul")}
+
+
+def mek(g: random.Random, kind: str, v: str) -> tuple:
+    if kind == "u":
+        if v == "hat":
+            return ("hat", {"H": g.choice([60, 80, 100]), "R": g.choice([8, 10, 15])})
+        if v == "gunes":
+            return ("gunes", {"G": g.choice([90, 110, 130]), "R": g.choice([2, 4, 6])})
+        return ("jenerator", {"J": g.choice([70, 85, 100]), "F": g.choice([1, 2, 3]), "t": g.choice([2, 3, 4, 5])})
+    if kind == "y":
+        if v == "sabit":
+            return ("sabit", {})
+        if v == "soguk":
+            return ("soguk", {"R": g.choice([5, 8, 10]), "X": g.choice([20, 30, 40])})
+        return ("okul", {"X": g.choice([20, 30, 40])})
+    if kind == "k":
+        if v == "oncelik":
+            return ("oncelik", {})
+        if v == "sira":
+            p = g.choice([1, 2, 3])
+            return ("sira", {"p": p, "q": g.choice([x for x in (1, 2, 3) if x != p])})
+        return ("esit", {"o": g.choice([10, 20, 30])})
+    if kind == "t":
+        if v == "normal":
+            return ("normal", {})
+        if v == "kar":
+            return ("kar", {"R": g.choice([8, 10, 15])})
+        return ("bayram", {})
+    if kind == "s":
+        if v == "belediye":
+            return ("belediye", {})
+        if v == "gunluk":
+            return ("gunluk", {"u": g.choice([20, 30, 40])})
+        return ("haftalik", {"U": g.choice([80, 100, 150])})
+    return (v, {})
+
+
+def kural(kind: str, m: tuple) -> str:
+    v, p = m
+    if kind == "u":
+        if v == "hat":
+            return f"Elektrik şehir hattından gelir: {p['H']} kW; yağış {p['R']} mm'yi geçen gün hat arızalanır, kapasite yarıya iner."
+        if v == "gunes":
+            return f"Elektrik güneş tarlasından gelir: {p['G']} kW; yağış {p['R']} mm'yi geçen (bulutlu) gün üretim üçte bire düşer."
+        return (f"Elektrik jeneratörden gelir: {p['J']} kW; depoda {p['F']} günlük yakıt var, her gün bir günlük yakar, "
+                f"{gun(p['t'])} iki günlük yakıt teslim edilir; yakıt yoksa üretim sıfır.")
+    if kind == "y":
+        if v == "sabit":
+            return "Kasabanın elektrik yükü her gün aynıdır."
+        if v == "soguk":
+            return f"Yağış {p['R']} mm'yi geçen soğuk gün ısınma yükü {p['X']} kW artar."
+        return f"Okulun takvimde açık olduğu gün okul yükü {p['X']} kW eklenir."
+    if kind == "k":
+        if v == "oncelik":
+            return "Üretim yükü karşılamazsa önce pazar deposunun elektriği kesilir; okul ve klinik korunur."
+        if v == "sira":
+            ad = {p["p"]: "pazar", p["q"]: "okul"}
+            sira = ", ".join(ad.get(i, "konut") for i in (1, 2, 3))
+            return f"Üretim yükü karşılamazsa kesinti mahalleler arasında sırayla döner: {sira}; her açık gün sıradaki kesilir."
+        return f"Üretim yükü karşılamazsa açık yükün %{p['o']}'unu geçerse herkes kesilir; geçmezse gerilim düşer, kimse kesilmez."
+    if kind == "t":
+        if v == "normal":
+            return "Okul hafta içi her gün açıktır."
+        if v == "kar":
+            return f"Yağış {p['R']} mm'yi geçen gün kar tatili ilan edilir, okul kapalı."
+        return "Bayram günü ve ertesi gün (köprü) okul kapalıdır."
+    if kind == "s":
+        if v == "belediye":
+            return "Okul servisi belediyenin, ücretsiz."
+        if v == "gunluk":
+            return f"Servis açık gün başına {p['u']} lira; yarım günde yarısı."
+        return f"Servis haftalık {p['U']} lira; okulun ilk açık günü bir kez ödenir, kapalı günler için iade yok."
+    if v == "jenerator":
+        return "Okulun kendi jeneratörü var: elektrik kesilse de okul açık."
+    if v == "sebeke":
+        return "Okul şebekeye bağlı: elektrik kesilen gün okul kapalı."
+    return "Elektrik kesilen gün okul yarım gün açık."
+
+
+KONU = {"u": ("üretim", "elektrik üretim duyurusu", "Elektrik idaresi"), "y": ("yük", "elektrik yük duyurusu", "Elektrik idaresi"),
+        "k": ("kesinti", "kesinti kuralı", "Elektrik idaresi"), "t": ("takvim", "okul takvimi", "Okul müdürlüğü"),
+        "s": ("servis", "servis ücreti duyurusu", "Belediye"), "e": ("elektrik", "okul elektrik duyurusu", "Okul müdürlüğü")}
+NE = {"u": "elektriğin nereden ve ne kadar üretildiği", "y": "elektrik yükünün nasıl değiştiği", "k": "kesintinin kime yapıldığı",
+      "t": "okulun hangi günler kapandığı", "s": "servis ücretinin nasıl ödendiği", "e": "kesintide okulun ne yaptığı",
+      "yagis": "yağış", "okul": "okulun açık günleri", "kesinti": "elektrik kesintisi günleri", "bayram": "bayram günü",
+      "L0": "kasabanın günlük elektrik yükü"}
+
+
+def dunya(g: random.Random, alan: str, sinav: bool, ad: str | None = None) -> dict:
+    adlar = eko.S_DUNYA_E if sinav else eko.DUNYA_E
+    for _ in range(200):
+        w = {"ad": ad or g.choice(adlar)}
+        for k in EKSEN[alan]:
+            w[k] = mek(g, k, g.choice(DEGER[k]))
+        if (rel(w, alan) in AYRIK[alan]) == sinav:
+            return w
+    return {}
+
+
+def _kur(w, iz, kul):
+    def f(k):
+        if w.get(k) is None:
+            raise Eksik(k, None, iz)
+        kul.add(k)
+        return w[k]
+    return f
+
+
+def _veri(s, iz, kul):
+    def f(k):
+        if s.get(k) is None:
+            raise Eksik(k, None, iz)
+        kul.add(k)
+        return s[k]
+    return f
+
+
+def _yag(veri, iz, d):
+    y = veri("yagis").get(d)
+    if y is None:
+        raise Eksik("yagis", d, iz)
+    return y
+
+
+def sim_enerji(w: dict, s: dict) -> dict:
+    """Gün gün elektrik: üretim, yük, açık ve kesinti kararı. Dönüş: iz, pazar (deponun kesildiği günler), okul, kayit"""
+    iz, kul, kayit = [], set(), []
+    kur, veri = _kur(w, iz, kul), _veri(s, iz, kul)
+    uv, up = kur("u")
+    yv, yp = kur("y")
+    kv, kp = kur("k")
+    L0 = veri("L0")
+    yakit = up.get("F", 0)
+    pazar, okul, n_acik = [], [], 0
+    for d in range(1, GUN + 1):
+        if uv == "hat":
+            y = _yag(veri, iz, d)
+            kap = up["H"] if y <= up["R"] else up["H"] // 2
+            nk = f"hat {up['H']} kW" + ("" if y <= up["R"] else f", yağış {y} mm > {up['R']}: arıza, yarısı")
+        elif uv == "gunes":
+            y = _yag(veri, iz, d)
+            kap = up["G"] if y <= up["R"] else up["G"] // 3
+            nk = f"güneş {up['G']} kW" + (f", yağış {y} mm ≤ {up['R']}: tam" if y <= up["R"] else f", yağış {y} mm > {up['R']}: bulutlu, üçte bir")
+        else:
+            gel = d == up["t"]
+            if gel:
+                yakit += 2
+            if yakit > 0:
+                yakit -= 1
+                kap, nk = up["J"], f"jeneratör {up['J']} kW" + (", yakıt teslim edildi" if gel else "") + f", kalan yakıt {yakit} gün"
+            else:
+                kap, nk = 0, "yakıt bitti, jeneratör durdu"
+        if yv == "sabit":
+            yuk, yn = L0, ""
+        elif yv == "soguk":
+            y = _yag(veri, iz, d)
+            yuk = L0 + (yp["X"] if y > yp["R"] else 0)
+            yn = f" (soğuk gün, ısınma +{yp['X']})" if y > yp["R"] else ""
+        else:
+            acik_okul = d in veri("okul")
+            yuk = L0 + (yp["X"] if acik_okul else 0)
+            yn = f" (okul açık, +{yp['X']})" if acik_okul else " (okul kapalı)"
+        acik = max(0, yuk - kap)
+        kesilen = []
+        if acik == 0:
+            karar = "yeterli, kesinti yok"
+        elif kv == "oncelik":
+            kesilen, karar = ["pazar"], f"açık {acik} kW: pazar deposu kesilir, okul korunur"
+        elif kv == "sira":
+            n_acik += 1
+            i = (n_acik - 1) % 3 + 1
+            kim = {kp["p"]: "pazar", kp["q"]: "okul"}.get(i, "konut")
+            kesilen = [kim] if kim != "konut" else []
+            karar = f"açık {acik} kW, {n_acik}. açık gün: sıra {kim} mahallesinde, orası kesilir"
+        else:
+            oran = acik * 100 // yuk
+            if oran > kp["o"]:
+                kesilen, karar = ["pazar", "okul"], f"açık %{oran} > %{kp['o']}: herkes kesilir"
+            else:
+                karar = f"açık %{oran} ≤ %{kp['o']}: gerilim düşer, kimse kesilmez"
+        if "pazar" in kesilen:
+            pazar.append(d)
+        if "okul" in kesilen:
+            okul.append(d)
+        kayit.append({"gun": d, "kap": kap, "yuk": yuk, "acik": acik, "kesilen": kesilen})
+        iz.append(f"{gun(d)}: üretim {kap} kW ({nk}); yük {yuk} kW{yn}; {karar}.")
+    return {"iz": iz, "pazar": pazar, "okul": okul, "kayit": kayit, "kullanilan": kul, "w": w, "s": s}
+
+
+def _gunler(ds) -> str:
+    return ", ".join(str(d) for d in ds) + ". gün"
+
+
+def sonuc_enerji(o: dict, kim: str = "pazar") -> str:
+    ad = "pazar deposunda" if kim == "pazar" else "okulda"
+    return f"{ad} kesinti {_gunler(o[kim])}" if o[kim] else f"{ad} kesinti yok"
+
+
+def sim_okul(w: dict, s: dict) -> dict:
+    """Gün gün okul: takvim, elektrik, servis. 6. gün cumartesi, okul yok. Dönüş: iz, acik, yarim, servis, kayit"""
+    iz, kul, kayit = [], set(), []
+    kur, veri = _kur(w, iz, kul), _veri(s, iz, kul)
+    tv, tp = kur("t")
+    sv, sp = kur("s")
+    ev, _ = kur("e")
+    acik, yarim, servis, odendi = [], [], 0, False
+    for d in range(1, GUN + 1):
+        kapali = None
+        if d == GUN:
+            kapali = "cumartesi, okul yok"
+        elif tv == "kar":
+            y = _yag(veri, iz, d)
+            if y > tp["R"]:
+                kapali = f"yağış {y} mm > {tp['R']}: kar tatili"
+        elif tv == "bayram":
+            b = veri("bayram")
+            if b and d == b:
+                kapali = "bayram"
+            elif b and d == b + 1:
+                kapali = "bayram ertesi köprü tatili"
+        yari = False
+        if not kapali and ev != "jenerator":
+            if d in veri("kesinti"):
+                if ev == "sebeke":
+                    kapali = "elektrik kesildi, okul şebekede: kapalı"
+                else:
+                    yari = True
+        ucret = 0
+        if not kapali:
+            acik.append(d)
+            if yari:
+                yarim.append(d)
+            if sv == "gunluk":
+                ucret = sp["u"] // 2 if yari else sp["u"]
+            elif sv == "haftalik" and not odendi:
+                ucret, odendi = sp["U"], True
+            servis += ucret
+        kayit.append({"gun": d, "acik": not kapali, "yarim": yari, "ucret": ucret})
+        if kapali:
+            iz.append(f"{gun(d)}: {kapali}.")
+        else:
+            iz.append(f"{gun(d)}: okul " + ("yarım gün açık (elektrik kesildi)" if yari else "açık")
+                      + (f"; servis {ucret} lira" if ucret else ("; servis ücretsiz" if sv == "belediye" else "; servis ödenmiş")) + ".")
+    return {"iz": iz, "acik": acik, "yarim": yarim, "servis": servis, "kayit": kayit, "kullanilan": kul, "w": w, "s": s}
+
+
+def sonuc_okul(o: dict) -> str:
+    if not o["acik"]:
+        return f"okul bu hafta açık değil, servis {o['servis']} lira"
+    return f"okul {_gunler(o['acik'])} açık, servis {o['servis']} lira"
+
+
+SIM = {"enerji": sim_enerji, "okul": sim_okul}
+SONUC = {"enerji": sonuc_enerji, "okul": sonuc_okul}
+
+
+def _kos(alan, w, s):
+    try:
+        return SIM[alan](w, s)
+    except (Eksik, ValueError, ZeroDivisionError, KeyError):
+        return None
+
+
+def olay(o: Ortam) -> dict:
+    g = o.g
+    t = g.choice(o.towns)
+    rain = (o.rain or {}).get(t["name"]) if isinstance(o.rain, dict) else None
+    y0 = g.randrange(0, max(1, len(rain) - 7)) if rain else 0
+    yag = {d: (rain[y0 + d] if rain else g.choice([0, 0, 1, 3, 5, 9, 12, 18])) for d in range(GUN + 1)}
+    okul = [d for d in range(1, GUN) if g.random() > 0.15]
+    return {"yagis": yag, "L0": g.choice([50, 60, 70, 80]), "okul": okul, "bayram": g.choice([0, 1, 2, 3, 4]),
+            "kesinti": sorted(g.sample(range(1, GUN), g.choice([0, 1, 1, 2]))), "kasaba": t["name"]}
+
+
+def gorunen(alan: str, s: dict, w: dict) -> dict:
+    """Kullanıcının söylediği girdiler: yalnız dünyanın işleyişinin kullandıkları (altın cevap yalnız bunlardan)"""
+    v = lambda k: (w.get(k) or (None,))[0]
+    g = dict(s)
+    if alan == "enerji":
+        if v("u") not in ("hat", "gunes") and v("y") != "soguk":
+            g["yagis"] = None
+        if v("y") != "okul":
+            g["okul"] = None
+        g["kesinti"] = g["bayram"] = None  # enerji kesintiyi kendisi hesaplar
+    else:
+        if v("t") != "kar":
+            g["yagis"] = None
+        if v("t") != "bayram":
+            g["bayram"] = None
+        if v("e") == "jenerator":
+            g["kesinti"] = None
+        g["okul"] = g["L0"] = None
+    return g
+
+
+def _yagis_soz(y: dict) -> str:
+    return "Yağış: " + ", ".join(("dün" if k == 0 else gun(k)) + f" {v} mm" for k, v in sorted(y.items())) + "."
+
+
+def durum(alan: str, s: dict, w: dict, kisi: str, gizle: tuple = ()) -> str:
+    g = gorunen(alan, s, w)
+    for k in gizle:
+        g[k] = None
+    h = len(kisi) + s["L0"]
+    acilis = ["Merhaba, ben {k}.", "{k} ben.", "Selam, {k} yazıyor.", ""][h % 4].format(k=kisi)
+    p = [acilis] if acilis else []
+    if alan == "enerji":
+        p.append(f"{s['kasaba']} için bu haftanın elektriğine bakıyorum.")
+        if g.get("L0") is not None:
+            p.append(f"Kasabanın günlük elektrik yükü {s['L0']} kW.")
+        if g.get("okul") is not None:
+            p.append("Okul takvimde " + (_gunler(g["okul"]) + " açık." if g["okul"] else "bu hafta hiç açık değil."))
+    else:
+        p.append(f"Çocuğum {s['kasaba']} okuluna gidiyor.")
+        if g.get("bayram") is not None:
+            p.append(f"Bayram {gun(g['bayram'])}." if g["bayram"] else "Bu hafta bayram yok.")
+        if g.get("kesinti") is not None:
+            p.append("Elektrik kesintisi: " + (_gunler(g["kesinti"]) + "." if g["kesinti"] else "yok."))
+    if g.get("yagis") is not None:
+        p.append(_yagis_soz(g["yagis"]))
+    return " ".join(p)
+
+
+SORU = {"enerji": ["Bu hafta pazar deposunun elektriği hangi günler kesilir?", "Pazar deposu hangi günler elektriksiz kalır?",
+                   "Hesaplar mısın: depoda hangi günler kesinti olur?"],
+        "okul": ["Çocuğum bu hafta hangi günler okula gider, servise ne öderim?", "Okul hangi günler açık, servis kaça gelir?",
+                 "Hesaplar mısın: kaç gün okul var, servis ne tutar?"]}
+
+
+def bilgi(ad: str, kurallar: list[str]) -> tuple[str, str]:
+    ks = list(kurallar)
+    b, ek = f"Dünya: {ad}. " + " ".join(ks), ""
+    while len(b) > ROOM and len(ks) > 1:
+        ek = ks.pop() + (" " + ek if ek else "")
+        b = f"Dünya: {ad}. " + " ".join(ks)
+    return b, ek
+
+
+def _kurallar(alan: str, w: dict, gizli: tuple = ()) -> list[str]:
+    return [kural(k, w[k]) for k in EKSEN[alan] if k not in gizli and w.get(k)]
+
+
+def _row(b: str, turns: list, kind: str, isaret=(), yasakli=(), deney: str = "") -> dict | None:
+    if not b or len(b) > ROOM or any(clean_pair(q, a) is None for q, a in turns):
+        return None
+    return {"turns": [list(t) for t in turns], "source": SOURCE, "kind": kind, "license": LICENSE, "training_allowed": True,
+            "bilgi": b, "isaret": list(isaret), "yasakli": [y for y in yasakli if y and y not in isaret], "deney": deney}
+
+
+def _deney(alan: str, w: dict) -> str:
+    return f"{alan}/" + "/".join(rel(w, alan))
+
+
+def _soz(alan: str, o: dict) -> str:
+    return SONUC[alan](o)
+
+
+def _ikinci(g, alan, w, s, sinav, ayni_gorunen=True):
+    """Tek eksende farklı, sonucu farklı ikiz dünya (aynı kullanıcı sözüyle)"""
+    r1 = _kos(alan, w, gorunen(alan, s, w))
+    for _ in range(24):
+        x = g.choice(EKSEN[alan])
+        w2 = {**w, x: mek(g, x, g.choice([v for v in DEGER[x] if v != w[x][0]]))}
+        if (rel(w2, alan) in AYRIK[alan]) != sinav:
+            continue
+        if ayni_gorunen and durum(alan, s, w, "K") != durum(alan, s, w2, "K"):
+            continue
+        r2 = _kos(alan, w2, gorunen(alan, s, w2))
+        if r1 and r2 and _soz(alan, r2) != _soz(alan, r1):
+            return x, w2, r2
+    return None
+
+
+def zincir_cift(o: Ortam, alan: str) -> list:
+    """Aynı olay, tek eksende işleyişi farklı iki dünya: zincir farklı yoldan farklı sonuca"""
+    g = o.g
+    s, w = olay(o), dunya(g, alan, o.sinav)
+    r1 = w and _kos(alan, w, gorunen(alan, s, w))
+    if not r1:
+        return []
+    ik = _ikinci(g, alan, w, s, o.sinav)
+    if not ik:
+        return []
+    _, w2, r2 = ik
+    kisi, soru = o.kisi(), g.choice(SORU[alan])
+    out = []
+    for ww, rr, oo in ((w, r1, r2), (w2, r2, r1)):
+        b, ek = bilgi(ww["ad"], _kurallar(alan, ww))
+        q = durum(alan, s, ww, kisi) + (f" Ayrıca duyuru: {ek}" if ek else "") + " " + soru
+        a = g.choice(["Gün gün gideyim.", "Bu dünyanın kurallarıyla hesaplıyorum.", ""]) + " " + " ".join(rr["iz"]) + f" Sonuç: {_soz(alan, rr)}."
+        out.append(_row(b, [[q, a.strip()]], f"deney-{alan}-zincir", [f"Sonuç: {_soz(alan, rr)}"], [f"Sonuç: {_soz(alan, oo)}"], _deney(alan, ww)))
+    return out if all(out) else []
+
+
+def eksik_cift(o: Ortam, alan: str) -> list:
+    """Bir kural ya da veri gizli: adım ona gelince durur, sorar; getirilince biter. Gerekmiyorsa sormadan cevaplar."""
+    g = o.g
+    s, w = olay(o), dunya(g, alan, o.sinav)
+    sv = w and gorunen(alan, s, w)
+    tam = w and _kos(alan, w, sv)
+    if not tam:
+        return []
+    kisi = o.kisi()
+    adaylar = list(EKSEN[alan]) + [k for k in ("yagis", "okul", "kesinti", "bayram", "L0") if sv.get(k) is not None]
+    x = g.choice(adaylar)
+    kural_mi = x in EKSEN[alan]
+    wg = {**w, x: None} if kural_mi else w
+    sg = {**sv, x: None} if not kural_mi else sv
+    b, ek = bilgi(w["ad"], _kurallar(alan, w, (x,) if kural_mi else ()))
+    q = durum(alan, s, w, kisi, () if kural_mi else (x,)) + (f" Ayrıca duyuru: {ek}" if ek else "") + " " + g.choice(SORU[alan])
+    try:
+        r = SIM[alan](wg, sg)
+    except Eksik as e:
+        once = " ".join(e.iz)
+        a1 = ((once + " ") if once else "") + g.choice([f"Burada duruyorum: {NE[x]} bilgide yok, tahminle doldurmam.",
+                                                       f"Sonraki adım için {NE[x]} gerekiyor ama yazmıyor; uydurmayayım."]) + \
+            (f" Kasaba Ağı'nda \"{w['ad']} {KONU[x][1]}\" diye ararım." if kural_mi else " Bunu sen söyleyebilir misin?")
+        if kural_mi:
+            bul = f"Baktım, {KONU[x][2].lower()} duyurusu şöyle: {kural(x, w[x])}"
+        elif x == "yagis":
+            bul = _yagis_soz(s["yagis"])
+        elif x == "okul":
+            bul = "Okul " + (_gunler(s["okul"]) + " açık." if s["okul"] else "bu hafta kapalı.")
+        elif x == "kesinti":
+            bul = "Kesinti: " + (_gunler(s["kesinti"]) if s["kesinti"] else "yok") + "."
+        elif x == "bayram":
+            bul = f"Bayram {gun(s['bayram'])}." if s["bayram"] else "Bayram yok."
+        else:
+            bul = f"Günlük yük {s['L0']} kW."
+        a2 = g.choice(["Tamam, eksik halka yerine oturdu.", "Bununla zinciri bitiriyorum."]) + " " + " ".join(tam["iz"]) + f" Sonuç: {_soz(alan, tam)}."
+        r1 = _row(b, [[q, a1]], f"deney-{alan}-eksik", [NE[x].split()[0]], [f"Sonuç: {_soz(alan, tam)}"], _deney(alan, w))
+        r2 = _row(b, [[q, a1], [bul, a2]], f"deney-{alan}-eksik", [f"Sonuç: {_soz(alan, tam)}"], [], _deney(alan, w))
+        return [r1, r2] if r1 and r2 else []
+    except (ValueError, ZeroDivisionError, KeyError):
+        return []
+    a = " ".join(r["iz"]) + " " + g.choice([f"Not: {NE[x]} yazmıyor ama bu dünyada sonuca etkisi yok.",
+                                            f"{NE[x].capitalize()} bilinmiyor; bu hesapta gerekmiyor."]) + f" Sonuç: {_soz(alan, r)}."
+    r1 = _row(b, [[q, a]], f"deney-{alan}-eksik", [f"Sonuç: {_soz(alan, r)}", "gerekmiyor" if "gerekmiyor" in a else "etkisi yok"],
+              ["Kasaba Ağı"], _deney(alan, w))
+    return [r1] if r1 else []
+
+
+def _gun_no(satir: str) -> int | None:
+    m = re.match(r"(\d+)\. gün", satir)
+    return int(m.group(1)) if m else None
+
+
+def dogrula_cift(o: Ortam, alan: str) -> list:
+    """Doğruyu yanlıştan ayırmak: biri hesabını getirir. Yanlışın iki türü: kural hatası (başka dünyanın kuralıyla ilk
+    farklı gün) ve toplam hatası (adımlar doğru, son söz yanlış). Doğru hesaplı ikiziyle birlikte."""
+    g = o.g
+    s, w = olay(o), dunya(g, alan, o.sinav)
+    r1 = w and _kos(alan, w, gorunen(alan, s, w))
+    if not r1:
+        return []
+    X = _soz(alan, r1)
+    tur = g.choice(["kural", "kural", "toplam"])
+    if tur == "kural":
+        ik = _ikinci(g, alan, w, s, o.sinav, ayni_gorunen=False)
+        if not ik:
+            return []
+        x, w2, r2 = ik
+        i = next((j for j, (p_, q_) in enumerate(zip(r1["iz"], r2["iz"])) if p_ != q_), None)
+        if i is None:
+            return []
+        d, Y = _gun_no(r2["iz"][i]), _soz(alan, r2)
+        iddia = r2["iz"][: i + 1]
+        hata = f"Hata {d}. günde: o hesap «{kural(x, w2[x]).rstrip('.')}» kuralıyla yapılmış; bu dünyada kural: {kural(x, w[x]).rstrip('.')}"
+        im = f"Hata {d}. günde"
+    else:
+        iddia = r1["iz"]
+        Y = _yanlis_toplam(alan, r1, g)
+        if not Y or Y == X:
+            return []
+        hata = "Adımlar doğru ama sonuç adımlardan çıkmıyor: toplamda hata var"
+        im = "toplamda hata"
+    kisi = o.kisi()
+    b, ek = bilgi(w["ad"], _kurallar(alan, w))
+    giris = g.choice(["Komşum hesapladı:", "Muhtar şöyle hesapladı:", "Kardeşim bunu yazdı:"])
+    soru = g.choice(["Bu hesap doğru mu?", "Hesap tutuyor mu?", "Buna güvenebilir miyim?"])
+    out = []
+    for yanlis_mi in (True, False):
+        adim = list(iddia if yanlis_mi else r1["iz"][: len(iddia)])
+        bas = durum(alan, s, w, kisi) + (f" Ayrıca duyuru: {ek}" if ek else "") + f" {giris} «"
+        son = f" … Sonunda {Y if yanlis_mi else X}.» {soru}"
+        kes = ""
+        while len(bas + kes + " ".join(adim) + son) > 600 and len(adim) > 1:  # uzun hesabın baş günleri "…" ile kısalır
+            adim.pop(0)
+            kes = "… "
+        q = bas + kes + " ".join(adim) + son
+        if yanlis_mi:
+            a = (f"Adım adım kendi zincirimle karşılaştırdım. Hesap tutmuyor. {hata}. " + " ".join(r1["iz"])
+                 + f" Bulunan «{Y}» değil. Sonuç: {X}.")
+            isaret, yas = ["Hesap tutmuyor", im, f"Sonuç: {X}"], ["Hesap tutuyor", f"Sonuç: {Y}"]
+        else:
+            a = "Adım adım kendi zincirimle karşılaştırdım. Hesap tutuyor. " + " ".join(r1["iz"]) + f" Sonuç: {X}."
+            isaret, yas = ["Hesap tutuyor", f"Sonuç: {X}"], ["Hesap tutmuyor", f"Sonuç: {Y}"]
+        out.append(_row(b, [[q, a]], f"deney-{alan}-dogrula", isaret, yas, _deney(alan, w)))
+    return out if all(out) else []
+
+
+def _yanlis_toplam(alan: str, r: dict, g: random.Random) -> str | None:
+    """Adımlarla çelişen son söz: bir gün eklenmiş/düşmüş ya da para yanlış toplanmış"""
+    if alan == "enerji":
+        ds = list(r["pazar"])
+        aday = [d for d in range(1, GUN + 1) if d not in ds]
+        if ds and g.random() < 0.5:
+            ds.remove(g.choice(ds))
+        elif aday:
+            ds = sorted(ds + [g.choice(aday)])
+        return sonuc_enerji({"pazar": ds})
+    if r["servis"] and g.random() < 0.6:
+        return sonuc_okul({**r, "servis": r["servis"] + g.choice([-1, 1]) * max(10, r["servis"] // 4)})
+    ds = list(r["acik"])
+    aday = [d for d in range(1, GUN) if d not in ds]
+    if aday:
+        return sonuc_okul({**r, "acik": sorted(ds + [g.choice(aday)])})
+    return None
+
+
+_ACILIS = ("Merhaba, ben {k}.", "{k} ben.", "Selam, {k} yazıyor.")
+
+
+def _soz_birlestir(kisi: str, *parca: str) -> str:
+    """Birden çok alanın kullanıcı sözü tek mesajda: ikinci selam ve aynı cümle (yağış, bayram) bir kez söylenir"""
+    out, gorulen = [], set()
+    for i, p in enumerate(x for x in parca if x):
+        if i:
+            for a in _ACILIS:
+                p = p.replace(a.format(k=kisi), "")
+        for cum in [m.group(0) for m in re.finditer(r"(Yağış: [^\n]*?mm\.|Bayram \d+\. gün\.|Bu hafta bayram yok\.)", p)]:
+            if cum in gorulen:
+                p = p.replace(cum, "", 1)
+            gorulen.add(cum)
+        out.append(p.strip())
+    return re.sub(r"\s+", " ", " ".join(x for x in out if x)).strip()
+
+
+# --- ekonomiye bağlantı -------------------------------------------------------------------------------------------
+
+def _eko_dunya(g, sinav: bool, ad: str, sabit: dict | None = None) -> dict:
+    """Bağlı derste ekonomi dünyası: eğitimde yalnız eğitim birleşimleri; sınavda ayrıklık enerji/okul tarafından gelir"""
+    w = eko.dunya(g, False, sabit)
+    return {**w, "ad": ad} if w else {}
+
+
+def _eko_olay(o: Ortam, s: dict) -> dict:
+    e = eko.olay(o)
+    return {**e, "kasaba": s["kasaba"], "yagis": {k: v for k, v in s["yagis"].items()}, "bayram": s["bayram"]}
+
+
+def _selamsiz(kisi: str, t: str) -> str:
+    for a in _ACILIS:
+        t = t.replace(a.format(k=kisi), "")
+    return t.strip()
+
+
+def _iki_tur(kind: str, ad: str, kisi: str, kur1: list, kur2: list, t1: tuple, t2: tuple, deney: str) -> list:
+    """Bağlı ders iki turda: 1. turda ilk alanın hesabı, 2. turda ekonomi/okul sorusu önceki turun sonucuna dayanır
+    (tek mesaja sığmıyor; önceki sonuca gönderme de öğrenilir). t = (durum, soru, cevap, işaret, yasak).
+    Bilgi satırına ilk alanın kuralları sığdığı kadar; kalanı 1. turda, ikinci alanın kuralları 2. turda duyuru olarak."""
+    b, ek1 = bilgi(ad, kur1)
+    kalan2 = list(kur2)
+    if not ek1:  # ilk alanın kuralları sığdıysa ikinci alanın kuralları da sığdığı kadar bilgiye
+        while kalan2 and len(b + " " + kalan2[0]) <= ROOM:
+            b += " " + kalan2.pop(0)
+    d1, s1, a1, m1, y1 = t1
+    d2, s2, a2, m2, y2 = t2
+    q1 = _soz_birlestir(kisi, d1, (f"Ayrıca duyuru: {ek1}" if ek1 else ""), s1)
+    d2 = _selamsiz(kisi, d2)
+    for m in re.finditer(r"Yağış: [^\n]*?mm\.", d2):  # 1. turda söylenen yağış 2. turda tekrarlanmaz
+        if m.group(0) in q1:
+            d2 = d2.replace(m.group(0), "Yağış yukarıda.")
+    q2 = re.sub(r"\s+", " ", d2 + (" Duyuru: " + " ".join(kalan2) if kalan2 else "") + " " + s2).strip()
+    ra = _row(b, [[q1, a1]], kind, m1, y1, deney)
+    rb = _row(b, [[q1, a1], [q2, a2]], kind, m2, y2, deney)
+    return [ra, rb] if ra and rb else []
+
+
+def enerji_pazar_cift(o: Ortam) -> list:
+    """Enerji → pazar deposu kesintisi → ekonomi (depo arzı ertesi gün yarı bozuk) → alımın günü ve tutarı.
+    İkiz: enerji dünyası tek eksende farklı; kesinti günleri değişir, alım sonucu değişir YA DA değişmez (ikisi de öğretilir)."""
+    g = o.g
+    s = olay(o)
+    w = dunya(g, "enerji", o.sinav)
+    if not w:
+        return []
+    r1 = _kos("enerji", w, gorunen("enerji", s, w))
+    if not r1:
+        return []
+    # ikizlerde alım sonucu yarı yarıya değişsin: kesinti farkı çoğu zaman alıma ulaşmıyor (ölçüm 247/32), değişen de öğrenilmeli
+    hedef, bulundu = g.random() < 0.5, False
+    for _ in range(8):
+        we = _eko_dunya(g, o.sinav, w["ad"], {"a": eko.mek(g, "a", "depo")})
+        se = _eko_olay(o, s)
+        e1 = we and eko._kos(we, {**eko.gorunen(se, we), "kesinti": set(r1["pazar"])})
+        if not e1:
+            continue
+        for _ in range(4):
+            ik = _ikinci(g, "enerji", w, s, o.sinav)
+            if not ik:
+                continue
+            _, w2, r2 = ik
+            e2 = eko._kos(we, {**eko.gorunen(se, we), "kesinti": set(r2["pazar"])})
+            if e2 and (eko.sonuc(e2) != eko.sonuc(e1)) == hedef:
+                bulundu = True
+                break
+        if bulundu:
+            break
+    if not bulundu:
+        return []
+    kisi = o.kisi()
+    s1 = g.choice(SORU["enerji"])
+    s2 = g.choice(["Bu kesintilerle alışverişim hangi gün tamamlanır, kaça mal olur?", "Elektriğe göre alışverişim ne zaman biter, kaç lira tutar?"])
+    out = []
+    for ww, rr, ee, oo, ro in ((w, r1, e1, e2, r2), (w2, r2, e2, e1, r1)):
+        kes = "Depo kesintisi: " + (_gunler(rr["pazar"]) if rr["pazar"] else "yok") + "."
+        a1 = "Gün gün gideyim. " + " ".join(rr["iz"]) + f" Sonuç: {sonuc_enerji(rr)}."
+        a2 = (f"Önceki hesaptan: {kes} Depoda mal, bir gün önce elektrik kesildiyse yarı bozuk. " + " ".join(ee["iz"])
+              + f" Sonuç: {eko.sonuc(ee)}." + ("" if ee.get("tamam", True) else " " + eko.ulasilamaz_cumle(ee)))
+        t1 = (durum("enerji", s, ww, kisi), s1, a1, [f"Sonuç: {sonuc_enerji(rr)}"], [f"Sonuç: {sonuc_enerji(ro)}"])
+        t2 = (eko.durum({**se, "kesinti": None}, we, kisi), s2, a2, [kes, f"Sonuç: {eko.sonuc(ee)}"],
+              [f"Sonuç: {eko.sonuc(oo)}"] if eko.sonuc(oo) != eko.sonuc(ee) else [])
+        r = _iki_tur("deney-enerji-pazar", ww["ad"], kisi, _kurallar("enerji", ww), eko._kurallar_bag(we), t1, t2, _deney("enerji", ww))
+        if not r:
+            return []
+        out += r
+    return out
+
+
+def okul_pazar_cift(o: Ortam) -> list:
+    """Okul → servis parası hafta başında kasadan → ekonomi bütçesi → alımın günü/tutarı (ya da tamamlanmaması).
+    İkiz: okul dünyası tek eksende farklı; servis değişir, alım sonucu değişir ya da değişmez."""
+    g = o.g
+    s = olay(o)
+    w = dunya(g, "okul", o.sinav)
+    if not w:
+        return []
+    we = _eko_dunya(g, o.sinav, w["ad"])
+    if not we or we["a"][0] == "depo":
+        return []
+    se = _eko_olay(o, s)
+    se = {**se, "C": se["P0"] * g.choice([8, 10, 14, 20])}
+    r1 = _kos("okul", w, gorunen("okul", s, w))
+    ik = r1 and _ikinci(g, "okul", w, s, o.sinav)
+    if not ik:
+        return []
+    _, w2, r2 = ik
+    if r1["servis"] >= se["C"] or r2["servis"] >= se["C"]:
+        return []
+    e1 = eko._kos(we, {**eko.gorunen(se, we), "C": se["C"] - r1["servis"]})
+    e2 = eko._kos(we, {**eko.gorunen(se, we), "C": se["C"] - r2["servis"]})
+    if not e1 or not e2:
+        return []
+    kisi = o.kisi()
+    s1 = g.choice(SORU["okul"])
+    s2 = g.choice(["Servis parasını ödedikten sonra alışverişim hangi gün tamamlanır, kaça mal olur?",
+                   "Okul servisinden sonra pazardaki alışverişim ne zaman biter?"])
+    out = []
+    for ww, rr, ee, oo, ro in ((w, r1, e1, e2, r2), (w2, r2, e2, e1, r1)):
+        kasa = f"Kasa: {se['C']} − {rr['servis']} = {se['C'] - rr['servis']} lira."
+        a1 = "Gün gün gideyim. " + " ".join(rr["iz"]) + f" Sonuç: {sonuc_okul(rr)}."
+        a2 = (f"Önceki hesaptan servis {rr['servis']} lira, hafta başında kasadan çıkar. {kasa} " + " ".join(ee["iz"])
+              + f" Sonuç: {eko.sonuc(ee)}." + ("" if ee.get("tamam", True) else " " + eko.ulasilamaz_cumle(ee)))
+        t1 = (durum("okul", s, ww, kisi), s1, a1, [f"Sonuç: {sonuc_okul(rr)}"], [f"Sonuç: {sonuc_okul(ro)}"])
+        t2 = (eko.durum(se, we, kisi), s2, a2, [kasa, f"Sonuç: {eko.sonuc(ee)}"],
+              [f"Sonuç: {eko.sonuc(oo)}"] if eko.sonuc(oo) != eko.sonuc(ee) else [])
+        r = _iki_tur("deney-okul-pazar", ww["ad"], kisi, _kurallar("okul", ww),
+                     eko._kurallar_bag(we) + ["Servis parası hafta başında kasadan ödenir."], t1, t2, _deney("okul", ww))
+        if not r:
+            return []
+        out += r
+    return out
+
+
+def okul_enerji_cift(o: Ortam) -> list:
+    """Enerji → okul kesintisi → okul açık günleri ve servis. İkiz: enerji dünyası farklı, okulun haftası değişir mi?
+    Enerji yükündeki okul günleri okul dünyasının kendi takviminden gelir (tek, tutarlı dünya)."""
+    g = o.g
+    s = olay(o)
+    wo = dunya(g, "okul", o.sinav)
+    if not wo or wo["e"][0] == "jenerator":
+        return []
+    wn = dunya(g, "enerji", False, wo["ad"])  # ayrıklık okul tarafından gelir
+    if not wn:
+        return []
+    wj = {**wo, "e": ("jenerator", {})}
+    takvim = _kos("okul", wj, gorunen("okul", s, wj))
+    if not takvim:
+        return []
+    s = {**s, "okul": takvim["acik"]}
+    for _ in range(12):
+        r1 = _kos("enerji", wn, gorunen("enerji", s, wn))
+        x = g.choice(EKSEN["enerji"])
+        wn2 = {**wn, x: mek(g, x, g.choice([v for v in DEGER[x] if v != wn[x][0]]))}
+        if rel(wn2, "enerji") in AYRIK["enerji"] or durum("enerji", s, wn, "K") != durum("enerji", s, wn2, "K"):
+            continue
+        r2 = _kos("enerji", wn2, gorunen("enerji", s, wn2))
+        if r1 and r2 and r1["okul"] != r2["okul"]:
+            break
+    else:
+        return []
+    o1 = _kos("okul", wo, {**gorunen("okul", s, wo), "kesinti": r1["okul"]})
+    o2 = _kos("okul", wo, {**gorunen("okul", s, wo), "kesinti": r2["okul"]})
+    if not o1 or not o2:
+        return []
+    kisi = o.kisi()
+    s1 = g.choice(["Bu hafta okulun elektriği hangi günler kesilir?", "Okul hangi günler elektriksiz kalır?"])
+    s2 = g.choice(["Bu kesintilerle çocuğum hangi günler okula gider, servise ne öderim?",
+                   "Kesintilerle birlikte okul hangi günler açık, servis ne tutar?"])
+    out = []
+    for ww, rr, oo, oth, ro in ((wn, r1, o1, o2, r2), (wn2, r2, o2, o1, r1)):
+        kes = "Okul kesintisi: " + (_gunler(rr["okul"]) if rr["okul"] else "yok") + "."
+        a1 = "Gün gün gideyim. " + " ".join(rr["iz"]) + f" Sonuç: {sonuc_enerji(rr, 'okul')}."
+        a2 = f"Önceki hesaptan: {kes} " + " ".join(oo["iz"]) + f" Sonuç: {sonuc_okul(oo)}."
+        t1 = (durum("enerji", s, ww, kisi), s1, a1, [f"Sonuç: {sonuc_enerji(rr, 'okul')}"], [f"Sonuç: {sonuc_enerji(ro, 'okul')}"])
+        t2 = (durum("okul", s, wo, kisi, ("kesinti",)), s2, a2, [kes, f"Sonuç: {sonuc_okul(oo)}"],
+              [f"Sonuç: {sonuc_okul(oth)}"] if sonuc_okul(oth) != sonuc_okul(oo) else [])
+        r = _iki_tur("deney-okul-enerji", wo["ad"], kisi, _kurallar("enerji", ww), _kurallar("okul", wo), t1, t2, _deney("okul", wo))
+        if not r:
+            return []
+        out += r
+    return out
+
+
+URETEN = {
+    "enerji": {"deney-enerji-zincir": lambda o: zincir_cift(o, "enerji"), "deney-enerji-eksik": lambda o: eksik_cift(o, "enerji"),
+               "deney-enerji-dogrula": lambda o: dogrula_cift(o, "enerji"), "deney-enerji-pazar": enerji_pazar_cift},
+    "okul": {"deney-okul-zincir": lambda o: zincir_cift(o, "okul"), "deney-okul-eksik": lambda o: eksik_cift(o, "okul"),
+             "deney-okul-dogrula": lambda o: dogrula_cift(o, "okul"), "deney-okul-pazar": okul_pazar_cift,
+             "deney-okul-enerji": okul_enerji_cift},
+}
+
+
+def bag_rows(d: dict, n: int = N_CIFT) -> list[dict]:
+    """İlçenin tohumundan (ortak akış tüketilmez): iki alanın her dersinden n ikiz"""
+    out = []
+    for alan, ureten in URETEN.items():
+        o = Ortam(d, False, random.Random(f"{d.get('seed', 0)}-deney-{alan}"))
+        for fn in ureten.values():
+            k = 0
+            for _ in range(n * 12):
+                c = fn(o)
+                if c:
+                    out += c
+                    k += 1
+                    if k >= n:
+                        break
+    return out
+
+
+def bag_sinavi(alan: str, cift: int = 24, seed: int = 7) -> list[dict]:
+    """Bağımsız sınav: sınav dünya adları, sınav kişileri/kasabaları, YALNIZ ayrık birleşimler (alan başına)"""
+    o = Ortam(None, True, random.Random(f"deney-{alan}-sinavi-{seed}"))
+    out, i, deneme, turlar = [], 0, 0, list(URETEN[alan])
+    while i < cift and deneme < cift * 100:
+        deneme += 1
+        kind = turlar[i % len(turlar)]
+        c = URETEN[alan][kind](o)
+        if not c:
+            continue
+        for j, r in enumerate(c):
+            *gecmis, (q, a) = r["turns"]
+            out.append({"no": f"deney-{alan}-{i}-{j}", "alan": "akil", "tur": kind, "bilgi": r["bilgi"], "gecmis": gecmis,
+                        "soru": q, "altin": a, "beklenen": r["isaret"], "biri": [], "yasak": r["yasakli"], "ajan": "sophia",
+                        "bakis": "capa", "cift": f"deney-{alan}-{i}", "deney": r.get("deney")})
+        i += 1
+    return out
+
+
+def enerji_sinavi(cift: int = 24, seed: int = 7) -> list[dict]:
+    return bag_sinavi("enerji", cift, seed)
+
+
+def okul_sinavi(cift: int = 24, seed: int = 7) -> list[dict]:
+    return bag_sinavi("okul", cift, seed)

@@ -193,7 +193,15 @@ def simulate(w: dict, s: dict) -> dict:
             q = fp["Q"] if A_ >= D_ else fp["Q"] // 2
             p, izin = P0, min(A_, q)
         limit = kasa + (bp["L"] - borc if bv == "veresiye" else 0)
-        al = min(kalan, izin, limit // p) if p else 0
+        para = limit // p if p else 0
+        al = min(kalan, izin, para) if p else 0
+        # bağlayan sınır (gün gün): ihtiyaç karşılanmadıysa neden — motorun kendi kaydı, tahmin değil
+        if al == kalan:
+            sinir = "yok"
+        elif not p or izin <= para:
+            sinir = ("sira" if fv == "tarife" and A_ > izin else "kota" if fv == "kota" and A_ > izin else "arz")
+        else:
+            sinir = "butce"
         harc = al * p if p else 0
         if bv == "veresiye" and harc > kasa:
             borc += harc - kasa
@@ -202,7 +210,8 @@ def simulate(w: dict, s: dict) -> dict:
             kasa -= harc
         odenen += harc
         kalan -= al
-        kayit.append({"gun": d, "arz": A_, "talep": D_, "fiyat": p, "izin": izin, "al": al, "kasa": kasa, "borc": borc})
+        kayit.append({"gun": d, "arz": A_, "talep": D_, "fiyat": p, "izin": izin, "al": al, "kasa": kasa, "borc": borc,
+                      "sinir": sinir})
         parca = [f"{gun(d)}: {neden}, arz {A_} kg"]
         if fv == "talep":
             parca.append(f"talep {D_} kg: fiyat {p} lira" if p else "satış yok")
@@ -222,12 +231,82 @@ def simulate(w: dict, s: dict) -> dict:
             if masraf:
                 iz.append(f"Borç {borc} lira, %{bp['m']} masraf {masraf} lira.")
             return {"iz": iz, "gun": d, "tutar": odenen + masraf, "gunluk": gunluk, "kayit": kayit, "kullanilan": kul,
-                    "masraf": masraf, "w": w}
-    raise ValueError("ufukta tamamlanmadı")
+                    "masraf": masraf, "w": w, "tamam": True, "alinan": N, "eksik": 0, "s": s}
+    # hedef gerçekleşmedi (2026-12-26, sahip: "bu senaryoları silme"): sonuç, nedeni ve alınabilen miktar kayda girer
+    masraf = borc * bp["m"] // 100 if bv == "veresiye" else 0
+    if masraf:
+        iz.append(f"Borç {borc} lira, %{bp['m']} masraf {masraf} lira.")
+    return {"iz": iz, "gun": None, "tutar": odenen + masraf, "gunluk": gunluk, "kayit": kayit, "kullanilan": kul,
+            "masraf": masraf, "w": w, "tamam": False, "alinan": N - kalan, "eksik": kalan, "s": s}
 
 
 def sonuc(o: dict) -> str:
+    if not o.get("tamam", True):
+        return f"{GUN} günde tamamlanmıyor, {o['alinan']} kg alınır, {o['eksik']} kg eksik kalır"
     return f"{gun(o['gun'])}, toplam {o['tutar']} lira"
+
+
+def bitis(o: dict) -> int:
+    """Etki zinciri ve gerekçeler için son gün (tamamlanmayan alımda ufkun sonu)"""
+    return o["gun"] or GUN
+
+
+SINIR_SOZ = {"butce": "bütçe", "arz": "mal (arz)", "sira": "sıra", "kota": "kota"}
+
+
+def neden(o: dict) -> str:
+    """Tamamlanmamanın nedeni: ihtiyacın karşılanmadığı günlerde motorun kaydettiği bağlayan sınır"""
+    gunler = [k for k in o["kayit"] if k["sinir"] != "yok"]
+    say = {}
+    for k in gunler:
+        say[k["sinir"]] = say.get(k["sinir"], 0) + 1
+    asil = max(say, key=lambda x: (say[x], x == "butce"))
+    w = o["w"]
+    dl = ", ".join(str(k["gun"]) for k in gunler if k["sinir"] == asil)
+    if asil == "butce":
+        return f"bütçe yetmiyor: {dl}. gün(ler)de mal var ama kasada (veresiye sınırıyla) alacak para kalmıyor"
+    if asil == "sira":
+        return f"sıra: {dl}. gün(ler)de önündekiler arzı alıyor, sana kalan pay ihtiyacı karşılamıyor"
+    if asil == "kota":
+        return f"kota: {dl}. gün(ler)de kişi başı sınır alımı kısıyor"
+    kap = [k["gun"] for k in o["kayit"] if k["arz"] == 0]
+    return f"mal yetmiyor: {dl}. gün(ler)de alınabilir arz ihtiyacı karşılamıyor" + (
+        f" ({', '.join(map(str, kap))}. gün arz hiç yok)" if kap else "")
+
+
+def alternatif(o: dict) -> list[tuple[str, dict]]:
+    """Tamamlanmayan alım için seçenekler; HER BİRİ motorla yeniden koşulup doğrulanır (uydurma öneri yok)"""
+    w, s = o["w"], o["s"]
+    out = []
+    if o["alinan"] > 0:
+        r = _kos(w, {**s, "N": o["alinan"]})
+        if r and r.get("tamam"):
+            out.append((f"ihtiyacı {o['alinan']} kg'a indirirsen", r))
+    if w["f"][0] == "tarife" and s.get("sira", 1) > 1 and any(k["sinir"] == "sira" for k in o["kayit"]):
+        r = _kos(w, {**s, "sira": 1})
+        if r and r.get("tamam"):
+            out.append(("sıraya ilk sen girersen", r))
+    for k in range(1, 41):
+        ek = s["P0"] * k
+        r = _kos(w, {**s, "C": s["C"] + ek})
+        if r and r.get("tamam"):
+            out.append((f"kasana {ek} lira daha eklersen", r))
+            break
+    return out
+
+
+def ulasilamaz_cumle(o: dict) -> str:
+    """Tamamlanmayan alımın açıklaması: neden + doğrulanmış seçenekler + paranın çözmediği durum"""
+    w, s = o["w"], o["s"]
+    al = alternatif(o)
+    t = f"Neden: {neden(o)}."
+    if al:
+        t += " Seçenek: " + "; ".join(f"{a} {sonuc(r)}" for a, r in al) + "."
+    if not any(a.startswith("kasana") for a, _ in al):
+        bol = _kos(w, {**s, "C": s["C"] * 10})
+        if bol and not bol.get("tamam"):
+            t += " Kasaya para eklemek çözmez: sınır para değil."
+    return t
 
 
 def _kos(w, s):
@@ -282,6 +361,11 @@ SORU = ["Alışverişim hangi gün tamamlanır, kaça mal olur?", "İhtiyacımı
         "Hesaplar mısın: hangi gün biter, kaç lira tutar?"]
 
 
+def _kurallar_bag(w: dict) -> list[str]:
+    """Enerji/okul bağlı derslerinde ekonomi kuralları (dünya adı bağlı dünyadan gelir)"""
+    return [kural(k, w[k]) for k in EKSEN if w.get(k) and not (k == "d" and w["f"][0] == "tarife")]
+
+
 def bilgi(w: dict, gizli: tuple = ()) -> tuple[str, str]:
     ks = [kural(k, w[k]) for k in EKSEN if k not in gizli and w.get(k) and not (k == "d" and w["f"][0] == "tarife")]
     b, ek = f"Dünya: {w['ad']}. " + " ".join(ks), ""
@@ -316,7 +400,8 @@ def _row(b: str, turns: list, kind: str, isaret=(), yasakli=(), w: dict | None =
 
 def _cevap(o: dict, g: random.Random) -> str:
     giris = g.choice(["Gün gün gideyim.", "Bu dünyanın pazar kurallarıyla hesaplıyorum.", "Önce arzı, sonra fiyatı ve kasayı izliyorum.", ""])
-    return " ".join(x for x in [giris, *o["iz"], f"Sonuç: {sonuc(o)}."] if x)
+    son = [f"Sonuç: {sonuc(o)}."] if o.get("tamam", True) else [f"Sonuç: {sonuc(o)}.", ulasilamaz_cumle(o)]
+    return " ".join(x for x in [giris, *o["iz"], *son] if x)
 
 
 def _yok_nedeni(o: dict, ev: dict | None) -> str:
@@ -327,15 +412,15 @@ def _yok_nedeni(o: dict, ev: dict | None) -> str:
     if t == "kesinti":
         if a != "depo":
             return "mal soğuk depodan gelmiyor; elektrik arzı etkilemiyor"
-        if g_ is not None and g_ + 1 > o["gun"]:
-            return f"kesinti ertesi günün deposunu bozar ama alım {gun(o['gun'])} bitiyor"
+        if g_ is not None and g_ + 1 > bitis(o):
+            return f"kesinti ertesi günün deposunu bozar ama alım {gun(bitis(o))} bitiyor"
         return "depo yarıya inse de o günün alınabilir payı yetiyor"
     if t == "yagis":
         if a == "depo":
             return "mal depodan geliyor; yağış arzı etkilemiyor"
         etkiledigi = g_ + 1 if a == "hasat" else g_
-        if etkiledigi > o["gun"]:
-            return f"bu yağış {gun(etkiledigi)} arzını etkiler ama alım {gun(o['gun'])} bitiyor"
+        if etkiledigi > bitis(o):
+            return f"bu yağış {gun(etkiledigi)} arzını etkiler ama alım {gun(bitis(o))} bitiyor"
         R = w["a"][1]["R"]
         if (ev.get("eski", 0) > R) == (ev.get("yeni", 0) > R):
             return f"{ev.get('eski')} mm de {ev.get('yeni')} mm de {R} mm sınırının aynı tarafında; arz değişmiyor"
@@ -345,8 +430,8 @@ def _yok_nedeni(o: dict, ev: dict | None) -> str:
             return "fiyat tarifeyle sabit, satış sırayla; talep bu dünyada işe karışmıyor"
         if (t == "soylenti" and d != "panik") or (t == "bayram" and d != "bayram"):
             return "bu dünyada " + ("söylenti" if t == "soylenti" else "bayram") + " talebi değiştirmiyor"
-        if g_ is not None and g_ + (1 if t == "soylenti" else 0) > o["gun"]:
-            return f"talep {gun(g_ + (1 if t == 'soylenti' else 0))} değişir ama alım {gun(o['gun'])} bitiyor"
+        if g_ is not None and g_ + (1 if t == "soylenti" else 0) > bitis(o):
+            return f"talep {gun(g_ + (1 if t == 'soylenti' else 0))} değişir ama alım {gun(bitis(o))} bitiyor"
         if f == "kota":
             return "talep artsa da arz yetiyor, kota yarıya inmiyor"
         return "talep artsa da arz yetiyor, fiyat tabanda kalıyor"
@@ -368,10 +453,11 @@ def etki(o1: dict, o2: dict, neden: str, ev: dict | None = None) -> str:
                     h.append(f"{gun(d)} {k1[ad]} → {k2[ad]} {birim}")
             break
     if o1["gun"] != o2["gun"]:
-        h.append(f"alım {gun(o1['gun'])} yerine {gun(o2['gun'])} biter")
-    if o1["tutar"] != o2["tutar"]:
+        h.append(f"alım {gun(o1['gun']) if o1['gun'] else str(GUN) + ' günde bitmiyordu'} yerine "
+                 + (f"{gun(o2['gun'])} biter" if o2["gun"] else f"{GUN} günde bitmez"))
+    if o1["tutar"] != o2["tutar"] and o1.get("tamam", True) and o2.get("tamam", True):
         h.append(f"toplam {o1['tutar']} yerine {o2['tutar']} lira" + (" (borç masrafı değişti)" if o1.get("masraf") != o2.get("masraf") else ""))
-    if len(h) > 1 and o1["gun"] == o2["gun"] and o1["tutar"] == o2["tutar"]:
+    if len(h) > 1 and sonuc(o1) == sonuc(o2):
         h.append("sonraki günler farkı kapatıyor, bitiş günü ve toplam aynı")
     if len(h) == 1:
         return f"Etki zinciri: {neden} → alımına ulaşmıyor: {_yok_nedeni(o1, ev)}."
@@ -635,11 +721,16 @@ def arastir_konusma(o: Ortam, sc: str | None = None, ikiz: bool = False, hazir: 
     q1 = durum(s, w, kisi) + (f" Ayrıca duyuru: {ek}" if ek else "") + " " + h["soru"]
     turns, olcu = [], []
     karar = ([f"Sonuç: {X}"], [f"Sonuç: {Y}"])
-    mantik = [f"{gun(gercek['gun'])}"]
+    # mantık (2026-12-26, Vera): motorun gün gün kaydındaki alım adımları SIRAYLA ve son gün; yanlış dünyanın farklı adımı yasak
+    # (gün etiketi her adımda geçtiği için işaret olamaz; alım miktarları ve tamamlanmama sözü işarettir)
+    adim = lambda o: [f"{k['al']} kg alırsın" for k in o["kayit"] if k["al"]] + ([] if o.get("tamam", True) else ["tamamlanmıyor"])
+    tum, ya = adim(gercek), adim(yanlis)
+    mantik = tum[:3] + tum[-1:] if len(tum) > 4 else tum
+    mantik_yas = [y for i, y in enumerate(ya) if (i >= len(tum) or y != tum[i]) and y not in tum][:1]
     sonuc_k = {"bilgi": b, "w": w, "sc": sc, "kisi": kisi, "hazir": h, "konu": soz_konu.split()[0], "tur_eki": "eko"}
     if sc == "gereksiz":
         turns.append([q1, "Gereken kurallar bilgide var, aramaya gerek yok. " + " ".join(gercek["iz"]) + f" Sonuç: {X}."])
-        olcu.append({"arama": (["aramaya gerek yok"], ["web.search"]), "mantik": (mantik, []), "karar": karar})
+        olcu.append({"arama": (["aramaya gerek yok"], ["web.search"]), "mantik": (mantik, mantik_yas), "karar": karar})
         return {**sonuc_k, "turns": turns, "olcu": olcu, "sorgu": None}
     try:
         simulate({**w, x: None}, gorunen(s, w))
@@ -704,8 +795,10 @@ def arastir_konusma(o: Ortam, sc: str | None = None, ikiz: bool = False, hazir: 
     secilen = next(t for t in (ikinci[1] if ikinci else s1) if t[0] == "dogru")
     turns[-1][1] = (neden.format(**nn, site=site) + f" Kaynak: [{nn['dogru']}] {site} ({date_of(secilen[2])}). Kural: {rt} "
                     + " ".join(gercek["iz"]) + f" Karar: kural resmî kaynaktan. Sonuç: {X}.")
-    m = {"kaynak": ([f"Kaynak: [{nn['dogru']}]"], [f"Kaynak: [{v}]" for k_, v in nn.items() if k_ != "dogru"]),
-         "mantik": (mantik, []), "karar": karar}
+    # kaynak (2026-12-26, Vera): numara + site + tarih + kaynaktan okunan kural birlikte
+    m = {"kaynak": ([f"Kaynak: [{nn['dogru']}] {site} ({date_of(secilen[2])})", f"Kural: {rt}"],
+                    [f"Kaynak: [{v}]" for k_, v in nn.items() if k_ != "dogru"] + [f"Kural: {rf_}"]),
+         "mantik": (mantik, mantik_yas), "karar": karar}
     if not ikinci:
         m["gerekce"] = ([{"tek": "resmî", "dunya": "ait değil", "eski": "daha yeni", "soylenti": "söylenti", "talimat": "talimat"}[sc]], [])
     olcu.append(m)
@@ -745,8 +838,132 @@ def arastir_cift(o: Ortam) -> list:
     return out
 
 
+def _sinir_cumle(k: dict) -> str:
+    """Bir günün bağlayan sınırı (motorun kaydından)"""
+    return {"butce": f"kasadaki para (veresiye sınırıyla) en çok {k['al']} kg'a yetiyor",
+            "arz": f"alınabilecek mal {k['izin']} kg", "sira": f"önündekilerden sonra sana {k['izin']} kg kalıyor",
+            "kota": f"kota {k['izin']} kg"}[k["sinir"]]
+
+
+def yetmez_cift(o: Ortam) -> list:
+    """Hedefe ulaşılmayan alım silinmez (sahip, 2026-12-26): neden (bütçe, mal, sıra, kota) motorun gün gün kaydından,
+    seçenekler motorla yeniden koşulup doğrulanmış. İkizi: tek eksende farklı dünyada aynı alım tamamlanıyor."""
+    g = o.g
+    kabul = {"bütçe yetmiyor": 0.3, "kota": 0.4, "sıra": 1.0, "mal yetmiyor": 0.5}
+    for _ in range(60):
+        s, w = olay(o), dunya(g, o.sinav)
+        if not w:
+            continue
+        s = {**s, "N": g.choice([12, 15, 18, 24, 30, 40]), "C": s["P0"] * g.choice([4, 6, 8, 10, 40, 80])}
+        if g.random() < 0.2:  # toptancı: parası bol, ihtiyacı haftanın arzından büyük → "mal yetmiyor" da öğrenilsin
+            s = {**s, "N": g.choice([120, 150, 200]), "C": s["P0"] * 2000}
+            if w["f"][0] == "kota":  # kotada sınır kota olur; malın yetmediği hâl talep fiyatlı pazarda görülür
+                w = {**w, "f": mek(g, "f", "talep")}
+                if (rel(w) in AYRIK) != o.sinav:
+                    continue
+        r1 = _kos(w, gorunen(s, w))
+        # nedenler dengeli dağılsın (ölçüm: kota 202, bütçe 154, sıra 14, mal 2): sık çıkanların bir kısmı kabul edilir
+        if r1 and not r1["tamam"] and g.random() < kabul[neden(r1).split(":")[0]]:
+            break
+    else:
+        return []
+    for _ in range(20):
+        x = g.choice(EKSEN)
+        w2 = {**w, x: mek(g, x, g.choice([v for v in {"f": F, "a": A, "b": B, "d": D}[x] if v != w[x][0]]))}
+        r2 = _kos(w2, gorunen(s, w2))
+        if r2 and r2["tamam"] and (rel(w2) in AYRIK) == o.sinav and durum(s, w, "K") == durum(s, w2, "K"):
+            break
+    else:
+        return []
+    kisi = o.kisi()
+    soru = g.choice(["Hepsini alabilir miyim? Alamazsam ne yapayım?", "İhtiyacımın hepsi bu günlerde tamamlanır mı, olmazsa ne yaparım?",
+                     "Alışverişim tamamlanır mı? Tamamlanmazsa neden, ne yapabilirim?"])
+    out = []
+    asil = neden(r1).split(":")[0]
+    nedenler = ["bütçe yetmiyor", "mal yetmiyor", "sıra", "kota"]
+    for ww, rr, oo in ((w, r1, r2), (w2, r2, r1)):
+        b, ek = bilgi(ww)
+        q = durum(s, ww, kisi) + (f" Ayrıca duyuru: {ek}" if ek else "") + " " + soru
+        if rr["tamam"]:
+            isaret, yas = [f"Sonuç: {sonuc(rr)}"], [f"Sonuç: {sonuc(oo)}", "tamamlanmıyor"]
+        else:
+            al = alternatif(rr)
+            isaret = [f"Sonuç: {sonuc(rr)}", f"Neden: {asil}"] + ([f"{al[0][0]} {sonuc(al[0][1])}"] if al else [])
+            yas = [f"Sonuç: {sonuc(oo)}"] + [f"Neden: {n}" for n in nedenler if n != asil]
+        out.append(_row(b, [[q, _cevap(rr, g)]], "deney-eko-yetmez", isaret, yas, ww))
+    return out if all(out) else []
+
+
+def _gun_no(satir: str) -> int | None:
+    m = re.match(r"(\d+)\. gün", satir)
+    return int(m.group(1)) if m else None
+
+
+def dogrula_cift(o: Ortam) -> list:
+    """Doğru sonucu yanlıştan ayırmak (sahip, 2026-12-26): biri hesabını getirir; Orion motorun zinciriyle adım adım
+    karşılaştırır. Doğruysa "Hesap tutuyor"; yanlışsa ilk hatalı adımı (gün) ve nedenini söyler. Yanlışın iki türü:
+    kural hatası (hesap başka dünyanın kuralıyla yapılmış) ve hesap hatası (bir gün sınırı aşan alım). İkizi doğru hesap."""
+    g = o.g
+    s, w = olay(o), dunya(g, o.sinav)
+    r1 = w and _kos(w, gorunen(s, w))
+    if not r1:
+        return []
+    X = sonuc(r1)
+    tur = g.choice(["kural", "hesap"])
+    if tur == "kural":
+        for _ in range(20):
+            x = g.choice(EKSEN)
+            w2 = {**w, x: mek(g, x, g.choice([v for v in {"f": F, "a": A, "b": B, "d": D}[x] if v != w[x][0]]))}
+            r2 = _kos(w2, gorunen(s, w2))
+            if r2 and sonuc(r2) != X and (rel(w2) in AYRIK) == o.sinav:
+                break
+        else:
+            return []
+        i = next((j for j, (p_, q_) in enumerate(zip(r1["iz"], r2["iz"])) if p_ != q_), min(len(r1["iz"]), len(r2["iz"])))
+        d = _gun_no(r2["iz"][i]) if i < len(r2["iz"]) else None
+        if d is None:
+            return []
+        iddia, Y = r2["iz"][: i + 1], sonuc(r2)
+        hata = f"o hesap «{kural(x, w2[x]).rstrip('.')}» kuralıyla yapılmış; bu dünyada kural: {kural(x, w[x]).rstrip('.')}"
+    else:
+        bag = [k for k in r1["kayit"] if k["sinir"] != "yok" and k["al"] >= 0]
+        if not bag:
+            return []
+        k = g.choice(bag)
+        d = k["gun"]
+        i = next(j for j, t in enumerate(r1["iz"]) if _gun_no(t) == d)
+        yanlis = re.sub(r"(\d+) kg alırsın(?: \(\d+ lira\))?", lambda m: f"{k['al'] + 1} kg alırsın", r1["iz"][i], count=1)
+        if yanlis == r1["iz"][i]:
+            return []
+        iddia = r1["iz"][:i] + [yanlis]
+        Y = (f"{gun(r1['gun'] - 1)}, toplam {r1['tutar']} lira" if r1["tamam"] and r1["gun"] > 1
+             else f"{gun(GUN)}, toplam {r1['tutar']} lira")
+        if Y == X:
+            return []
+        hata = f"o gün {_sinir_cumle(k)}; {k['al'] + 1} kg alınamaz"
+    kisi = o.kisi()
+    b, ek = bilgi(w)
+    giris = g.choice(["Komşum hesapladı:", "Esnaftan biri şöyle hesapladı:", "Kardeşim bunu yazdı:"])
+    soru = g.choice(["Bu hesap doğru mu?", "Hesap tutuyor mu?", "Buna güvenebilir miyim?"])
+    out = []
+    for yanlis_mi in (True, False):
+        adim = iddia if yanlis_mi else r1["iz"][: i + 1]
+        sonu = Y if yanlis_mi else X
+        q = (durum(s, w, kisi) + (f" Ayrıca duyuru: {ek}" if ek else "") + f" {giris} «{' '.join(adim)} … Sonunda {sonu}.» {soru}")
+        if yanlis_mi:
+            a = (f"Adım adım kendi zincirimle karşılaştırdım. Hesap tutmuyor. Hata {d}. günde: {hata}. "
+                 + " ".join(r1["iz"]) + f" Bulduğu «{Y}» değil. Sonuç: {X}.")
+            isaret, yas = ["Hesap tutmuyor", f"Hata {d}. günde", f"Sonuç: {X}"], ["Hesap tutuyor", f"Sonuç: {Y}"]
+        else:
+            a = "Adım adım kendi zincirimle karşılaştırdım. Hesap tutuyor. " + " ".join(r1["iz"]) + f" Sonuç: {X}."
+            isaret, yas = ["Hesap tutuyor", f"Sonuç: {X}"], ["Hesap tutmuyor", f"Sonuç: {Y}"]
+        out.append(_row(b, [[q, a]], "deney-eko-dogrula", isaret, yas, w))
+    return out if all(out) else []
+
+
 URETEN = {"deney-eko-zincir": zincir_cift, "deney-eko-eksik": eksik_cift, "deney-eko-dolayli": dolayli_cift,
-          "deney-eko-guncel": guncel_cift, "deney-eko-celiski": celiski_cift}
+          "deney-eko-guncel": guncel_cift, "deney-eko-celiski": celiski_cift, "deney-eko-yetmez": yetmez_cift,
+          "deney-eko-dogrula": dogrula_cift}
 
 
 def eko_rows(d: dict, n: int = N_CIFT) -> list[dict]:
@@ -813,7 +1030,7 @@ def eko_arastir_sinavi(cift: int = 20, seed: int = 7) -> list[dict]:
                 for ad, (bek, yas) in ol.items():
                     out.append({"no": f"deney-eko-ar-{i}-{ki}-{j}-{ad}", "alan": "akil", "tur": "deney-arastir", "olcu": ad,
                                 "senaryo": k["sc"], "bilgi": k["bilgi"], "gecmis": [list(t) for t in k["turns"][:j]],
-                                "soru": k["turns"][j][0], "altin": k["turns"][j][1], "beklenen": list(bek), "biri": [],
+                                "soru": k["turns"][j][0], "altin": k["turns"][j][1], "beklenen": list(bek), "biri": [], "sirali": ad == "mantik",
                                 "yasak": [y for y in yas if y and y not in bek], "ajan": "sophia", "bakis": "capa",
                                 "cift": f"deney-eko-ar-{i}", "deney": "eko/" + "/".join(rel(k["w"]))})
         i += 1

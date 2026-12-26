@@ -27,6 +27,7 @@ from .kurgu_oz import oz_sinavi
 from .kurgu_basamak import basamak_sinavi
 from .kurgu_dunya import dunya_sinavi
 from .kurgu_deney import arastir_kapali, arastir_karnesi, arastir_sinavi, deney_sinavi
+from .kurgu_deney_bag import enerji_sinavi, okul_sinavi
 from .kurgu_deney_eko import eko_arastir_sinavi, eko_sinavi
 from . import durust
 from .kurgu_yazi import yazi_sinavi
@@ -266,7 +267,8 @@ def yeni_sinav(items: list[dict], a: argparse.Namespace) -> list[dict]:
             + akil_sinavi(getattr(a, "akil", 25), a.seed) + oz_sinavi(getattr(a, "oz", 16), a.seed)
             + basamak_sinavi(getattr(a, "basamak", 28), a.seed) + dunya_sinavi(getattr(a, "dunya", 24), a.seed)
             + deney_sinavi(getattr(a, "deney", 36), a.seed) + arastir_sinavi(getattr(a, "arastir", 30), a.seed)
-            + eko_sinavi(getattr(a, "eko", 30), a.seed) + eko_arastir_sinavi(getattr(a, "eko_arastir", 20), a.seed))
+            + eko_sinavi(getattr(a, "eko", 30), a.seed) + eko_arastir_sinavi(getattr(a, "eko_arastir", 20), a.seed)
+            + enerji_sinavi(getattr(a, "enerji", 24), a.seed) + okul_sinavi(getattr(a, "okul", 24), a.seed))
 
 
 def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -> dict:
@@ -392,14 +394,30 @@ def tur_carpanlari(tur: dict[str, dict]) -> dict[str, float]:
 
 def birlestir(parts: list[dict], items: list[dict]) -> dict:
     """Parça sonuçlarının cevap günlüklerinden tek karne (soru metni + tür ile eşlenir)"""
-    key = {(it["tur"], it["soru"], it.get("bilgi")): it for it in items}
+    key: dict = defaultdict(list)  # aynı soru+bilgi iki maddede olabilir (kayit-sohbet, deney-tahmin): cevaplar sırayla dağıtılır
+    for it in items:
+        key[(it["tur"], it["soru"], it.get("bilgi"))].append(it)
     kimlik = {it["no"]: it for it in items if it.get("no")}  # aynı soruyu taşıyan ölçüler (deney-arastir) kimlikle eşlenir
+    # mükerrer kimlik (Vera, 2026-12-26): sınavda aynı "no" iki maddede ya da parçalarda aynı madde iki kez cevaplıysa
+    # karne kurulmaz; sessizce birini seçmek puanı şişirir ya da başka maddenin cevabını sayar
+    say = Counter(it["no"] for it in items if it.get("no"))
+    cift = sorted(n for n, c in say.items() if c > 1)
+    if cift:
+        raise ValueError(f"sınavda mükerrer kimlik: {cift[:5]}{' …' if len(cift) > 5 else ''} ({len(cift)} kimlik)")
     asked, answers, log = [], [], []
+    goruldu: set = set()
     for p in parts:
         for e in p["cevaplar"]:
-            it = kimlik.get(e["no"]) if e.get("no") else key.get((e["tur"], e["soru"], e.get("bilgi")))
+            if e.get("no"):
+                it = kimlik.get(e["no"])
+            else:
+                aday = [x for x in key.get((e["tur"], e["soru"], e.get("bilgi")), []) if id(x) not in goruldu]
+                it = aday[0] if aday else (None if not key.get((e["tur"], e["soru"], e.get("bilgi"))) else False)
             if it is None:
                 continue
+            if it is False or id(it) in goruldu:
+                raise ValueError(f"parçalarda mükerrer cevap: {e.get('no') or str(e['soru'])[:60]}")
+            goruldu.add(id(it))
             asked.append(it)
             answers.append(e["cevap"])
             log.append(e)

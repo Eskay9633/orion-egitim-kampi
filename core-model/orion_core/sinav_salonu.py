@@ -172,6 +172,21 @@ def _olumlu(text: str, mark: str) -> bool:
     return False
 
 
+def _sirada(text: str, marks: list[str]) -> float:
+    """Neden-sonuç adımları (2026-12-26, Vera): adım işaretleri cevapta SIRAYLA geçmeli. Açgözlü tarama: her işaret bir
+    öncekinin bittiği yerden sonra aranır; sırasız ya da eksik adım payı düşürür. Olumsuzlanmış geçiş sayılmaz."""
+    low = (text or "").replace("I", "ı").replace("İ", "i").lower()
+    pos, n = 0, 0
+    for mark in marks:
+        m = mark.replace("I", "ı").replace("İ", "i").lower()
+        pat = re.compile(r"(?<![\w.,:])" + re.escape(m.rstrip("*")) + ("" if m.endswith("*") else r"(?![\w]|[.,:]\d)"))
+        for x in pat.finditer(low, pos):
+            if not _SONRA.search(low[x.end():x.end() + 20]):
+                n, pos = n + 1, x.end()
+                break
+    return n / len(marks) if marks else 0.0
+
+
 def _sonuclar(text: str) -> set[str]:
     """Cevaptaki bütün "Sonuç:" değerleri (cümle sonuna kadar)"""
     return {x.strip().rstrip(".").lower() for c in _cumleler(text or "") for x in re.findall(r"(?i)sonuç:\s*([^\n]+)", c)}
@@ -220,6 +235,8 @@ def score(item: dict, answer: str) -> float:
     # iki ayrı sonuç söyleyen cevap ("Sonuç: 1. gün ... Sonuç: 2. gün") ikisinden birini tutturmuş sayılmaz
     if any(x.lower().startswith("sonuç:") for x in item["beklenen"]) and len(_sonuclar(a)) > 1:
         return 0.0
+    if item.get("sirali"):  # adım zinciri: sıra da puanlanır
+        return _sirada(a, item["beklenen"])
     parts = [_olumlu(a, x) for x in item["beklenen"]]
     if item["biri"]:
         parts.append(any(_olumlu(a, x) for x in item["biri"]))

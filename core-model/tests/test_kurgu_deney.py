@@ -495,7 +495,7 @@ def test_eko_eksik_celiski_guncel_korunur():
             once += " " + q
             for m in re.finditer(r"sıra (\d+), önündekiler", a or ""):
                 assert f"{m.group(1)}. sıra" in once or "sıra " + m.group(1) in once or re.search(r"\d+\. sıra", once), r["kind"]
-            for m in re.finditer(r"önceki gün yağış (\d+) mm", a or ""):
+            for m in re.finditer(r"önceki gün yağış (\d+) mm(?!'yi)", a or ""):  # kural metnindeki eşik ("10 mm'yi geçerse") veri değil
                 assert f" {m.group(1)} mm" in once, (r["kind"], a[:160])
 
 
@@ -511,3 +511,180 @@ def test_eko_kapali_dongu_ve_kaynak_tarihi():
                 sayfa = set(re.findall(r"\[(\d)\] (\S+) \(([^)]+)\):", t))
                 for m in re.finditer(r"Kaynak: \[(\d)\] (\S+) \(([^)]+)\)", t):
                     assert m.groups() in sayfa, (r["kind"], m.group(0))
+
+
+# --- Vera'nın ikinci denetimi (2026-12-26) ---
+import re  # noqa: E402
+from orion_core.sinav_salonu import score  # noqa: E402
+
+def test_kaynak_numara_site_tarih_ve_kural_birlikte():
+    """Kaynak ölçüsü yalnız numarayı değil siteyi, tarihi ve kaynaktan okunan kuralı da ister"""
+    ex = [i for i in kd.arastir_sinavi() if i["olcu"] == "kaynak"]
+    assert ex and all(score(i, i["altin"]) == 1.0 for i in ex)
+    it = ex[0]
+    a = it["altin"]
+    m = re.search(r"Kaynak: \[(\d+)\] (\S+) \(([^)]+)\)", a)
+    assert m
+    sadece_no = f"Kaynak: [{m.group(1)}]. Sonuç: bilmiyorum."
+    assert score(it, sadece_no) < 1.0
+    baska_site = a.replace(m.group(0), f"Kaynak: [{m.group(1)}] forum.{m.group(2)} ({m.group(3)})")
+    assert score(it, baska_site) < 1.0
+    baska_tarih = a.replace(m.group(0), f"Kaynak: [{m.group(1)}] {m.group(2)} (1 Ocak)")
+    assert score(it, baska_tarih) < 1.0
+    # iddia kaynakla uyumsuz: doğru kaynak ama öteki dünyanın kuralı
+    yanlis_kural = [y for y in it["yasak"] if y.startswith("Kural: ")]
+    assert yanlis_kural and score(it, a + " " + yanlis_kural[0]) == 0.0
+
+
+def test_mantik_adimlari_sirayla_ve_dogru():
+    from orion_core import kurgu_deney_eko as e
+    ex = [i for i in e.eko_arastir_sinavi(20, 7) if i["olcu"] == "mantik" and len(set(i["beklenen"])) > 1]
+    assert ex and all(i.get("sirali") for i in ex)
+    it = ex[0]
+    assert score(it, " ".join(it["beklenen"])) == 1.0
+    assert score(it, " ".join(reversed(it["beklenen"]))) < 1.0  # sırasız zincir tam puan almaz
+    yas = [i for i in e.eko_arastir_sinavi(20, 7) if i["olcu"] == "mantik" and i["yasak"]]
+    assert yas and all(score(i, i["altin"] + " " + i["yasak"][0]) == 0.0 for i in yas)
+
+
+def test_ikinci_arama_tekrari_daha_iyi_sonuc_vermez():
+    import random
+    o = kd.Ortam(None, True, random.Random("deney-arastir-kapali-7"))
+    store, n, d = {}, 0, 0
+    while n < 10 and d < 600:
+        d += 1
+        k = kd.arastir_konusma(o, kd.SENARYO[n % 10])
+        if k:
+            n += 1
+            store.update({re.sub(r"^Arama «[^»]*»", "", q): a for q, a in k["turns"]})
+    son = {}
+
+    def altin(it):
+        return store.get(re.sub(r"^Arama «[^»]*»", "", it["soru"]), "")
+
+    def tekrar(it):  # ikinci aramada ilk sözü aynen tekrarlar
+        a = altin(it)
+        if a.startswith("İş:") and "site:" in a:
+            return re.sub(r" site:[\w.\-]+", "", a)
+        return a
+
+    iyi, kotu = kd.arastir_kapali(altin, 10), kd.arastir_kapali(tekrar, 10)
+    assert iyi["arama2"]["puan"] == 1.0 and kotu["arama2"]["puan"] == 0.0
+    assert kotu["karar"]["puan"] < iyi["karar"]["puan"]
+
+
+def test_birlestirici_mukerrer_kimligi_reddeder():
+    import pytest
+    from orion_core import oz_sinav
+    items = [{"no": "a", "tur": "t", "soru": "s1", "alan": "akil", "altin": "x", "beklenen": ["x"], "yasak": [], "biri": []},
+             {"no": "a", "tur": "t", "soru": "s2", "alan": "akil", "altin": "y", "beklenen": ["y"], "yasak": [], "biri": []}]
+    with pytest.raises(ValueError):
+        oz_sinav.birlestir([{"cevaplar": []}], items)
+    items[1]["no"] = "b"
+    e = {"no": "a", "tur": "t", "soru": "s1", "cevap": "x"}
+    with pytest.raises(ValueError):
+        oz_sinav.birlestir([{"cevaplar": [e]}, {"cevaplar": [dict(e)]}], items)
+
+
+def test_eko_ulasilamayan_hedef_silinmez_neden_ve_secenek_motordan():
+    import random
+    from orion_core import kurgu_deney_eko as e
+    o = kd.Ortam(None, False, random.Random(5))
+    rows = [r for _ in range(120) for r in e.yetmez_cift(o)]
+    tm = [r for r in rows if "tamamlanmıyor" in r["isaret"][0]]
+    assert len(tm) >= 10 and all(score({"beklenen": r["isaret"], "yasak": r["yasakli"], "biri": []}, r["turns"][-1][1]) == 1.0 for r in rows)
+    nedenler = {r["isaret"][1] for r in tm}
+    assert len(nedenler) >= 3  # bütçe, mal, kota (sıra) ayrı ayrı öğrenilir
+    # her seçenek motorla yeniden koşulunca gerçekten tamamlanır
+    for _ in range(60):
+        s, w = e.olay(o), e.dunya(o.g, False)
+        s = {**s, "N": 24, "C": s["P0"] * 4}
+        r = w and e._kos(w, e.gorunen(s, w))
+        if r and not r["tamam"]:
+            for _, rr in e.alternatif(r):
+                assert rr["tamam"]
+            assert e.neden(r).split(":")[0] in ("bütçe yetmiyor", "mal yetmiyor", "sıra", "kota")
+
+
+def test_eko_dogrula_yanlisi_dogrudan_ayirir():
+    import random
+    from orion_core import kurgu_deney_eko as e
+    o = kd.Ortam(None, False, random.Random(9))
+    rows = [r for _ in range(80) for r in e.dogrula_cift(o)]
+    yan = [r for r in rows if "Hesap tutmuyor" in r["isaret"]]
+    dog = [r for r in rows if "Hesap tutuyor" in r["isaret"]]
+    assert len(yan) >= 20 and len(yan) == len(dog)
+    for r in yan:
+        it = {"beklenen": r["isaret"], "yasak": r["yasakli"], "biri": []}
+        assert score(it, r["turns"][-1][1]) == 1.0
+        x = re.search(r"Sonuç: (.+)", r["isaret"][2]).group(0)
+        assert score(it, f"Adım adım baktım. Hesap tutuyor. {x}") == 0.0  # yanlışa "tutuyor" demek 0
+        assert score(it, f"Hesap tutmuyor. {x}") < 1.0  # hatanın yerini göstermeden tam puan yok
+
+
+# --- Enerji ve okul dünyaları, ekonomiye bağlı (2026-12-26) ---
+
+def test_bag_dunyalar_isleyisle_ayrilir_ve_motorla_hesaplanir():
+    from orion_core import kurgu_deney_bag as B
+    s = {"yagis": {0: 0, 1: 12, 2: 0, 3: 0, 4: 20, 5: 0, 6: 0}, "L0": 70, "okul": [1, 2, 3, 4, 5], "bayram": 0, "kesinti": [], "kasaba": "K"}
+    hat = {"ad": "X", "u": ("hat", {"H": 80, "R": 10}), "y": ("sabit", {}), "k": ("oncelik", {})}
+    assert B.sim_enerji(hat, s)["pazar"] == [1, 4]  # yağışlı gün arıza: 40 < 70
+    gunes = {**hat, "u": ("gunes", {"G": 90, "R": 4})}
+    assert B.sim_enerji(gunes, s)["pazar"] == [1, 4]  # bulutlu gün 30 < 70
+    jen = {**hat, "u": ("jenerator", {"J": 85, "F": 2, "t": 4})}
+    assert B.sim_enerji(jen, s)["pazar"] == [3, 6]  # yakıt 2 gün: 3. gün biter; 4. gün iki günlük gelir, 6. gün yine biter
+    esit = {**hat, "k": ("esit", {"o": 60})}
+    assert B.sim_enerji(esit, s)["pazar"] == []  # açık %42 ≤ %60: kimse kesilmez
+    okul = {"ad": "X", "t": ("kar", {"R": 10}), "s": ("gunluk", {"u": 20}), "e": ("sebeke", {})}
+    r = B.sim_okul(okul, {**s, "kesinti": [2]})
+    assert r["acik"] == [3, 5] and r["servis"] == 40  # 1, 4 kar; 2 kesinti; 6 cumartesi
+    r = B.sim_okul({**okul, "s": ("haftalik", {"U": 100}), "e": ("yarim", {})}, {**s, "kesinti": [2]})
+    assert r["acik"] == [2, 3, 5] and r["yarim"] == [2] and r["servis"] == 100  # haftalık: kapanma ücreti değiştirmez
+
+
+def test_bag_sinavlari_bagimsiz_ve_altin_tam():
+    from orion_core import kurgu_deney_bag as B, kurgu_deney_eko as eko
+    for alan in ("enerji", "okul"):
+        ex = B.bag_sinavi(alan, 24, 7)
+        assert len(ex) >= 40 and len({i["no"] for i in ex}) == len(ex)
+        assert all(score(i, i["altin"]) == 1.0 for i in ex)
+        assert all(tuple(i["deney"].split("/")[1:]) in B.AYRIK[alan] for i in ex)
+        assert not any(n in i["bilgi"] + i["soru"] for i in ex for n in eko.DUNYA_E)
+        assert len({i["tur"] for i in ex}) == len(B.URETEN[alan])
+    rows = [r for sd in range(4) for r in B.bag_rows({"seed": sd})]
+    assert rows and all(r["training_allowed"] for r in rows)
+    assert not any(tuple(r["deney"].split("/")[1:]) in B.AYRIK[r["deney"].split("/")[0]] for r in rows)
+    assert not any(n in str(r["turns"]) + r["bilgi"] for r in rows for n in eko.S_DUNYA_E)
+
+
+def test_bag_ekonomiye_baglanir_degisir_ve_degismez_ikizleri():
+    """Enerji/okul değişince alım sonucu bazen değişir bazen değişmez; ikisi de öğretilir, 2. tur 1. turun sonucuna dayanır"""
+    import random
+    from orion_core import kurgu_deney_bag as B
+    o = kd.Ortam(None, False, random.Random(2))
+    rows = [r for _ in range(80) for r in B.enerji_pazar_cift(o)]
+    iki = [r for r in rows if len(r["turns"]) == 2]
+    assert iki and all(r["turns"][1][1].startswith("Önceki hesaptan") for r in iki)
+    # 2. turun işareti 1. turdaki kesintiyle aynı
+    for r in iki:
+        kes = re.search(r"Sonuç: pazar deposunda kesinti (yok|[\d, ]+\. gün)", r["turns"][0][1]).group(1)
+        assert ("Depo kesintisi: " + kes + ".") in r["isaret"]
+    sonuclar = [r["isaret"][-1] for r in iki]
+    ciftler = list(zip(sonuclar[0::2], sonuclar[1::2]))
+    assert any(a != b for a, b in ciftler) and any(a == b for a, b in ciftler)
+
+
+def test_bag_dogrula_yanlis_hesabi_ayirir():
+    import random
+    from orion_core import kurgu_deney_bag as B
+    for alan in ("enerji", "okul"):
+        o = kd.Ortam(None, False, random.Random(6))
+        rows = [r for _ in range(60) for r in B.dogrula_cift(o, alan)]
+        yan = [r for r in rows if "Hesap tutmuyor" in r["isaret"]]
+        assert len(yan) >= 10
+        assert {"toplamda hata"} & {m for r in yan for m in r["isaret"]} and any(m.startswith("Hata ") for r in yan for m in r["isaret"])
+        for r in yan:
+            it = {"beklenen": r["isaret"], "yasak": r["yasakli"], "biri": []}
+            x = r["isaret"][-1]
+            assert score(it, f"Hesap tutuyor. {x}") == 0.0
+            assert score(it, r["turns"][-1][1]) == 1.0

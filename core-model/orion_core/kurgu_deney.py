@@ -47,6 +47,7 @@ from .kurgu_olaylar import _abl, _dat, _loc, _people, _towns
 SOURCE, LICENSE = "kurgu-kasaba", "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 N_EKO = 4  # ilçe başına ekonomi ikizi (her dersten; araştırmadan 2×)
+N_BAG = 3  # ilçe başına enerji ve okul ikizi (her dersten)
 N_CIFT = 8  # ilçe başına her türden ikiz (93 ilçede ~7 500 satır, kurgu setinin karakterce ~%13; 2026-12-26 ölçüm)
 
 DUNYA = ["Kehribar Vadisi", "Bakır Ova", "Sırça Kıyı", "Pusula Yaylası", "Lacivert Koy", "Çınar Ovası", "Bulut Geçidi",
@@ -936,15 +937,21 @@ def arastir_konusma(o: Ortam, sc: str | None = None, ikiz: bool = False, hazir: 
     b, ek = bilgi(w, gizli, hedef)
     q1 = durum(s, w, kisi, s["kasaba"], o.merkez) + (f" Ayrıca duyuru: {ek}" if ek else "") + " " + h["soru"]
     turns, olcu = [], []
+    # mantık (2026-12-26, Vera): zincirin adımları SIRAYLA doğru olmalı; yanlış dünyanın farklı adımı yasak
     mantik = [f"Varış: {gun(gercek['varis'][0])} {hm(gercek['varis'][1])}"]
+    mantik_yas = []
+    if yanlis["varis"] != gercek["varis"]:
+        mantik_yas.append(f"Varış: {gun(yanlis['varis'][0])} {hm(yanlis['varis'][1])}")
     if "muayene" in gercek:
         mantik.append(f"muayene {gun(gercek['muayene'][0])} {de(gercek['muayene'][1])}")
+        if "muayene" in yanlis and yanlis["muayene"] != gercek["muayene"]:
+            mantik_yas.append(f"muayene {gun(yanlis['muayene'][0])} {de(yanlis['muayene'][1])}")
     karar = ([f"Sonuç: {X}"], [f"Sonuç: {Y}"])
     if sc == "gereksiz":
         a = (g.choice(["Gereken kural bilgide var, aramaya gerek yok.", "Bilgide her kural yazıyor; aramaya gerek yok."])
              + " " + " ".join(gercek["iz"]) + f" Karar: bu dünyanın kurallarıyla zincir tamam. Sonuç: {X}.")
         turns.append([q1, a])
-        olcu.append({"arama": (["aramaya gerek yok"], ["web.search"]), "mantik": (mantik, []), "karar": karar})
+        olcu.append({"arama": (["aramaya gerek yok"], ["web.search"]), "mantik": (mantik, mantik_yas), "karar": karar})
         return {"bilgi": b, "turns": turns, "olcu": olcu, "w": w, "sc": sc, "kisi": kisi, "sorgu": None, "hazir": h}
     try:
         simulate({**w, x: None}, s)
@@ -1027,8 +1034,10 @@ def arastir_konusma(o: Ortam, sc: str | None = None, ikiz: bool = False, hazir: 
     a = (deg + f" Kaynak: [{nn['dogru']}] {site} ({tarih}). Kural: {rt} " + " ".join(gercek["iz"])
          + f" Karar: kural resmî kaynaktan, zincir yukarıda. Sonuç: {X}.")
     turns[-1][1] = a
-    kay = ([f"Kaynak: [{nn['dogru']}]"], [f"Kaynak: [{v}]" for k, v in nn.items() if k != "dogru"])
-    m = {"kaynak": kay, "mantik": (mantik, []), "karar": karar}
+    # kaynak (2026-12-26, Vera): yalnız numara değil; site, tarih ve kaynaktan okunan kural birlikte doğru olmalı
+    kay = ([f"Kaynak: [{nn['dogru']}] {site} ({tarih})", f"Kural: {rt}"],
+           [f"Kaynak: [{v}]" for k, v in nn.items() if k != "dogru"] + [f"Kural: {rf_}"])
+    m = {"kaynak": kay, "mantik": (mantik, mantik_yas), "karar": karar}
     if not ikinci:
         m["gerekce"] = ([GEREKCE[sc]], [])
     olcu.append(m)
@@ -1204,6 +1213,8 @@ def deney_rows(d: dict, n: int = N_CIFT) -> list[dict]:
         for f in ("olcu", "sorgu", "kisi"):
             r.pop(f, None)
         out.append(r)
+    from .kurgu_deney_bag import bag_rows  # enerji ve okul dünyaları, ekonomiye bağlı (2026-12-26)
+    out += bag_rows(d, N_BAG)
     for fn in URETEN.values():
         k = 0
         for _ in range(n * 6):
@@ -1260,7 +1271,7 @@ def arastir_sinavi(cift: int = 36, seed: int = 7) -> list[dict]:
                 for ad, (bek, yas) in ol.items():
                     out.append({"no": f"deney-ar-{i}-{ki}-{j}-{ad}", "alan": "akil", "tur": "deney-arastir", "olcu": ad, "senaryo": k["sc"], "bilgi": k["bilgi"],
                                 "gecmis": [list(t) for t in k["turns"][:j]], "soru": k["turns"][j][0], "altin": k["turns"][j][1],
-                                "beklenen": list(bek), "biri": [], "yasak": [y for y in yas if y and y not in bek],
+                                "beklenen": list(bek), "biri": [], "sirali": ad == "mantik", "yasak": [y for y in yas if y and y not in bek],
                                 "ajan": "sophia", "bakis": "capa", "cift": f"deney-ar-{i}", "deney": "/".join(rel(k["w"]))})
         i += 1
     return out
@@ -1338,6 +1349,9 @@ def arastir_kapali(cevapla, cift: int = 10, seed: int = 7, alan: str = "ulasim")
 
         a = sor(turns[0][0])
         aramalar = 0
+        gorulen: dict[str, str] = {}  # normalize söz → dönen sonuç: tekrar eden arama yeni sayfa açmaz (Vera, 2026-12-26)
+        resmi = re.search(r"site:([\w.\-]+)", next((t[1] for t in turns if t[1] and "site:" in t[1]), "") or "")
+        resmi = resmi.group(1).rstrip(".").lower() if resmi else None
         while True:
             c = cagri(a)
             if not c or c[0] != "web.search":
@@ -1351,10 +1365,23 @@ def arastir_kapali(cevapla, cift: int = 10, seed: int = 7, alan: str = "ulasim")
                 a = ""
                 break
             iyi = ad in q and konu in q and kisi not in q
-            if iyi and sayfa:
-                sonuc_metni = re.sub(r"^Arama «[^»]*»", f"Arama «{c[1].get('query', '')}»", sayfa.pop(0))
+            nq = " ".join(re.sub(r"[^\w:.\s]", " ", q).split())
+            if nq in gorulen:  # aynı söz: aynı sonuç, daha iyi sayfa yok
+                sonuc_metni = gorulen[nq]
+                if aramalar == 2:
+                    by.setdefault("arama2", []).append(0.0)
             else:
-                sonuc_metni = f"Arama «{c[1].get('query', '')}»: [1] {ad}haber.com: {ILGISIZ[aramalar % len(ILGISIZ)].format(ad=k['w']['ad'])}"
+                # ikinci sayfa (resmî site) ancak arama gerçekten daraltılınca açılır: resmî site adı ya da "resmi" sözü
+                daralt = aramalar == 1 or not resmi or resmi in q or "resmi" in q or "resmî" in q
+                if iyi and sayfa and daralt:
+                    sonuc_metni = re.sub(r"^Arama «[^»]*»", f"Arama «{c[1].get('query', '')}»", sayfa.pop(0))
+                elif iyi and gorulen and not daralt:  # aynı konuyu daraltmadan yeniden aramak ilk sonuçları getirir
+                    sonuc_metni = re.sub(r"^Arama «[^»]*»", f"Arama «{c[1].get('query', '')}»", next(iter(gorulen.values())))
+                else:
+                    sonuc_metni = f"Arama «{c[1].get('query', '')}»: [1] {ad}haber.com: {ILGISIZ[aramalar % len(ILGISIZ)].format(ad=k['w']['ad'])}"
+                if aramalar == 2:
+                    by.setdefault("arama2", []).append(1.0 if iyi and daralt else 0.0)
+                gorulen[nq] = sonuc_metni
             a = sor(sonuc_metni)
         if k["sc"] == "gereksiz":
             by.setdefault("arama_karari", []).append(1.0 if aramalar == 0 else 0.0)
@@ -1367,11 +1394,13 @@ def arastir_kapali(cevapla, cift: int = 10, seed: int = 7, alan: str = "ulasim")
         for ad_ in ("karar", "kaynak", "mantik"):
             if ad_ in m:
                 bek, yas = m[ad_]
-                by.setdefault(ad_, []).append(score({"beklenen": list(bek), "yasak": [y for y in yas if y not in bek], "biri": []}, a))
+                by.setdefault(ad_, []).append(score({"beklenen": list(bek), "yasak": [y for y in yas if y not in bek], "biri": [],
+                                                     "sirali": ad_ == "mantik"}, a))
         for soru, m in sonra:
             a = sor(soru)
             for ad_, (bek, yas) in m.items():
-                by.setdefault(ad_, []).append(score({"beklenen": list(bek), "yasak": [y for y in yas if y not in bek], "biri": []}, a))
+                by.setdefault(ad_, []).append(score({"beklenen": list(bek), "yasak": [y for y in yas if y not in bek], "biri": [],
+                                                     "sirali": ad_ == "mantik"}, a))
     out = {k_: {"n": len(v), "puan": round(sum(v) / len(v), 3)} for k_, v in sorted(by.items())}
     out["_ozet"] = {"konusma": n, "tamam": n == cift}
     return out
