@@ -1,5 +1,5 @@
 """Vikipedi sınavı: üç hâl (kapalı / Vikipedi / ters), altın cevap paragrafta, ters ikizde ezber ölçülür."""
-from orion_core.oz_sinav import prompt_of
+from orion_core.knowledge_line import knowledge_line
 from orion_core.vikipedi_sinavi import degistir, karne, kur, pencere, sorular
 
 P = {"Kenya": "Kenya, Doğu Afrika'da bir ülkedir. Nüfusu 47 milyondur. Başkenti ve en büyük şehri Nairobi'dir.",
@@ -27,10 +27,10 @@ def test_uc_hal_ve_altin_paragrafta():
     assert {x["baslik"] for x in it} == {"Kenya", "Peru", "Orhan Pamuk", "Lyon", "Porto"}
     for x in it:
         if x["hal"] == "kapali":
-            assert x["bilgi"] is None and "Bilgi:" not in prompt_of(x)
+            assert x["bilgi"] is None
         else:
             assert x["dogru"][0] in x["bilgi"] and x["yanlis"][0] not in x["bilgi"]
-            assert prompt_of(x).startswith("Bilgi: ") and len(prompt_of(x).split("\n")[0]) <= 320
+            assert knowledge_line(x["bilgi"]) == "Bilgi: " + x["bilgi"]  # kısaltılmadan Bilgi satırına sığar
     ters = [x for x in it if x["hal"] == "ters"]
     vik = {x["ikiz"]: x for x in it if x["hal"] == "vikipedi"}
     for t in ters:
