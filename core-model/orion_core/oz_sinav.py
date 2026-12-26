@@ -26,7 +26,7 @@ from .kurgu_akil import akil_sinavi
 from .kurgu_oz import oz_sinavi
 from .kurgu_basamak import basamak_sinavi
 from .kurgu_dunya import dunya_sinavi
-from .kurgu_deney import deney_sinavi
+from .kurgu_deney import arastir_karnesi, arastir_sinavi, deney_sinavi
 from . import durust
 from .kurgu_yazi import yazi_sinavi
 from .sinav_salonu import karne, score
@@ -264,7 +264,7 @@ def yeni_sinav(items: list[dict], a: argparse.Namespace) -> list[dict]:
     return (items + ikiz + okuma_sinavi(a.okuma, a.seed) + isler_sinavi(a.telefon, a.seed) + yazi_sinavi(a.yazi, a.seed)
             + akil_sinavi(getattr(a, "akil", 25), a.seed) + oz_sinavi(getattr(a, "oz", 16), a.seed)
             + basamak_sinavi(getattr(a, "basamak", 28), a.seed) + dunya_sinavi(getattr(a, "dunya", 24), a.seed)
-            + deney_sinavi(getattr(a, "deney", 36), a.seed))
+            + deney_sinavi(getattr(a, "deney", 36), a.seed) + arastir_sinavi(getattr(a, "arastir", 30), a.seed))
 
 
 def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -> dict:
@@ -313,7 +313,10 @@ def sonuc(items: list[dict], answers: list[str], toplam: int, log: list[dict]) -
             if dk["cift"] is not None:
                 res["carpan"]["dunya"] = round(min(HI, max(LO, 1 + K * (0.8 - dk["cift"]))), 3)
         # 2026-12-26 deney evreni: eğitimde görülmemiş dünyalar VE işleyiş birleşimleri; kendi çift puanı ve çarpanı
-        de = [(it, a) for it, a in ak if it["tur"].startswith("deney-")]
+        de = [(it, a) for it, a in ak if it["tur"].startswith("deney-") and it["tur"] != "deney-arastir"]
+        ar = [(it, a) for it, a in ak if it["tur"] == "deney-arastir"]
+        if ar:  # 2026-12-26 araştırma: arama sözü, kaynak, gerekçe, mantık, karar... her adım ayrı (sahibin şartı)
+            res["deney_arastir"] = arastir_karnesi([x for x, _ in ar], [a for _, a in ar])
         if de:
             ek = res["deney"] = okuma_karnesi([x for x, _ in de], [a for _, a in de])
             if ek["cift"] is not None:
@@ -467,6 +470,7 @@ def main(argv: list[str] | None = None) -> None:
         ap.add_argument("--basamak", type=int, default=28, help="zorluk basamakları: ikiz sayısı (7 basamak)")
         ap.add_argument("--dunya", type=int, default=24, help="paralel evrenler: ikiz sayısı (3 tür)")
         ap.add_argument("--deney", type=int, default=36, help="deney evreni: ikiz sayısı (5 tür, görülmemiş birleşimler)")
+        ap.add_argument("--arastir", type=int, default=30, help="deney-araştır: ikiz konuşma sayısı (her adım ayrı puan)")
         ap.add_argument("--durust", type=int, default=240, help="dürüst ölçü: eski sorulardan kurulan ikiz sayısı")
         ap.add_argument("--telefon", type=int, default=100, help="telefon bölümü: iş cümlesi sayısı (yarısı kadar da iş olmayan)")
         ap.add_argument("--yazi", type=int, default=30, help="yazı bölümü: soru sayısı")

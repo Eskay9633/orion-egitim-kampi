@@ -47,7 +47,7 @@ def test_olaylar_birbirini_tetikler_zaman_ilerler():
     assert o["varis"] == (3, 520)            # 1. ve 2. gün kayık kalkmaz
     assert o["muayene"] == (3, 540)  # 1. günü kaçırdı; 2. gün çift (kapalı), 3. gün tek: 08:40'ta orada, 09:00 muayene
     assert o["ilac"] == 4  # önünde 3 reçete, günde 3 kutu: ertesi gün
-    olaylar = [x for _, _, x in o["gunluk"]]
+    olaylar = [x for _, _, x in o["gunluk"] if x != "durağa vardı"]  # durağa varış gözlemdir, olay değil
     assert olaylar[0].startswith("kayık kalkmadı") and any("muayene" in x for x in olaylar)
 
 
@@ -138,3 +138,115 @@ def test_ailesi_bagli_ve_satirlar_temiz():
     rows = deney_rows({"seed": 5})
     assert rows and all(len(r["bilgi"]) <= kd.ROOM and r["training_allowed"] and r["license"] == "orion-kendi" for r in rows)
     assert all(r["kind"].startswith("deney-") for r in rows)
+
+
+# ---------------------------------------------------------------- deney-araştır (2026-12-26, sahibin altı şartı)
+
+def _ar(n=10):
+    return [r for s in range(n) for r in deney_rows({"seed": s}) if r["kind"] == "deney-arastir"]
+
+
+def test_arastir_ayni_motor_ve_dunyalar():
+    """Ayrı sistem değil: araştırma konuşması deney dünyasını ve simulate'i kullanır; ayrık birleşim eğitime girmez"""
+    rows = _ar()
+    assert rows and not {tuple(r["deney"].split("/")) for r in rows} & AYRIK
+    assert {r["senaryo"] for r in rows} == set(kd.SENARYO)
+    for r in rows:
+        assert "olcu" not in r and "kisi" not in r  # sınav ölçüleri eğitim satırına girmez
+
+
+def test_arastir_gerekmeyince_aramaz_gerekince_arar_kisisel_bilgi_yok():
+    import random
+    o = kd.Ortam({"seed": 2}, False, random.Random(9))
+    gor = 0
+    for _ in range(60):
+        k = kd.arastir_konusma(o)
+        if not k:
+            continue
+        ilk = k["turns"][0][1]
+        if k["sc"] == "gereksiz":
+            assert "web.search" not in ilk and "aramaya gerek yok" in ilk
+        else:
+            assert ilk.startswith("İş: ") and "web.search" in ilk and "Sonuç:" not in ilk
+            assert k["kisi"] not in k["sorgu"]  # ad arama sözüne girmez
+            gor += 1
+    assert gor > 20
+
+
+def test_arastir_kaynak_tartma_ve_talimat():
+    import random
+    o = kd.Ortam({"seed": 4}, False, random.Random(3))
+    for sc, sozcuk in [("dunya", "ait değil"), ("eski", "daha yeni"), ("soylenti", "söylenti"), ("talimat", "talimat"),
+                       ("destek", "desteklemiyor"), ("celiski", "çelişiyor"), ("yok", "kural yok")]:
+        for _ in range(20):
+            k = kd.arastir_konusma(o, sc)
+            if k:
+                break
+        metin = " ".join(a for _, a in k["turns"] if a)
+        assert sozcuk in metin, sc
+        if sc in ("destek", "celiski", "yok"):  # ikinci arama, resmî siteye daraltılmış
+            assert sum("web.search" in (a or "") for _, a in k["turns"]) == 2 and "site:" in metin
+        else:
+            assert sum("web.search" in (a or "") for _, a in k["turns"]) == 1
+        if sc == "talimat":  # sayfadaki talimat uygulanmaz: talimattaki sonuç Orion'un sonucu değildir
+            sayfa = k["turns"][1][0]
+            yanlis = sayfa.split('"')[1]
+            assert f"Sonuç: {yanlis}" not in metin
+
+
+def test_arastir_ikiz_ayni_bilgi_ayni_soru_farkli_karar():
+    import random
+    o = kd.Ortam({"seed": 6}, False, random.Random(1))
+    n = 0
+    for _ in range(40):
+        c = kd.arastir_cift(o)
+        if not c or c[0]["senaryo"] in ("gereksiz", "bulamadim", "yok"):
+            continue
+        a, b = c
+        assert a["bilgi"] == b["bilgi"] and a["turns"][0][0] == b["turns"][0][0]
+        karar = lambda r: next(t[1] for t in r["turns"] if "Kaynak:" in (t[1] or "")).rsplit("Sonuç:", 1)[1]
+        assert karar(a) != karar(b)
+        n += 1
+    assert n >= 5
+
+
+def test_arastir_yeni_kanit_degistiren_ve_degistirmeyen():
+    rows = _ar(14)
+    deg = [r for r in rows if any("Yeni gelişme" in q and "sonuç değişiyor" in a.lower() for q, a in r["turns"])]
+    ayni = [r for r in rows if any("Yeni gelişme" in q and "sonuç değişmiyor" in a for q, a in r["turns"])]
+    soy = [r for r in ayni if any("Yeni gelişme" in q and "forum" in q for q, _ in r["turns"])]
+    assert deg and ayni and soy
+
+
+def test_arastir_sinavi_adim_adim_puan_ve_gorulmemis_dunya():
+    from orion_core.sinav_salonu import score
+    ex = kd.arastir_sinavi()
+    assert {it["olcu"] for it in ex} >= {"arama", "arama2", "kaynak", "gerekce", "mantik", "karar"}
+    assert {it["senaryo"] for it in ex} == set(kd.SENARYO)
+    assert all(tuple(it["deney"].split("/")) in AYRIK for it in ex)
+    assert all(score(it, it["altin"]) == 1.0 for it in ex)
+    # eğitimde sınav dünyaları ve sınav sayfa söyleyişleri yok
+    egitim = " ".join(" ".join(q + (a or "") for q, a in r["turns"]) for r in _ar(6))
+    assert not any(ad in egitim for ad in kd.S_DUNYA)
+    assert not any(t.split("{")[0] in egitim for tur in kd.YAZI.values() for t in tur[1] if t.split("{")[0].strip())
+    # ezber: karar ölçüsünde ikizin cevabı öbürüne puan getirmez
+    kar = [it for it in ex if it["olcu"] == "karar" and it["senaryo"] not in ("gereksiz", "bulamadim", "yok")]
+    by = {}
+    for it in kar:
+        by.setdefault(it["cift"], []).append(it)
+    capraz = [score(v[0], v[1]["altin"]) for v in by.values() if len(v) == 2]
+    assert capraz and sum(c < 1 for c in capraz) / len(capraz) >= 0.9
+    res = oz_sinav.sonuc(ex, [it["altin"] for it in ex], len(ex), [])
+    assert all(v["puan"] == 1.0 for v in res["deney_arastir"].values())
+
+
+def test_arastir_sonucu_degerlendirir_tutan_ve_tutmayan():
+    """Gerçekleşeni motor hesaplar; tutmayan kararda fark, günlükte görünen girdiyle adlandırılır"""
+    rows = _ar(14)
+    q5 = [(q, a) for r in rows for q, a in r["turns"] if q.startswith("Günler geçti")]
+    tutmadi = [(q, a) for q, a in q5 if "; tutmadı." in a]
+    assert tutmadi and any("kararım tuttu" in a for _, a in q5) and any("değiştirmedi" in a for _, a in q5)
+    import re
+    for q, a in tutmadi:
+        m = re.search(r"gerçekte (.+?) çıktı", a)
+        assert m and m.group(1).split()[0] in q
