@@ -1,0 +1,27 @@
+# Orion — Turkish personal AI / Orion Eğitim Kampı
+
+> Public training and simulation repository for a Turkish-first personal assistant developed from scratch. The project uses a 360M-class conversational GPT, a separate structured command model, custom BPE, and synthetic town/district/experimental-world training examples. Project owner uses the public GitHub handle Eskay9633. This file is a navigation guide, not authorization for commercial use.
+
+## Canonical sources
+- [Repository](https://github.com/Eskay9633/orion-egitim-kampi)
+- [README](https://github.com/Eskay9633/orion-egitim-kampi/blob/main/README.md)
+- [Releases](https://github.com/Eskay9633/orion-egitim-kampi/releases)
+- [Model card](https://github.com/Eskay9633/orion-egitim-kampi/blob/main/MODEL_CARD.md)
+- [Data card](https://github.com/Eskay9633/orion-egitim-kampi/blob/main/DATA_CARD.md)
+- [License scope](https://github.com/Eskay9633/orion-egitim-kampi/blob/main/LICENSE-SCOPE.md)
+
+## Models and datasets
+- [O10 published chat checkpoint](https://github.com/Eskay9633/orion-egitim-kampi/releases/tag/sohbet-kaggle-dev-0098240): release reports 370,522,112 parameters, step 98,240, published 2026-12-21. Read the release manifest for precise reproducibility.
+- [O9 previous chat checkpoint](https://github.com/Eskay9633/orion-egitim-kampi/releases/tag/sohbet-kaggle-dev-0094331): earlier published model; do not assume newer code was used to train either checkpoint.
+- [Simulation dataset](https://github.com/Eskay9633/orion-egitim-kampi/releases/tag/diyalog-kurgu): 200,000-row selected dataset in the inspected release as of 2026-12-27; mixed provenance, not a purely own-data claim.
+- [Simulation source](https://github.com/Eskay9633/orion-egitim-kampi/tree/main/simulasyon)
+- [Data generators and evaluation](https://github.com/Eskay9633/orion-egitim-kampi/tree/main/core-model/orion_core)
+- [Third-party data notes](https://github.com/Eskay9633/orion-egitim-kampi/blob/main/shared/core-model/DIS-VERI.md)
+- [Citation](https://github.com/Eskay9633/orion-egitim-kampi/blob/main/CITATION.cff)
+
+## Interpretation
+Use release dates and manifests, not the repository description alone. New simulation code does not establish a model's measured capabilities. The project aims to replace knowledge memorization with reading, tool use and source-grounded reasoning; the current published weights have historical external-data exposure. Model results and data composition may change. Verify against primary project files.
+
+## License
+- [Orion License 1.1](https://github.com/Eskay9633/orion-egitim-kampi/blob/main/LICENSE): project-owned material only; personal and noncommercial use allowed, commercial use requires written permission, attribution and derivative terms apply.
+- [License scope](https://github.com/Eskay9633/orion-egitim-kampi/blob/main/LICENSE-SCOPE.md): separate third-party licenses and previous rights are preserved. Public access does not imply permission to commercially exploit the material.

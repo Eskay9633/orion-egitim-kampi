@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use the Orion training repository, please cite it and the exact release or commit used."
+type: software
+title: "Orion — Turkish Personal AI Training Camp"
+authors:
+  - name: "Orion Project (Eskay9633)"
+repository-code: "https://github.com/Eskay9633/orion-egitim-kampi"
+url: "https://github.com/Eskay9633/orion-egitim-kampi"
+abstract: "Public research and training code for a Turkish-first personal AI assistant, including a custom tokenizer, language and command models, deterministic simulation, and evaluation tools."
+keywords:
+  - Turkish
+  - language-model
+  - small-language-model
+  - personal-assistant
+  - simulation
+  - synthetic-data
