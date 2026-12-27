@@ -280,6 +280,11 @@
           "id": "defter",
           "name": "Defter",
           "commands": ["market.journal"]
+        },
+        {
+          "id": "video",
+          "name": "Siena (video)",
+          "commands": ["ask"]
         }
       ],
       "group": "crypto"

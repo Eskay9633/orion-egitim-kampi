@@ -67,3 +67,24 @@ def test_hunt_answers_follow_rules():
     for r in (x for x in _rows() if x["kind"] == "turizm-av"):
         if "Savana" in r["bilgi"] or "koruma altında" in r["a"]:
             assert r["a"].startswith("Hayır")
+
+
+def test_iade_suresi_kuraldan_okunur_ve_ikizdir():
+    """2026-12-28: iade süresi 14'e sabitti (ezber şüphesi). Süre Bilgi'den okunur, son gün hesaplanır; aynı soru süre
+    içinde ve süre geçmişken ters cevap alır."""
+    from orion_core.cesitlilik import ezber_suphesi
+    from orion_core.kurgu_k2 import iade_rows
+    rng = random.Random(3)
+    log = [{"id": k, "shop": rng.choice(["Manav Deniz", "Fırın Altın Başak"]), "lines": [{"item": "elma"}],
+            "status_tr": [{"day": 10 + k, "tr": "teslim edildi"}],
+            "issue": {"got": "çay", "returnDays": rng.choice([7, 10, 14, 30]), "payer": rng.choice(["alıcı", "Manav Deniz"]), "resolution": ""}}
+           for k in range(60)]
+    rows = [r for r in iade_rows(log, rng, 60) if r]
+    assert len(rows) == 240 and not ezber_suphesi(rows)
+    for r in rows:
+        t, n = map(int, re.search(r": (\d+)\. gün teslim.*sonra (\d+) gün", r["bilgi"]).groups())
+        b = re.search(r"Bugün (\d+)\. gün", r["bilgi"])
+        if b:
+            assert f"{t} + {n} = {t + n}" in r["a"]
+            assert ("geçmiş" in r["a"]) == (int(b.group(1)) > t + n)
+            assert r["a"].startswith(("Evet", "Hayır"))

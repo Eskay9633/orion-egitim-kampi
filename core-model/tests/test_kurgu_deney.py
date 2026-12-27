@@ -743,3 +743,25 @@ def test_uc_alan_tek_zincir():
             assert score(i, " ".join(m[:-1][::-1]) + " " + m[-1] + ".") < 1
             t = i["altin"].replace("değişmiyor", "XX").replace("değişiyor", "değişmiyor").replace("XX", "değişiyor")
             assert score(i, t) < 1
+
+
+def test_zincir_bollugu_ve_her_halkadan_baslama():
+    """2026-12-28 (sahibin isteği): zincir dersi artar; ilk cevap tekrar etmez, değişiklik her halkadan başlayabilir."""
+    import random as _r
+    from collections import Counter
+    from orion_core import kurgu_deney_bag as B
+    from orion_core.kurgu_deney import Ortam
+    o = Ortam(None, False, _r.Random(9))
+    ks = [x["_k"] for _ in range(150) for x in B.zincir3_cift(o)]
+    ilk = Counter(k["turns"][0][1] for k in ks)
+    assert ilk.most_common(1)[0][1] / len(ks) < 0.1  # önce 0,36; burada yalnız birkaç kasaba adı var
+    son = [k["turns"][3] for k in ks if len(k["turns"]) > 3]
+    for parca in ("yağış ", "bayram ", "yükü ", "kasamda "):
+        assert sum(parca in q for q, _ in son) > 8, parca
+    for q, a in son:
+        if "kasamda " in q:  # para yalnız son halkayı etkiler
+            assert "Okul: değişmiyor. Depo kesintisi: değişmiyor." in a
+        if "yükü " in q:
+            assert "Okul: değişmiyor." in a and "yağış elektrik üretimine" not in a
+    from orion_core.kurgu import BOL
+    assert set(BOL) <= {r["kind"] for r in B.bag_rows({"seed": 5})}  # listedeki ad gerçekten üretilen bir tür

@@ -180,6 +180,8 @@ GRUP_AILE = {
 }
 GRUP = {aile: g for g, aileler in GRUP_AILE.items() for aile in aileler.split()}
 # Kalıbı az türler kendi grubunun içinde daha seyrek seçilir: aynı cevap yüzlerce kez geçip ezbere dönmesin
+# Bol tutulan türler: seçimde her turda bu kadar kat satır alır (zincir: sahibin isteği 2026-12-28; sette 118 → ~960)
+BOL = {"deney-zincir3": 2.0}
 SEYREK = {"yazi-kibar": 0.3, "yazi-dert": 0.3, "telefon-degil": 0.7}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
@@ -958,7 +960,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
                 break
             f = k.split("-")[0]
             g_ = GRUP.get(f)
-            m = _kind_weight(kw, k) * (DAYAN_PAY if k.endswith("-dayan") else 1.0) * SEYREK.get("-".join(k.split("-")[:2]), 1.0)
+            m = _kind_weight(kw, k) * (DAYAN_PAY if k.endswith("-dayan") else 1.0) * SEYREK.get("-".join(k.split("-")[:2]), 1.0) * BOL.get(k, 1.0)
             dolu = grup_sinir and g_ is not None and grup[g_] >= grup_cap[g_]
             if dolu:
                 continue

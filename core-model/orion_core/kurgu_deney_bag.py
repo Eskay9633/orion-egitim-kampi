@@ -38,6 +38,8 @@ from .kurgu_deney import ROOM, Eksik, Ortam, gun
 SOURCE, LICENSE = "kurgu-kasaba", "orion-kendi"
 GUN = eko.GUN
 N_CIFT = 3
+# Üç alan zinciri (sahibin isteği 2026-12-28, "zincir dersini artır"): ilçe başına ikiz. 3 iken havuzda 263, sette 118 kaldı.
+N_ZINCIR = 12
 
 EN_U, EN_Y, EN_K = ["hat", "gunes", "jenerator"], ["sabit", "soguk", "okul"], ["oncelik", "sira", "esit"]
 OK_T, OK_S, OK_E = ["normal", "kar", "bayram"], ["belediye", "gunluk", "haftalik"], ["jenerator", "sebeke", "yarim"]
@@ -264,13 +266,15 @@ def sim_okul(w: dict, s: dict) -> dict:
     ev, _ = kur("e")
     acik, yarim, servis, odendi = [], [], 0, False
     for d in range(1, GUN + 1):
-        kapali = None
+        kapali, neden = None, ""
         if d == GUN:
             kapali = "cumartesi, okul yok"
         elif tv == "kar":
             y = _yag(veri, iz, d)
             if y > tp["R"]:
                 kapali = f"yağış {y} mm > {tp['R']}: kar tatili"
+            else:
+                neden = f"yağış {y} mm ≤ {tp['R']}, "  # açık günün de nedeni yazılır (2026-12-28)
         elif tv == "bayram":
             b = veri("bayram")
             if b and d == b:
@@ -298,7 +302,7 @@ def sim_okul(w: dict, s: dict) -> dict:
         if kapali:
             iz.append(f"{gun(d)}: {kapali}.")
         else:
-            iz.append(f"{gun(d)}: okul " + ("yarım gün açık (elektrik kesildi)" if yari else "açık")
+            iz.append(f"{gun(d)}: {neden}okul " + ("yarım gün açık (elektrik kesildi)" if yari else "açık")
                       + (f"; servis {ucret} lira" if ucret else ("; servis ücretsiz" if sv == "belediye" else "; servis ödenmiş")) + ".")
     return {"iz": iz, "acik": acik, "yarim": yarim, "servis": servis, "kayit": kayit, "kullanilan": kul, "w": w, "s": s}
 
@@ -1033,7 +1037,8 @@ def _zincir_kos(wo, wn, we, s, se):
 
 
 def _zincir_olay(g, s, se, wo, wn, we):
-    """Karşı olgu: yağış (okul kar tatili ya da elektrik üretimi görüyorsa) ya da bayram (okul ya da pazar görüyorsa)"""
+    """Karşı olgu, zincirin her halkasından başlayabilir: yağış (okul kar tatili ya da elektrik üretimi görüyorsa), bayram
+    (okul ya da pazar görüyorsa), kasabanın elektrik yükü (ortadan), kasadaki para (yalnız son halka)"""
     out = []
     yag_gor = wo["t"][0] == "kar" or wn["u"][0] in ("hat", "gunes")
     bay_gor = wo["t"][0] == "bayram" or (we.get("d") or (None,))[0] == "bayram"
@@ -1041,12 +1046,17 @@ def _zincir_olay(g, s, se, wo, wn, we):
         d, mm = g.randint(1, GUN - 1), g.choice([0, 4, 12, 22])
         if s["yagis"][d] != mm:
             y = {**s["yagis"], d: mm}
-            out.append((f"{gun(d)} yağış {s['yagis'][d]} değil {mm} mm olsaydı", {**s, "yagis": y}, {**se, "yagis": y}))
+            out.append((f"{gun(d)} yağış {s['yagis'][d]} değil {mm} mm olsaydı", {**s, "yagis": y}, {**se, "yagis": y}, "yagis"))
     if bay_gor:
         b = g.randint(1, 4)
         if b != s["bayram"]:
             once = f"bayram {gun(s['bayram'])} değil {gun(b)} olsaydı" if s["bayram"] else f"bayram {gun(b)} olsaydı"
-            out.append((once, {**s, "bayram": b}, {**se, "bayram": b}))
+            out.append((once, {**s, "bayram": b}, {**se, "bayram": b}, "bayram"))
+    yuk = g.choice([v for v in (40, 50, 60, 70, 80, 90) if v != s["L0"]])
+    out.append((f"kasabanın yükü {s['L0']} değil {yuk} kW olsaydı", {**s, "L0": yuk}, se, "yuk"))
+    para = se["P0"] * g.choice([4, 6, 8, 10, 14, 20])
+    if para != se["C"]:
+        out.append((f"kasamda {se['C']} değil {para} lira olsaydı", s, {**se, "C": para}, "para"))
     g.shuffle(out)
     return out
 
@@ -1066,12 +1076,14 @@ def zincir3_konusma(o: Ortam, hedef: bool | None = None) -> dict | None:
     if not z:
         return None
     ok, en, ek = z
+    if len(ok["acik"]) == GUN - 1 and g.random() < 0.6:
+        return None  # "bütün hafta açık" ilk halkada öğretecek şey bırakmıyor (havuzun %56'sıydı); azı kalsın
     if not ok["acik"] or (sum(1 for k in en["kayit"] if k["acik"]) == 0 and g.random() < 0.7):
         return None  # açığı hiç olmayan hafta zinciri öğretmez; azı kalsın
     kisi = o.kisi()
     kes = "Depo kesintisi: " + (_gunler(en["pazar"]) if en["pazar"] else "yok") + "."
     q1 = durum("okul", s, wo, kisi) + " " + g.choice(["Bu hafta okul hangi günler açık?", "Okul bu hafta hangi günler açık olacak?"])
-    a1 = "Gün gün gideyim. " + " ".join(_okul_iz(ok)) + f" Sonuç: {_okul_kisa(ok)}."
+    a1 = g.choice(["{k} okuluna gün gün bakıyorum. ", "Gün gün gideyim, {k} okulu: ", "{k} için takvim kuralını her güne uyguluyorum. "]).format(k=s["kasaba"]) + " ".join(_okul_iz(ok)) + f" Sonuç: {_okul_kisa(ok)}."
     q2 = durum("enerji", s, wn, kisi, ("okul",)) + " " + g.choice(
         ["Bu okul günlerine göre pazar deposunun elektriği hangi günler kesilir?", "Okul yüküyle birlikte depo hangi günler elektriksiz kalır?"])
     a2 = f"Önceki hesaptan {_okul_kisa(ok)}; okul açık gün yük artar. " + " ".join(en["iz"]) + f" Sonuç: {sonuc_enerji(en)}."
@@ -1083,7 +1095,7 @@ def zincir3_konusma(o: Ortam, hedef: bool | None = None) -> dict | None:
     isaret = [[f"Sonuç: {_okul_kisa(ok)}"], [f"Sonuç: {sonuc_enerji(en)}"], [kes, f"Sonuç: {eko.sonuc(ek)}"]]
     yasak = [[], [], []]
     if hedef is not None:  # karşı olgu turu: etki sona ulaşıyor mu (hedef) — dengeli
-        for soz, s3, se3 in _zincir_olay(g, s, se, wo, wn, we):
+        for soz, s3, se3, tur in _zincir_olay(g, s, se, wo, wn, we):
             z3 = _zincir_kos(wo, wn, we, s3, se3)
             if not z3:
                 continue
@@ -1111,9 +1123,11 @@ def zincir3_konusma(o: Ortam, hedef: bool | None = None) -> dict | None:
             else:
                 son = "Etki hiçbir halkaya ulaşmıyor."
             if dg[1] and not dg[0]:  # okuldan geçmeyen yol: yağış → üretim
-                son += " Okul aynı kaldı; yağış elektrik üretimine doğrudan etki ediyor."
+                son += (" Okul aynı kaldı; yağış elektrik üretimine doğrudan etki ediyor." if tur == "yagis"
+                        else " Okul aynı kaldı; değişiklik zincire elektrik halkasından giriyor.")
             if dg[2] and not dg[1]:  # kesintiden geçmeyen yol: bayram → pazarın talebi
-                son += " Depo kesintisi aynı kaldı; bayram pazarın talebine doğrudan etki ediyor."
+                son += (" Depo kesintisi aynı kaldı; bayram pazarın talebine doğrudan etki ediyor." if tur == "bayram"
+                        else " Okul ve depo kesintisi aynı kaldı; değişiklik yalnız son halkaya, kasaya giriyor.")
             q4 = g.choice(["Peki {o}, sonuç ne olurdu?", "Bir de şunu düşün: {o}, alışverişim değişir miydi?"]).format(o=soz)
             a4 = ("Zinciri baştan izliyorum. " + " ".join(f"{h}: {d}." for h, d in halka) + " " + son
                   + f" Sonuç: {eko.sonuc(ek3)}." + ("" if ek3.get("tamam", True) else " " + eko.ulasilamaz_cumle(ek3)))
@@ -1225,14 +1239,15 @@ def bag_rows(d: dict, n: int = N_CIFT) -> list[dict]:
                         break
     oz = Ortam(d, False, random.Random(f"{d.get('seed', 0)}-deney-zincir3"))
     k = 0
-    for _ in range(n * 12):  # üç alan tek zincirde (2026-12-27)
+    nz = N_ZINCIR if n >= N_CIFT else n
+    for _ in range(nz * 12):  # üç alan tek zincirde (2026-12-27)
         c = zincir3_cift(oz)
         if c:
             for r in c:
                 r.pop("_k", None)
             out += c
             k += 1
-            if k >= n:
+            if k >= nz:
                 break
     return out
 

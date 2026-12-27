@@ -270,9 +270,44 @@ def _basket(o: dict) -> str:
     return ", ".join(f"{l['qty']} {UNIT_TR.get(l['unit'], l['unit'])} {l['item']} ({PER_TR.get(l['unit'], 'birimi')} {l['price']} TL)" for l in o["lines"])
 
 
+def iade_rows(log: list[dict], rng: random.Random, n: int = 6) -> list:
+    """Yanlış gelen ürün: süre ve kargoyu ödeyen dükkânın kuralından okunur, son gün hesaplanır (teslim + süre). 2026-12-28:
+    önce her satırda 14 gündü, cevap Bilgi okunmadan ezberlenebiliyordu."""
+    out: list = []
+    xs = [o for o in log if o.get("issue") and o.get("status_tr")]
+    for o in rng.sample(xs, min(n, len(xs))):
+        i, shop, t = o["issue"], o["shop"], o["status_tr"][-1]["day"]
+        m = re.search(r"(\d+) gün içinde", i["resolution"])
+        sure = i.get("returnDays") or int(m.group(1))
+        oder = i.get("payer") or shop
+        ne = f"{o['lines'][0]['item']} yerine {i['got']}"
+        son = t + sure
+        hes = f"teslim {t}. gün, süre {sure} gün, {t} + {sure} = {son}"
+        ctx = f"Sipariş #{o['id']} ({shop}): {t}. gün teslim edildi, {ne} geldi. {shop} iade kuralı: teslimden sonra {sure} gün; iade kargosunu {oder} öder."
+        kargo = "İade kargosunu sen ödersin." if oder == "alıcı" else f"İade kargosunu {oder} öder."
+        out.append(_row(ctx, rng.choice(["Yanlış ürün geldi, ne yapmalıyım?", "Siparişim yanlış geldi, ne yapayım?", "Bu ürünü ben istememiştim, iade edebilir miyim?"]),
+                        f"{_cap(ne)} gelmiş, iade edebilirsin. Son gün {son}. gün: {hes}. {kargo}", "siparis-iade"))
+        # İkiz: aynı soru, bugün süre içinde ve süre geçmiş
+        q = rng.choice(["İade için geç mi kaldım?", "Hâlâ iade edebilir miyim?", "İade süresi doldu mu?"])
+        for bugun in (rng.randint(t, son), son + rng.randint(1, 6)):
+            k = son - bugun
+            a = (f"Hayır, geç kalmadın; son gün {son}. gün ({hes}). Bugün {bugun}. gün, " + (f"{son} - {bugun} = {k} gün kaldı." if k else "yani bugün son gün.")
+                 if k >= 0 else f"Süre dolmuş. Son gün {son}. gündü ({hes}); bugün {bugun}. gün, {bugun} - {son} = {-k} gün geçmiş. Yine de {shop} ile konuşup sorabilirsin.")
+            if q.startswith("Hâlâ"):
+                a = a.replace("Hayır, geç kalmadın; son", "Evet, edebilirsin; son").replace("Süre dolmuş.", "Hayır, süre dolmuş.")
+            elif q.endswith("doldu mu?"):
+                a = a.replace("Hayır, geç kalmadın; son", "Hayır, dolmadı; son").replace("Süre dolmuş.", "Evet, dolmuş.")
+            else:
+                a = a.replace("Süre dolmuş.", "Evet, süre dolmuş.")
+            out.append(_row(f"{ctx} Bugün {bugun}. gün.", q, a, "siparis-iade"))
+        out.append(_row(ctx, rng.choice(["İade kargosunu kim ödüyor?", "Geri gönderirsem kargo parası kimden çıkar?"]),
+                        f"{kargo} {shop} dükkânının kuralı böyle.", "siparis-iade"))
+    return out
+
+
 def siparis_rows(town: dict, rng: random.Random, n: int = 40) -> list[dict]:
     s = town.get("siparis") or {}
-    sh = s.get("shipping") or {"fee": 30, "freeFrom": 300, "returnDays": 14}
+    sh = s.get("shipping") or {"fee": 30, "freeFrom": 300}
     log = s.get("log") or []
     rule = f"Kargo: {sh['freeFrom']} TL altına {sh['fee']} TL, üstü ücretsiz."
     out: list = []
@@ -314,11 +349,10 @@ def siparis_rows(town: dict, rng: random.Random, n: int = 40) -> list[dict]:
                             f"{o['delay']['reason'].capitalize()} yüzünden {o['delay']['days']} gün gecikti; tahmini {o['eta']}. gün yerine "
                             f"{tl[-1]['day']}. gün teslim edildi.", "siparis-gecikme"))
         elif o.get("issue"):
-            out.append(_row(f"{ctx} Sorun: {o['issue']['resolution']}", "Yanlış ürün geldi, ne yapmalıyım?",
-                            f"{_cap(o['issue']['resolution'])} İade süresini kaçırma.", "siparis-iade"))
+            continue  # iade: iade_rows
         else:
             out.append(_row(ctx, "Sipariş gecikti mi?", f"Hayır, gecikme kaydı yok; {tl[-1]['day']}. gün teslim edildi.", "siparis-gecikme"))
-    return _keep(out)
+    return _keep(out + iade_rows(log, random.Random(f"iade-{len(log)}-{log[0]['id'] if log else 0}-{town.get('seed', 0)}")))
 
 
 def k2_rows(town: dict, rng: random.Random) -> list[dict]:
