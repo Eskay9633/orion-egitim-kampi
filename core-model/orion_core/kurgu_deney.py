@@ -1215,6 +1215,10 @@ def deney_rows(d: dict, n: int = N_CIFT) -> list[dict]:
         out.append(r)
     from .kurgu_deney_bag import bag_rows  # enerji ve okul dünyaları, ekonomiye bağlı (2026-12-26)
     out += bag_rows(d, N_BAG)
+    from .kurgu_deney_saglik import saglik_rows  # sağlık ve ulaşım zinciri: yol → ilaç → klinik (2026-12-28)
+    out += saglik_rows(d)
+    from .kurgu_deney_hata import hata_rows  # hedefi olan ve hata yapan kasabalılar (2026-12-28)
+    out += hata_rows(d)
     for fn in URETEN.values():
         k = 0
         for _ in range(n * 6):

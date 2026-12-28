@@ -181,7 +181,7 @@ GRUP_AILE = {
 GRUP = {aile: g for g, aileler in GRUP_AILE.items() for aile in aileler.split()}
 # Kalıbı az türler kendi grubunun içinde daha seyrek seçilir: aynı cevap yüzlerce kez geçip ezbere dönmesin
 # Bol tutulan türler: seçimde her turda bu kadar kat satır alır (zincir: sahibin isteği 2026-12-28; sette 118 → ~960)
-BOL = {"deney-zincir3": 2.0}
+BOL = {"deney-zincir3": 2.0, "deney-saglik": 2.0}
 SEYREK = {"yazi-kibar": 0.3, "yazi-dert": 0.3, "telefon-degil": 0.7}
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)

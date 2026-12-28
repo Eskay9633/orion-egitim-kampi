@@ -90,7 +90,7 @@ def test_uzunhafiza_dates_and_no_invention():
             said = re.search(r"\"([^\"]+)\"", q).group(1)
             assert f'"{said}"' not in r["bilgi"] and "hatırlamıyorum" in a
         if r["kind"] == "uzunhafiza-ne":
-            m = re.search(r"aradan (\d+) gün", a)
+            m = re.search(r"(\d+) gün", a)  # 2026-12-28: söyleyiş değişir, geçen gün sayısı hep var
             assert m and int(m.group(1)) > 0
     assert day_date(1) == date(2024, 1, 1) and day_date(61) == date(2024, 3, 1)
 

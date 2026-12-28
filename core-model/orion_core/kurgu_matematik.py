@@ -167,7 +167,11 @@ def m_carpim(g: random.Random):
                   f"{n} {br} {ad} lazım, {br}ı {tl(u)} TL. Toplam ne tutar?" if br in ("kilo", "litre") else
                   f"{n} {br} {ad} alacağım, tanesi {tl(u)} TL. Toplam ne kadar?",
                   f"{ad.capitalize()} {br} başına {tl(u)} lira; {n} {br} için ne vermeliyim?"])
-    a = f"{n} × {tl(u)} = {tl(n * u)}. Sonuç: {tl(n * u)} TL."
+    # 2026-12-28: tek kalıp yerine dört söyleyiş (biri sağlamalı); hesap ve "Sonuç:" satırı aynı
+    a = g.choice([f"{n} × {tl(u)} = {tl(n * u)}. Sonuç: {tl(n * u)} TL.",
+                  f"{br.capitalize()} {tl(u)} liradan {n} {br}: {n} × {tl(u)} = {tl(n * u)}. Sonuç: {tl(n * u)} TL.",
+                  f"Fiyatı miktarla çarpıyorum: {n} × {tl(u)} = {tl(n * u)}. Sağlama: {tl(n * u)} ÷ {n} = {tl(u)}. Sonuç: {tl(n * u)} TL.",
+                  f"{n} tane {tl(u)} lira, toplam {n} × {tl(u)} = {tl(n * u)} lira eder. Sonuç: {tl(n * u)} TL."])
     return None, q, a, "aritmetik-carpim"
 
 
@@ -178,7 +182,10 @@ def m_bolus(g: random.Random):
     ne = g.choice(["akşam yemeği hesabı", "taksi ücreti", "doğum günü hediyesi", "piknik masrafı", "elektrik faturası"])
     q = g.choice([f"{ne.capitalize()} {tl(t)} lira, {k} kişiyiz. Kişi başı ne düşer?",
                   f"{k} arkadaş {tl(t)} TL'lik {ne} için eşit para koyacak. Her biri kaç lira?"])
-    a = f"{tl(t)} ÷ {k} = {tl(per)}. Sonuç: kişi başı {tl(per)} TL."
+    a = g.choice([f"{tl(t)} ÷ {k} = {tl(per)}. Sonuç: kişi başı {tl(per)} TL.",
+                  f"{tl(t)} lirayı {k} kişiye eşit bölüyorum: {tl(t)} ÷ {k} = {tl(per)}. Sağlama: {k} × {tl(per)} = {tl(t)}. Sonuç: kişi başı {tl(per)} TL.",
+                  f"Her kişiye {tl(t)} ÷ {k} = {tl(per)} lira düşer. Sonuç: kişi başı {tl(per)} TL.",
+                  f"Toplam {tl(t)}, kişi {k}; {tl(t)} ÷ {k} = {tl(per)}. Sonuç: kişi başı {tl(per)} TL."])
     return None, q, a, "aritmetik-bolus"
 
 

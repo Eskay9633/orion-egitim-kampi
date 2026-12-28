@@ -764,7 +764,9 @@ def test_zincir_bollugu_ve_her_halkadan_baslama():
         if "yükü " in q:
             assert "Okul: değişmiyor." in a and "yağış elektrik üretimine" not in a
     from orion_core.kurgu import BOL
-    assert set(BOL) <= {r["kind"] for r in B.bag_rows({"seed": 5})}  # listedeki ad gerçekten üretilen bir tür
+    from orion_core.kurgu_deney_saglik import saglik_rows
+    tur = {r["kind"] for r in B.bag_rows({"seed": 5}) + saglik_rows({"seed": 5})}
+    assert set(BOL) <= tur  # listedeki ad gerçekten üretilen bir tür
 
 
 def test_zincir_puanlayici_kandirilmaz():

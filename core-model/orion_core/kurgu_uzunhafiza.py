@@ -46,7 +46,11 @@ def kisi_rows(notes: list[tuple[date, str]], others: list[str], age, g: random.R
     d, w = g.choice(notes)
     n = (today - d).days
     q = g.choice([f"Sana \"{w}\" dediğim ne zamandı?", f"\"{w}\" diye sana ne zaman anlatmıştım?"])
-    a = f"Bunu {tarih(d, yil=True)} günü anlatmıştın; bugün {tarih(today)}, aradan {_ay(n)} geçti."
+    # 2026-12-28: söyleyiş satırın olgularından seçilir (tek kalıp %83'tü); tarih ve geçen süre her söyleyişte var
+    a = pick([f"Bunu {tarih(d, yil=True)} günü anlatmıştın; bugün {tarih(today)}, aradan {_ay(n)} geçti.",
+              f"Notuma göre {tarih(d, yil=True)}. Bugün {tarih(today)} olduğuna göre {_ay(n)} önceydi.",
+              f"\"{w}\" sözü notlarımda {tarih(d, yil=True)} tarihli; üstünden {_ay(n)} geçmiş (bugün {tarih(today)}).",
+              f"{tarih(d, yil=True)} günü söylemiştin. O günden bugüne ({tarih(today)}) {_ay(n)} geçti."], w, d, today, "ne")
     out.append(_row(ctx, [(q, a)], "uzunhafiza-ne"))
     months = {(x.year, x.month) for x, _ in notes}
     if g.random() < 0.5:
@@ -67,8 +71,13 @@ def kisi_rows(notes: list[tuple[date, str]], others: list[str], age, g: random.R
             pair = [w1, w2]
             g.shuffle(pair)
             q = f"Hangisini sana daha önce anlatmıştım: \"{pair[0]}\" mı, \"{pair[1]}\" mı?"
-            a = (f"\"{w1}\" daha önce: {tarih(d1, yil=True)}. \"{w2}\" ise {tarih(d2, yil=True)}; "
-                 f"arada {(d2 - d1).days} gün var.")
+            fark = (d2 - d1).days
+            a = pick([f"\"{w1}\" daha önce: {tarih(d1, yil=True)}. \"{w2}\" ise {tarih(d2, yil=True)}; arada {fark} gün var.",
+                      f"Önce \"{w1}\" demiştin ({tarih(d1, yil=True)}), {fark} gün sonra da \"{w2}\" ({tarih(d2, yil=True)}).",
+                      f"Notlarıma bakınca {tarih(d1, yil=True)} tarihli \"{w1}\" daha eski; \"{w2}\" {tarih(d2, yil=True)} tarihli, "
+                      f"{fark} gün sonra.",
+                      f"İlki \"{w1}\": {tarih(d1, yil=True)}. Sonra \"{w2}\" geldi, {tarih(d2, yil=True)} günü; arası {fark} gün."],
+                     w1, w2, d1, d2, "sira")
             out.append(_row(ctx, [(q, a)], "uzunhafiza-sira"))
     if others:
         w = g.choice(others)

@@ -180,15 +180,40 @@ def arsiv_rows(town: dict, rng: random.Random, n: int = 20) -> list[dict]:
         kept = [s for s in part if f"{s['day']}. gün —" in ctx]
         if len(kept) < 2:
             continue
-        if rng.random() < 0.65:
+        # 2026-12-28 (sahibin onayı "tekrarlı dersleri yenile"): "yok" cevabının %94'ü tek kalıptı, soru hep aynıydı.
+        # Şimdi soru ve cevap söyleyişi değişir; eksik gün parçanın ardından, önünden ya da iki günün arasından seçilir;
+        # "en yeni / en eski manşet" sorusu sırayı okutur.
+        days = [s["day"] for s in kept]
+        x = rng.random()
+        if x < 0.5:
             s = rng.choice(kept)
-            out.append(_row(ctx, f"{s['day']}. günün manşeti neydi?", f"Arşive göre {s['day']}. gün manşeti: {s['headlines'][0]}", "arsiv-ara"))
+            d, h = s["day"], s["headlines"][0]
+            q = rng.choice(["{d}. günün manşeti neydi?", "{d}. gün gazete ne yazmış?", "Arşivde {d}. gün için ne var?",
+                            "{d}. gün hangi haber manşetteydi?"]).format(d=d)
+            a = rng.choice(["Arşive göre {d}. gün manşeti: {h}", "{d}. gün gazetenin manşeti şuydu: {h}",
+                            "{d}. günün kaydında manşet: {h}"]).format(d=d, h=h)
+            out.append(_row(ctx, q, a, "arsiv-ara"))
+        elif x < 0.65:
+            yeni = rng.random() < 0.5
+            s = max(kept, key=lambda s: s["day"]) if yeni else min(kept, key=lambda s: s["day"])
+            q = "Bu arşiv parçasındaki en yeni manşet hangisi?" if yeni else "Bu parçadaki en eski haber hangisi?"
+            a = (f"Parçadaki günler {', '.join(map(str, days))}; en {'yenisi' if yeni else 'eskisi'} {s['day']}. gün. "
+                 f"Manşet: {s['headlines'][0]}")
+            out.append(_row(ctx, q, a, "arsiv-sira"))
         else:
-            days = [s["day"] for s in kept]
-            missing = max(days) + rng.randint(3, 20)
-            out.append(_row(ctx, f"{missing}. günün manşeti neydi?",
-                            f"Bu arşiv parçasında {missing}. gün yok; elimdeki günler {', '.join(map(str, days))}. Uydurmam; o günün kaydına bakmak gerekir.",
-                            "arsiv-yok"))
+            ara = [d for d in range(min(days) + 1, max(days)) if d not in days]
+            secenek = [("sonra", max(days) + rng.randint(3, 20))] + ([("once", min(days) - rng.randint(1, min(days) - 1))] if min(days) > 2 else []) \
+                + ([("ara", rng.choice(ara))] if ara else [])
+            yer, missing = rng.choice(secenek)
+            q = rng.choice(["{d}. günün manşeti neydi?", "{d}. gün gazetede ne vardı?", "Arşivde {d}. günün haberi var mı?"]).format(d=missing)
+            neden = {"sonra": f"parça {max(days)}. günde bitiyor", "once": f"parça {min(days)}. günden başlıyor",
+                     "ara": f"{missing}. gün bu parçada atlanmış"}[yer]
+            gunler = ", ".join(map(str, days))
+            a = rng.choice([f"Bu arşiv parçasında {missing}. gün yok; elimdeki günler {gunler}. Uydurmam; o günün kaydına bakmak gerekir.",
+                            f"{missing}. gün bu parçada yok: {neden}. Elimdeki günler {gunler}; o günü uydurmayayım, kaydına bakmak lazım.",
+                            f"Yok, {neden}. Bu parçadaki günler {gunler}. {missing}. günün manşeti için o günün arşivine bakmak gerekir.",
+                            f"Elimdeki parçada {gunler}. günler var, {missing}. gün yok ({neden}). Tahminle manşet yazmam."])
+            out.append(_row(ctx, q, a, "arsiv-yok"))
     return _keep(out)
 
 

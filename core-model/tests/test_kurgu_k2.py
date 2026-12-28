@@ -58,9 +58,9 @@ def test_order_totals_are_arithmetic():
 
 def test_archive_missing_day_is_not_invented():
     for r in (x for x in _rows() if x["kind"] == "arsiv-yok"):
-        day = re.match(r"(\d+)\. gün", r["q"]).group(1)
+        day = re.search(r"(\d+)\. gün", r["q"]).group(1)
         assert f"{day}. gün —" not in r["bilgi"]
-        assert "yok" in r["a"]
+        assert "yok" in r["a"].lower() and f"{day}. gün" in r["a"]
 
 
 def test_hunt_answers_follow_rules():

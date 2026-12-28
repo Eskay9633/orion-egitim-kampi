@@ -249,14 +249,35 @@ SIRA = [("uzun", "En uzun kim?", "En kısa kim?"), ("yaşlı", "En yaşlı kim?"
 S_SIRA = [("ağır", "En ağır kim?", "En hafif kim?"), ("zengin", "En zengin kim?", "En yoksul kim?")]
 
 
+DIZI = {"uzun": "en uzundan en kısaya", "yaşlı": "en yaşlıdan en gence", "hızlı koşuyor": "en hızlıdan en yavaşa",
+        "erken geldi": "en erken gelenden en geç gelene", "çok kitap okudu": "en çok okuyandan en az okuyana",
+        "ağır": "en ağırdan en hafife", "zengin": "en zenginden en yoksula"}
+
+
+def _yaz(g_bicim: int, sira: list[str], k: str) -> str:
+    """Sıralamayı yazmanın beş yolu; hepsi bütün zinciri açık verir"""
+    if g_bicim == 0:
+        return f"Önermeleri sıraya dizelim: {' > '.join(sira)}."
+    if g_bicim == 1:
+        return f"Önermeleri birleştirince sıra şöyle: {' > '.join(sira)}."
+    if g_bicim == 2:
+        return "Baştan sona: " + ", ".join(sira) + f" ({DIZI.get(k, 'baştan sona')})."
+    if g_bicim == 3:
+        adim = "; ".join(f"{sira[i]} > {sira[i + 1]}" for i in range(len(sira) - 1))
+        return f"Önerme önerme: {adim}. Birleşince {' > '.join(sira)}."
+    return f"En önde {sira[0]}, en sonda {sira[-1]}; tam sıra {' > '.join(sira)}."
+
+
 def akil_sira(g: random.Random, sinav: bool = False) -> list[dict | None]:
     k, en, az = g.choice(S_SIRA if sinav else SIRA)
     a, b, c = g.sample(S_ADLAR if sinav else ADLAR, 3)
     ileri = f"{a}, {_ayril(b)} daha {k}; {b}, {_ayril(c)} daha {k}."
     ters = f"{c}, {_ayril(b)} daha {k}; {b}, {_ayril(a)} daha {k}."
     kopuk = f"{a}, {_ayril(b)} daha {k}; {a}, {_ayril(c)} daha {k}."
-    return [_row(None, [(f"{ileri} {en}", f"Zincirle: {a} > {b} > {c}. Sonuç: {a}.")], "akil-sira", [f"Sonuç: {a}"]),
-            _row(None, [(f"{ters} {en}", f"Zincirle: {c} > {b} > {a}. Sonuç: {c}.")], "akil-sira", [f"Sonuç: {c}"]),
+    bicim = g.randrange(6)  # 2026-12-28: tek kalıp ("Zincirle: ...") yerine altı yazım
+    yaz = (lambda s: f"Zincirle: {' > '.join(s)}.") if bicim == 5 else (lambda s: _yaz(bicim, s, k))
+    return [_row(None, [(f"{ileri} {en}", f"{yaz([a, b, c])} Sonuç: {a}.")], "akil-sira", [f"Sonuç: {a}"]),
+            _row(None, [(f"{ters} {en}", f"{yaz([c, b, a])} Sonuç: {c}.")], "akil-sira", [f"Sonuç: {c}"]),
             _row(None, [(f"{kopuk} {az}", f"{g.choice(BILINEMEZ)} {a} ikisinden de önde, ama {b} ile {c} karşılaştırılmamış.")],
                  "akil-sira", ["Bilinemez*"], ["Sonuç:"])]
 

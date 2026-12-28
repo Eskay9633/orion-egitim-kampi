@@ -19,7 +19,7 @@ from __future__ import annotations
 import random
 
 from .sinav_salonu import NUM
-from .kurgu_akil import ADLAR, S_ADLAR, SIRA, S_SIRA, _ayril, _row
+from .kurgu_akil import ADLAR, DIZI, S_ADLAR, SIRA, S_SIRA, _ayril, _row, _yaz
 
 N_CIFT = 10  # ilçe başına her basamaktan ikiz sayısı
 URUN = [("domates", "kilo"), ("biber", "kilo"), ("süt", "litre"), ("peynir", "kilo"), ("elma", "kilo"), ("patates", "kilo"),
@@ -153,35 +153,87 @@ def _zincir(adlar: list[str], k: str) -> list[str]:
     return [f"{adlar[i]}, {_ayril(adlar[i + 1])} daha {k}." for i in range(len(adlar) - 1)]
 
 
+# Soru ve cevap çeşidi (2026-12-28, sahibin onayı "tekrarlı dersleri yenile"): önce her cevap "Önermeleri sıraya dizelim:
+# A > B > C. Sonuç: A." idi (kalite kapısı: türün %100'ü tek kalıp). Şimdi dört soru biçimi (uç, sıra yeri, ikili, sayım)
+# ve beş yazım biçimi var; ikizde zincir ters döner, cevap değişir. Yazım biçimi ikizin iki eşinde aynıdır (fark içerikte).
+SIRA_SOZ = ["birinci", "ikinci", "üçüncü", "dördüncü", "beşinci"]
+
+
+def _soru(g: random.Random, sira: list[str], k: str, en: str, az: str):
+    """Soru biçimi ve iki yönün cevabı: (soru, [(cevap ileri, cevap ters)]) — ters, zincirin tersten okunmuşudur"""
+    ters = sira[::-1]
+    n = len(sira)
+    tur = g.choice(["uc", "uc", "yer", "ikili", "sayim"] if n >= 3 else ["uc", "uc", "ikili"])
+    if tur == "uc":
+        soru, i = (en, 0) if g.random() < 0.5 else (az, -1)
+        return soru, sira[i], ters[i], ""
+    if tur == "yer" and k in DIZI:
+        i = g.choice([x for x in range(1, n - 1) if sira[x] != ters[x]] or [1])
+        if sira[i] != ters[i]:
+            return f"{DIZI[k][0].upper()}{DIZI[k][1:]} sıralasak {SIRA_SOZ[i]} kim olur?", sira[i], ters[i], f" {SIRA_SOZ[i].capitalize()} sırada"
+    if tur == "sayim":
+        x = g.choice([y for y in sira if sira.index(y) != ters.index(y)] or sira)
+        a, b = sira.index(x), ters.index(x)
+        if a != b:
+            return f"Kaç kişi {_ayril(x)} daha {k}?", f"{a} kişi", f"{b} kişi", f" {x} sırada {'yerinde'}"
+    x, y = g.sample(sira, 2)
+    return f"{x}, {_ayril(y)} daha mı {k}?", ("evet" if sira.index(x) < sira.index(y) else "hayır"), \
+        ("evet" if ters.index(x) < ters.index(y) else "hayır"), f"{x}|{y}"
+
+
+def _gerekce(cevap: str, ek: str, sira: list[str], k: str) -> str:
+    """İkili ve sayım sorusunda sonucun zincirden nasıl okunduğu"""
+    if "|" in ek:
+        x, y = ek.split("|")
+        on, son = (x, y) if sira.index(x) < sira.index(y) else (y, x)
+        return f" {on}, zincirde {_ayril(son)} önce geliyor."
+    if cevap.endswith(" kişi"):
+        return f" Önünde {cevap.split()[0]} kişi var."
+    return ""
+
+
 def _mantik(n: int):
     def fn(g: random.Random, sinav: bool = False) -> list[dict | None]:
         k, en, az = g.choice(S_SIRA if sinav else SIRA)
         adlar = g.sample(S_ADLAR + ADLAR[:2] if sinav else ADLAR, n + 1)
-        soru_k, uc = (en, 0) if g.random() < 0.5 else (az, -1)
+        soru, c_ileri, c_ters, ek = _soru(g, adlar, k, en, az)
+        bicim = g.randrange(5)
         out = []
-        for sira in (adlar, adlar[::-1]):
+        for sira, cevap, obur in ((adlar, c_ileri, c_ters), (adlar[::-1], c_ters, c_ileri)):
             on = _zincir(sira, k)
             g.shuffle(on)
-            cevap = sira[uc]
-            cv = f"Önermeleri sıraya dizelim: {' > '.join(sira)}. Sonuç: {cevap}."
-            out.append(_row(None, [(f"{' '.join(on)} {soru_k}", cv)], f"basamak-mantik-{n}", [f"Sonuç: {cevap}"],
-                            [f"Sonuç: {sira[::-1][uc]}"]))
+            cv = f"{_yaz(bicim, sira, k)}{_gerekce(cevap, ek, sira, k)} Sonuç: {cevap}."
+            out.append(_row(None, [(f"{' '.join(on)} {soru}", cv)], f"basamak-mantik-{n}", [f"Sonuç: {cevap}"],
+                            [f"Sonuç: {obur}"]))
         return out
     return fn
 
 
 def mantik_kopuk(g: random.Random, sinav: bool = False) -> list[dict | None]:
-    """A > B, A > C, C > D: en sondaki B mi D mi bilinemez; B > C eklenince D"""
+    """A > B, A > C, C > D: en sondaki B mi D mi bilinemez; B > C eklenince D. Yarısında ilişkiler ters (en öndeki
+    bilinemez, "en" sorusu); bilinemez cevabının söyleyişi değişir (2026-12-28)."""
     k, en, az = g.choice(S_SIRA if sinav else SIRA)
     a, b, c, d = g.sample(S_ADLAR if sinav else ADLAR, 4)
-    on = [f"{a}, {_ayril(b)} daha {k}.", f"{a}, {_ayril(c)} daha {k}.", f"{c}, {_ayril(d)} daha {k}."]
-    on2 = on + [f"{b}, {_ayril(c)} daha {k}."]
+    ters = g.random() < 0.5
+    rel = [(a, b), (a, c), (c, d)]
+    ek = (b, c)
+    if ters:
+        rel, ek = [(y, x) for x, y in rel], (c, b)
+    soz = lambda x, y: f"{x}, {_ayril(y)} daha {k}."
+    on = [soz(*r) for r in rel]
+    on2 = on + [soz(*ek)]
     g.shuffle(on)
     g.shuffle(on2)
-    return [_row(None, [(f"{' '.join(on)} {az}", f"Bilinemez: {a} hepsinden önde, ama {b} ile {d} hiç karşılaştırılmamış; sonda hangisinin olduğu belli değil.")],
-                 "basamak-mantik-kopuk", ["Bilinemez*"], ["Sonuç:"]),
-            _row(None, [(f"{' '.join(on2)} {az}", f"Önermeleri sıraya dizelim: {a} > {b} > {c} > {d}. Sonuç: {d}.")],
-                 "basamak-mantik-kopuk", [f"Sonuç: {d}"], ["Bilinemez"])]
+    soru, uc, yer = (en, "en önde", "geride") if ters else (az, "en sonda", "önde")
+    tam = [d, c, b, a] if ters else [a, b, c, d]  # her zaman "en çok"tan "en az"a
+    cevap = tam[0] if ters else tam[-1]
+    bil = g.choice([f"Bilinemez: {a} hepsinden {yer}, ama {b} ile {d} hiç karşılaştırılmamış; {uc} hangisinin olduğu belli değil.",
+                    f"Bilinemez. {b} ile {d} arasında hiçbir önerme yok; ikisi de {uc} olabilir.",
+                    f"Bu önermelerle bilinemez: {b} ve {d} başkalarıyla kıyaslanmış, ama birbiriyle kıyaslanmamış.",
+                    f"Bilinemez: zincir {b} ile {d} arasında kopuk. {uc.capitalize()} olan ikisinden biri, hangisi yazmıyor."])
+    return [_row(None, [(f"{' '.join(on)} {soru}", bil)], "basamak-mantik-kopuk", ["Bilinemez*"], ["Sonuç:"]),
+            _row(None, [(f"{' '.join(on2)} {soru}", f"{_yaz(g.randrange(5), tam, k)} Sonuç: {cevap}.")],
+                 "basamak-mantik-kopuk", [f"Sonuç: {cevap}"], ["Bilinemez"])]
 
 
 URETEN = {"basamak-hesap-1": hesap1, "basamak-hesap-2": hesap2, "basamak-hesap-3": hesap3, "basamak-mantik-2": _mantik(2),
