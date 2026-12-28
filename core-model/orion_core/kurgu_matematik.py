@@ -509,7 +509,9 @@ def b_tarife(g: random.Random):
         q, v = "Pazar sabahı ilk sefer ne zaman?", _hm(pz)
     else:
         q, v = "Hafta içi kaç dakikada bir araç var?", f"{ara} dakika"
-    a = f"Çizelgede yazan: {v}. Sonuç: {v}."
+    # 2026-12-28: kalite kapısı (tek kalıp %83); okuma cümlesi değişir, "Sonuç:" satırı aynı kalır
+    a = g.choice([f"Çizelgede yazan: {v}.", f"{hat} hattının çizelgesine göre {v}.", f"Sefer çizelgesinde {v} yazıyor.",
+                  f"Çizelgeye baktım: {v}."]) + f" Sonuç: {v}."
     return bilgi, q, a, "belge-tarife"
 
 
@@ -539,10 +541,13 @@ def b_fatura(g: random.Random):
     bilgi = f"{tur} faturası. Dönem tüketimi ekte. Ödenecek tutar {tl(tut)} TL. Son ödeme {gun} {ay.capitalize()}. Abone bilgisi gizli."
     if g.random() < 0.5:
         q = g.choice(["Ne kadar ödeyeceğim?", "Bu faturanın tutarı ne?"])
-        a = f"Faturada ödenecek tutar {tl(tut)} TL. Sonuç: {tl(tut)} TL."
+        a = g.choice([f"Faturada ödenecek tutar {tl(tut)} TL.", f"{tur} faturasının tutarı {tl(tut)} TL.",
+                      f"Faturaya göre {tl(tut)} TL ödeyeceksin.", f"Ödenecek tutar satırında {tl(tut)} TL yazıyor."]) + f" Sonuç: {tl(tut)} TL."
     else:
         q = g.choice(["Son gün ne zaman?", "En geç hangi tarihte ödemeliyim?"])
-        a = f"Son ödeme tarihi {gun} {ay.capitalize()}. Sonuç: {gun} {ay.capitalize()}."
+        a = g.choice([f"Son ödeme tarihi {gun} {ay.capitalize()}.", f"Faturada son gün {gun} {ay.capitalize()} yazıyor.",
+                      f"En geç {gun} {ay.capitalize()} günü ödemelisin.", f"{tur} faturasının son ödeme günü {gun} {ay.capitalize()}."]) + \
+            f" Sonuç: {gun} {ay.capitalize()}."
     return bilgi, q, a, "belge-fatura"
 
 
@@ -604,11 +609,16 @@ def b_ilan(g: random.Random):
     bilgi = f"İlan: Satılık {ne}, {sehir}. Fiyat {tl(fiyat)} TL. {sart}. Görmek için hafta sonu aranabilir."
     k = g.randrange(3)
     if k == 0:
-        q, a = "İstenen fiyat ne?", f"İlanda {tl(fiyat)} TL yazıyor. Sonuç: {tl(fiyat)} TL."
+        q = "İstenen fiyat ne?"
+        a = g.choice([f"İlanda {tl(fiyat)} TL yazıyor.", f"Satıcı {ne} için {tl(fiyat)} TL istiyor.", f"İlandaki fiyat {tl(fiyat)} TL.",
+                      f"Fiyat satırına göre {tl(fiyat)} TL."]) + f" Sonuç: {tl(fiyat)} TL."
     elif k == 1:
-        q, a = "Ürün hangi şehirde?", f"İlanda şehir {sehir}. Sonuç: {sehir}."
+        q = "Ürün hangi şehirde?"
+        a = g.choice([f"İlanda şehir {sehir}.", f"İlan {sehir} için verilmiş.", f"Ürün {sehir} şehrinde."]) + f" Sonuç: {sehir}."
     else:
-        q, a = "Satıcının şartı ne?", f"İlanda \"{sart}\" yazıyor. Sonuç: {sart.lower()}."
+        q = "Satıcının şartı ne?"
+        a = g.choice([f"İlanda \"{sart}\" yazıyor.", f"Satıcı şunu şart koşmuş: \"{sart}\".", f"İlandaki şart: \"{sart}\"."]) + \
+            f" Sonuç: {sart.lower()}."
     return bilgi, q, a, "belge-ilan"
 
 

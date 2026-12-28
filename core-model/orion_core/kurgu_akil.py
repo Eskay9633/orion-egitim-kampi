@@ -221,7 +221,20 @@ EGER = [("yağmur yağarsa", "Yağmur yağdı.", "Yağmur yağmadı.", "maç ert
         ("tren gecikirse", "Tren gecikti.", "Tren gecikmedi.", "toplantı yarım saat kayar", "Toplantı kaymadı.", "Toplantı kayar mı?", "Tren gecikmiş mi?", "tren gecikmemiş"),
         ("hava soğursa", "Hava soğudu.", "Hava soğumadı.", "kalorifer yanar", "Kalorifer yanmadı.", "Kalorifer yanar mı?", "Hava soğumuş mu?", "hava soğumamış"),
         ("zil çalarsa", "Zil çaldı.", "Zil çalmadı.", "öğrenciler bahçeye çıkar", "Öğrenciler bahçeye çıkmadı.", "Öğrenciler bahçeye çıkar mı?",
-         "Zil çalmış mı?", "zil çalmamış")]
+         "Zil çalmış mı?", "zil çalmamış"),
+        # 2026-12-28: altı kural azdı; aynı cevap sınırında eriyordu (1041 satırdan 96'sı kalıyordu)
+        ("elektrik kesilirse", "Elektrik kesildi.", "Elektrik kesilmedi.", "jeneratör çalışır", "Jeneratör çalışmadı.", "Jeneratör çalışır mı?",
+         "Elektrik kesilmiş mi?", "elektrik kesilmemiş"),
+        ("Mert ödevini bitirirse", "Mert ödevini bitirdi.", "Mert ödevini bitirmedi.", "parka gider", "Mert parka gitmedi.", "Mert parka gider mi?",
+         "Mert ödevini bitirmiş mi?", "Mert ödevini bitirmemiş"),
+        ("süt biterse", "Süt bitti.", "Süt bitmedi.", "Ayla markete uğrar", "Ayla markete uğramadı.", "Ayla markete uğrar mı?", "Süt bitmiş mi?",
+         "süt bitmemiş"),
+        ("köprü kapanırsa", "Köprü kapandı.", "Köprü kapanmadı.", "servis eski yoldan gider", "Servis eski yoldan gitmedi.",
+         "Servis eski yoldan gider mi?", "Köprü kapanmış mı?", "köprü kapanmamış"),
+        ("hasat erken biterse", "Hasat erken bitti.", "Hasat erken bitmedi.", "köyde şenlik yapılır", "Köyde şenlik yapılmadı.",
+         "Köyde şenlik yapılır mı?", "Hasat erken bitmiş mi?", "hasat erken bitmemiş"),
+        ("Deniz maaşını alırsa", "Deniz maaşını aldı.", "Deniz maaşını almadı.", "kirayı öder", "Deniz kirayı ödemedi.", "Deniz kirayı öder mi?",
+         "Deniz maaşını almış mı?", "Deniz maaşını almamış")]
 S_EGER = [("su kesilirse", "Su kesildi.", "Su kesilmedi.", "çamaşırlar yarına kalır", "Çamaşırlar yarına kalmadı.", "Çamaşırlar yarına kalır mı?",
            "Su kesilmiş mi?", "su kesilmemiş"),
           ("otobüs dolarsa", "Otobüs doldu.", "Otobüs dolmadı.", "şoför kapıyı kapatır", "Şoför kapıyı kapatmadı.", "Şoför kapıyı kapatır mı?",
@@ -233,12 +246,16 @@ S_EGER = [("su kesilirse", "Su kesildi.", "Su kesilmedi.", "çamaşırlar yarın
 def akil_eger(g: random.Random, sinav: bool = False) -> list[dict | None]:
     k, oldu, olmadi, son, son_yok, q_son, q_kos, kos_yok = g.choice(S_EGER if sinav else EGER)
     kural = f"Kural: eğer {k}, {son}."
-    ileri = _row(None, [(f"{kural} {oldu} {q_son}", f"Evet. Koşul gerçekleşti ({oldu.rstrip('.').lower()}), o yüzden {son}.")],
+    ileri = _row(None, [(f"{kural} {oldu} {q_son}", g.choice([f"Evet. Koşul gerçekleşti ({oldu.rstrip('.').lower()}), o yüzden {son}.",
+                                                           f"Evet, {son}: kural {k} diyor ve {oldu.rstrip('.').lower()}."]))],
                  "akil-eger", ["Evet"], ["Bilinemez", "Hayır"])
     bos = _row(None, [(f"{kural} {olmadi} {q_son}",
-                       f"{g.choice(BILINEMEZ)} Kural yalnız koşul gerçekleşince ne olacağını söylüyor; koşul olmayınca ne olacağını söylemiyor.")],
+                       f"{g.choice(BILINEMEZ)} " + g.choice(["Kural yalnız koşul gerçekleşince ne olacağını söylüyor; koşul olmayınca ne olacağını söylemiyor.",
+                       f"Kural yalnız {k} ne olacağını söylüyor. Burada {olmadi.rstrip('.').lower()}; bu durumda ne olacağı kuralda yazmıyor.",
+                       f"Koşul gerçekleşmedi ({olmadi.rstrip('.').lower()}); kural bu durum için bir şey söylemiyor."]))],
                "akil-eger", ["Bilinemez*"], ["Evet", "Hayır"])
-    geri = _row(None, [(f"{kural} {son_yok} {q_kos}", f"Hayır. Koşul gerçekleşseydi sonuç da gerçekleşirdi; sonuç olmadığına göre {kos_yok}.")],
+    geri = _row(None, [(f"{kural} {son_yok} {q_kos}", g.choice([f"Hayır. Koşul gerçekleşseydi sonuç da gerçekleşirdi; sonuç olmadığına göre {kos_yok}.",
+                                                              f"Hayır, {kos_yok}: {k} {son} derdi ama {son_yok.rstrip('.').lower()}."]))],
                 "akil-eger", ["Hayır"], ["Evet", "Bilinemez"])
     return [ileri, bos, geri]
 

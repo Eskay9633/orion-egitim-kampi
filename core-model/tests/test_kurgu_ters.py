@@ -92,3 +92,22 @@ def test_new_view_patterns_not_in_lessons():
     metin = [r["turns"][0][0] for r in ROWS]
     on = [k.split("{q}")[0] for k in yeni_bakis.KALIPLAR if k.split("{q}")[0]]
     assert not any(m.startswith(o) for m in metin for o in on)
+
+
+def test_takas_ikizi_en_az_farkla():
+    """2026-12-28: iki ikizin Bilgi'si aynı sözcüklerle, yalnız değerleri yer değiştirmiş; cevap sorulan varlığınki"""
+    g = random.Random(11)
+    tam = 0
+    for _ in range(60):
+        a, b = K.takas_cift(g)
+        if not (a and b):  # süzgece takılan ikiz derse hiç girmez (ters_rows)
+            continue
+        tam += 1
+        assert a["turns"][0][0] == b["turns"][0][0] and a["turns"][0][1] != b["turns"][0][1]
+        wa, wb = a["bilgi"].split(), b["bilgi"].split()
+        fark = [(x, y) for x, y in zip(wa, wb) if x != y]
+        assert len(wa) == len(wb) and len(fark) == 2  # yalnız iki değer yer değiştirdi
+    assert tam >= 45
+    # sınavın eski maddeleri değişmez, yeni tür ayrı akışla eklenir
+    eski, yeni = K.okuma_sinavi(40, 5), K.okuma_sinavi(40, 5, 6)
+    assert yeni[:len(eski)] == eski and {x["tur"] for x in yeni[len(eski):]} == {"ters-takas"}

@@ -182,8 +182,10 @@ def _eksik(g, ag, town, both):
     fact, q, need, give, res, unit, op = EKSIK[ag]
     a, b, c = _eksik_vals(g, op)
     ctx = f"{gen_ad(ag)} ofisi, {town}. {fact.format(a=a)}"
-    a1 = (f"{MOTOR[ag]}: bunu hesaplamak için {need} gerekiyor; o bilgi elimde yok. Uydurmam; "
-          f"söylersen hemen hesaplarım.")
+    # 2026-12-28: tek sabit cümle aynı cevap sınırında eriyordu (280 satırdan ~10'u kalıyordu); bilinen sayıyı anar
+    a1 = g.choice([f"{MOTOR[ag]}: bunu hesaplamak için {need} gerekiyor; o bilgi elimde yok. Uydurmam; söylersen hemen hesaplarım.",
+                   f"{MOTOR[ag]}: elimde yalnız {tr_int(a)} sayısı var; ayrıca {need} gerekiyor. Uydurmam, söylersen hesaplarım.",
+                   f"{MOTOR[ag]}: {tr_int(a)} biliniyor ama ayrıca {need} gerekiyor. Uydurmam; onu söylersen hemen hesaplarım."])
     if not both:
         return _row(ctx, [(q, a1)], f"problem-{ag}-eksik")
     expr = f"{a} × {b}" if op == "×" else f"{b} ÷ {a}"

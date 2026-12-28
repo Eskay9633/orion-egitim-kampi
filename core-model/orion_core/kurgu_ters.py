@@ -12,6 +12,7 @@ cevap bulunamaz, yalnız Bilgi'den bulunur. Özneler Orion'un kendisi ve uydurma
   ters-sayi      kaç tane (iki farklı sayı)
   ters-ad        kim (iki farklı ad)
   ters-yazmiyor  sorulan Bilgi'de var / hiç geçmiyor (uydurmamak)
+  ters-takas     en az fark: iki varlık aynı cümlelerle, ikizde yalnız değerleri yer değiştirir (27/72, var/yok)
 Bilgi'de çoğu zaman başka özellikler ve başka bir varlığın TERS değeri de durur: doğru satırı seçmek gerekir.
 
 Tarayıcı varsayılan araç (aile "arac"; sahibin kararı: "Orion tarayıcısı Orion varsayılan aracı olmalı"):
@@ -279,6 +280,42 @@ def yazmiyor_cift(g: random.Random, sinav: bool = False) -> list[dict | None]:
     return [var, yok]
 
 
+def _ters_sayi(g: random.Random) -> tuple[int, int]:
+    """İki basamaklı, rakamları ters iki sayı (27 / 72): göz ucuyla okuyan karıştırır"""
+    while True:
+        a, b = g.randint(1, 9), g.randint(1, 9)
+        if a != b:
+            return 10 * a + b, 10 * b + a
+
+
+def takas_cift(g: random.Random, sinav: bool = False) -> list[dict | None]:
+    """En az fark (2026-12-28, O11 öncesi): iki varlık aynı Bilgi'de, aynı sırada; ikizde yalnız değerleri yer değiştirir.
+    Sayıda rakamları ters iki sayı (27/72), var/yok'ta tek sözcük. Kelimeler aynı kalır; doğru cevap yalnız sorulan
+    varlığın satırını okuyunca çıkar."""
+    ozneler = S_OZNE if sinav else OZNE
+    o1, o2 = g.sample(ozneler, 2)
+    if g.random() < 0.5:
+        x = g.choice(S_SAYI if sinav else SAYI)
+        n, m = _ters_sayi(g)
+        q = f"{_gen(o1)} kaç {x[3]} var?"
+        out, ilk = [], g.random() < 0.5  # sıra iki ikizde aynı
+        for a, b in ((n, m), (m, n)):
+            s1, s2 = f"{_gen(o1)} {a} {x[3]} var.", f"{_gen(o2)} {b} {x[3]} var."
+            bilgi = f"{s1} {s2}" if ilk else f"{s2} {s1}"
+            out.append(_row(bilgi, q, f"{_gen(o1)} {a} {x[3]} var.", "ters-takas", [str(a)], [str(b)]))
+        return out
+    x = g.choice(S_VAR if sinav else VAR)
+    q = _var_soru(o1, x, g)
+    ilk = g.random() < 0.5  # o1 önce mi yazılır (iki ikizde aynı)
+    out = []
+    for deger in (True, False):
+        s1, s2 = f"{_gen(o1)} {x[3]} {'var' if deger else 'yok'}.", f"{_gen(o2)} {x[3]} {'yok' if deger else 'var'}."
+        bilgi = f"{s1} {s2}" if ilk else f"{s2} {s1}"
+        art, eksi = _izler("var", x, deger, o1)
+        out.append(_row(bilgi, q, _var_cevap(o1, x, deger, g), "ters-takas", (), eksi, art))
+    return out
+
+
 # ------------------------------------------------------------------ tarayıcı: elde yoksa kendisi bakar
 
 HECE = ["zar", "kan", "lor", "mev", "tir", "dal", "ven", "sol", "bor", "nel", "kar", "pin", "rus", "tem", "gol", "fir", "hal", "mir"]
@@ -331,7 +368,8 @@ def kapali_cift(g: random.Random, sinav: bool = False) -> list[dict | None]:
 
 URETEN = {"ters-var": lambda g, s: ikili_cift(g, "var", s), "ters-izin": lambda g, s: ikili_cift(g, "izin", s),
           "ters-yapar": lambda g, s: ikili_cift(g, "yapar", s), "ters-sayi": sayi_cift, "ters-ad": ad_cift,
-          "ters-yazmiyor": yazmiyor_cift, "arac-bak": arac_cift, "arac-kapali": kapali_cift}
+          "ters-yazmiyor": yazmiyor_cift, "arac-bak": arac_cift, "arac-kapali": kapali_cift, "ters-takas": takas_cift}
+SINAV_EK = ("ters-takas",)  # 2026-12-28: sınavın eski 95 ikizi aynı kalsın diye bu türler ayrı akışla sona eklenir
 
 
 def ters_rows(d: dict, n: int = N_CIFT) -> list[dict]:
@@ -346,15 +384,20 @@ def ters_rows(d: dict, n: int = N_CIFT) -> list[dict]:
     return out
 
 
-def okuma_sinavi(cift: int = 95, seed: int = 7) -> list[dict]:
-    """Sınav: yalnız sınavda geçen özne/özelliklerle ikizler; "cift" numarası aynı olan iki soru birlikte puanlanır"""
+def okuma_sinavi(cift: int = 95, seed: int = 7, ek: int = 0) -> list[dict]:
+    """Sınav: yalnız sınavda geçen özne/özelliklerle ikizler; "cift" numarası aynı olan iki soru birlikte puanlanır.
+    ek: SINAV_EK türlerinden ayrıca bu kadar ikiz (ayrı rastgele akış; önceki oturumların maddeleri değişmez)"""
     g = random.Random(f"okuma-sinavi-{seed}")
     from .kurgu_madde import URETEN as MADDE
     from .kurgu_sayfa import URETEN as SAYFA
-    ureten = URETEN | SAYFA | MADDE
+    ureten = {k: v for k, v in (URETEN | SAYFA | MADDE).items() if k not in SINAV_EK}
     out, gorulen, i, turlar = [], set(), 0, list(ureten)
-    while i < cift:
-        kind = turlar[i % len(turlar)]
+    g_ek = random.Random(f"okuma-sinavi-ek-{seed}")
+    while i < cift + ek:
+        if i >= cift:
+            kind, g, ureten = SINAV_EK[i % len(SINAV_EK)], g_ek, URETEN
+        else:
+            kind = turlar[i % len(turlar)]
         c = ureten[kind](g, True)
         key = {(r["turns"][0][0], r.get("bilgi")) for r in c if r}
         if not all(c) or len(key) < 2 or key & gorulen:

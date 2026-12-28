@@ -265,7 +265,7 @@ def carpanlar(alan: dict[str, dict], ajan: dict[str, dict]) -> tuple[dict[str, f
 def yeni_sinav(items: list[dict], a: argparse.Namespace) -> list[dict]:
     """Eski sınavın yanına yeni bölümler: okuma (ikiz), telefon (işi seçme), yazı. Eski sorular ve karne aynen kalır."""
     ikiz = durust.durust_ikizleri(items, getattr(a, "durust", 240), a.seed)  # 2026-12-25 dürüst ölçü: eski sorulardan ikiz
-    return (items + ikiz + okuma_sinavi(a.okuma, a.seed) + isler_sinavi(a.telefon, a.seed) + yazi_sinavi(a.yazi, a.seed)
+    return (items + ikiz + okuma_sinavi(a.okuma, a.seed, getattr(a, "okuma_ek", 10)) + isler_sinavi(a.telefon, a.seed) + yazi_sinavi(a.yazi, a.seed)
             + akil_sinavi(getattr(a, "akil", 25), a.seed) + oz_sinavi(getattr(a, "oz", 16), a.seed)
             + basamak_sinavi(getattr(a, "basamak", 28), a.seed) + dunya_sinavi(getattr(a, "dunya", 24), a.seed)
             + deney_sinavi(getattr(a, "deney", 36), a.seed) + arastir_sinavi(getattr(a, "arastir", 30), a.seed)

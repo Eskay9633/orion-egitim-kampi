@@ -76,9 +76,10 @@ def test_memory_asks_later_and_forgets_on_request():
             _rec("hafiza", {"op": "unut", "what": "kızım okula başladı"}),
             _rec("hafiza", {"op": "hatirla", "what": "kızım okula başladı", "ago": 2, "forgotten": True}, day=5)]
     anlat, sor, unut, silinmis = asistan_rows({**D, "asistan": recs}, random.Random(5))
-    assert "Not aldım" in anlat["turns"][0][1]
+    a0 = anlat["turns"][0][1]  # 2026-12-28: söyleyiş değişir, notun alındığı ve ne olduğu söylenir
+    assert ("not aldım" in a0.lower() or "not ettim" in a0 or "aklımda" in a0) and "ameliyat" in a0
     assert "4 gün önce" in sor["bilgi"] and "babanın ameliyatı" in sor["turns"][0][1]
-    assert unut["turns"][1][1] == "Tamam, notu sildim; bir daha açmayacağım."
+    assert "sildim" in unut["turns"][1][1]
     # Silinen not hatırlanmaz: ne bilgide ne cevapta içeriği geçer
     assert "okul" not in silinmis["bilgi"] and "okul" not in silinmis["turns"][0][1] and "sildim" in silinmis["turns"][0][1]
 

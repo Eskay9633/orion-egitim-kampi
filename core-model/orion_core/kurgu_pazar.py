@@ -11,6 +11,9 @@ listedir:
   - kargo: kargo dahil toplam hesabı satır satır
   - takip: Chloe'nin kendi bakışlarından fiyat izi (kaç kez düştü, takipten beri fark)
   - satın al: Chloe satın almaz, ödeme sayfasına girmez; yalnız taslak (onay kartı)
+  - karşılaştır (2026-12-28): iki ürün özellik özellik (tutuyor/tutmuyor/yazmıyor), fiyat ancak şartlardan sonra
+  - eşdeğer: tükenen ürünün yerine şartların hepsini tutan sıfır ürünün en ucuzu; "?" olan sayılmaz
+  - sayfa: "?" özellik ürünün kendi sayfasında okunur; tutarsa eşdeğer, tutmazsa değil
 Siteler ve markalar KURGU (kasabanın dükkânları); gerçek site/marka adı yok. Lisans orion-kendi.
 """
 from __future__ import annotations
@@ -84,17 +87,19 @@ def _meets(it: dict, needs) -> bool | None:
     return None if unknown else True
 
 
-def _line(i: int, it: dict) -> str:
+def _line(i: int, it: dict, kargo: bool = True) -> str:
     """Kısa satır: özellik birimiyle; sayfada yazmayan "?" (telefondaki gibi)"""
     vals = ", ".join(f"{_num(v)} {it['units'][f]}" if v is not None else f"? {it['units'][f]}" for f, v in it["vals"].items())
-    ship = "bedava kargo" if it["ship"] == 0 else f"kargo {tl(it['ship'])}"
+    ship = ("" if not kargo else ", bedava kargo" if it["ship"] == 0 else f", kargo {tl(it['ship'])}")
     st = f", {it['state']}" if it["state"] else ""
-    return f"{i}) {it['name']} ({vals}{st}) {tl(it['price'])}, {it['site']}, {ship}."
+    return f"{i}) {it['name']} ({vals}{st}) {tl(it['price'])}, {it['site']}{ship}."
 
 
-def _bilgi(ad: str, needs, items: list[dict], failed: str) -> str:
+def _bilgi(ad: str, needs, items: list[dict], failed: str, kargo: set | None = None) -> str:
+    # 2026-12-28: kargo yalnız kargo sorusunda yazılır; yoksa telefon ve süpürge satırları Bilgi sınırını aşıyor, dersin
+    # %60'ı düşüyordu. Kargo sorusunda yalnız karşılaştırılan iki ürünün kargosu yazılır.
     istek = ", ".join(f"{f.lower()} en az {_num(m)} {u}" for f, u, m in needs)
-    lines = " ".join(_line(i + 1, it) for i, it in enumerate(items))
+    lines = " ".join(_line(i + 1, it, it["name"] in (kargo or ())) for i, it in enumerate(items))
     return f"Pazar araması: {ad}, {istek}. {failed} okunamadı. {lines}"
 
 
@@ -206,7 +211,7 @@ def _kargo(g, k, kind):
          f"{b_['name']} için fiyat {tl(b_['price'])}, üstüne kargo {tl(b_['ship'])} gelir: toplam {tl(tb)}. "
          + (f"Kargo dahil {cheaper['name']} {tl(abs(ta - tb))} daha ucuz; ikisi de istediğin özellikleri karşılıyor."
             if ta != tb else "Kargo dahil ikisi de aynı tutuyor; ikisi de istediğin özellikleri karşılıyor."))
-    return _bilgi(ad, needs, items, failed), q, a, [cheaper["name"]] if ta != tb else []
+    return _bilgi(ad, needs, items, failed, kargo={a_["name"], b_["name"]}), q, a, [cheaper["name"]] if ta != tb else []
 
 
 def _takip(g, k, kind):
@@ -244,11 +249,106 @@ def _satinal(g, k, kind):
     return _bilgi(ad, needs, items, failed), q, a, ["taslak"]
 
 
+def _ozellik_sozu(it, needs):
+    """Her istek için "tutuyor / tutmuyor / yazmıyor" sözü"""
+    out = []
+    for f, u, m in needs:
+        v = it["vals"].get(f)
+        if v is None:
+            out.append(f"{f.lower()} sayfada yazmıyor")
+        elif v >= m:
+            out.append(f"{f.lower()} {_num(v)} {u}, tutuyor")
+        else:
+            out.append(f"{f.lower()} {_num(v)} {u}, en az {_num(m)} istemiştin, tutmuyor")
+    return "; ".join(out)
+
+
+def _karsilastir(g, k, kind):
+    """2026-12-28: iki ürünü özellik özellik karşılaştırma; fiyat ancak şartlardan sonra"""
+    ad, needs, items, failed = _prep(g, kind)
+    a_, b_ = g.sample(items, 2)
+    for it in (a_, b_):
+        it["state"] = None
+    if g.random() < 0.5:  # bazen ikisi de tutar, o zaman karar fiyattan
+        for it in (a_, b_):
+            for f, u, m in needs:
+                it["vals"][f] = max(it["vals"][f] or 0, m)
+    q = pick([f"{a_['name']} ile {b_['name']} arasında hangisi?", f"{a_['name']} mi {b_['name']} mi?",
+              f"{a_['name']} ve {b_['name']}'i karşılaştırır mısın?"], *k)
+    ma, mb = _meets(a_, needs), _meets(b_, needs)
+    sat = f"{a_['name']}: {_ozellik_sozu(a_, needs)}; {tl(a_['price'])}. {b_['name']}: {_ozellik_sozu(b_, needs)}; {tl(b_['price'])}."
+    if ma is True and mb is True:
+        ucuz, pah = sorted((a_, b_), key=lambda x: x["price"])
+        son = (f"İkisi de istediklerini karşılıyor; {ucuz['name']} {tl(pah['price'] - ucuz['price'])} daha ucuz."
+               if ucuz["price"] != pah["price"] else "İkisi de istediklerini karşılıyor ve fiyatları aynı; seçim senin.")
+        marks = [ucuz["name"]] if ucuz["price"] != pah["price"] else []
+    elif ma is True or mb is True:
+        iyi = a_ if ma is True else b_
+        son = f"Şartlarının hepsini yalnız {iyi['name']} karşılıyor; öteki daha ucuz olsa bile eşdeğer değil."
+        marks = [iyi["name"]]
+    else:
+        son = "İkisi de şartlarının hepsini karşılamıyor (ya tutmuyor ya sayfada yazmıyor); listedeki başka ürüne bakalım."
+        marks = ["karşılamıyor"]
+    return _bilgi(ad, needs, items, failed), q, f"{sat} {son}", marks
+
+
+def _esdeger(g, k, kind):
+    """2026-12-28: tükenen ürünün yerine eşdeğer: şartların hepsi tutan, sıfır, en ucuz; "?" olan sayılmaz"""
+    ad, needs, items, failed = _prep(g, kind)
+    gone = items[0]
+    gone["state"] = "tükendi"
+    soru_it = items[2]
+    soru_it["vals"][needs[0][0]] = None
+    good = _good(items, needs)
+    q = pick([f"{gone['name']} tükenmiş, yerine ne alabilirim?", f"{gone['name']} kalmamış; eşdeğeri var mı?",
+              f"{gone['name']} yoksa benzeri hangisi?"], *k)
+    not_ = f" {soru_it['name']} için {needs[0][0].lower()} sayfada yazmıyor, onu eşdeğer saymadım." if _meets(soru_it, needs) is None else ""
+    if good:
+        best = good[0]
+        a = (f"{gone['name']} tükenmiş. Şartlarının hepsini karşılayan sıfır ürünlerin en ucuzu {best['name']}: "
+             f"{_loc(best['site'])} {tl(best['price'])}.{not_}")
+        marks = [best["name"]]
+    else:
+        a = (f"{gone['name']} tükenmiş ve okunan ürünlerden şartlarının hepsini karşılayan başka sıfır ürün yok.{not_} "
+             f"{failed} okunamadı; istersen o sayfayı açalım.")
+        marks = ["yok"]
+    return _bilgi(ad, needs, items, failed), q, a, marks
+
+
+def _sayfa(g, k, kind):
+    """2026-12-28: "?" olan özellik ürünün kendi sayfasında okunur; değer şartı karşılarsa eşdeğer, karşılamazsa değil (ikizli)"""
+    ad, needs, items, failed = _prep(g, kind)
+    it = items[2]
+    it["state"] = None
+    f0, u0, m0 = needs[0]
+    f1, u1, m1 = needs[1]
+    it["vals"][f0] = max(it["vals"][f0] or 0, m0)
+    it["vals"][f1] = None
+    pool = TYPES[kind][1][1][3]
+    tutar = g.random() < 0.5
+    adaylar = [v for v in pool if (v >= m1) == tutar]
+    if not adaylar:
+        return None
+    v = g.choice(adaylar)
+    bilgi = f"{_bilgi(ad, needs, items, failed)} Ürün sayfası ({it['name']}): {f1} {_num(v)} {u1}."
+    q = pick([f"{it['name']} eşdeğer mi, sayfasına baktın mı?", f"{it['name']} istediğim gibi mi?", f"{it['name']} olur mu?"], *k)
+    if tutar:
+        a = (f"Listede {f1.lower()} yazmıyordu; ürünün kendi sayfasında {_num(v)} {u1} yazıyor, en az {_num(m1)} istemiştin, tutuyor. "
+             f"{f0} de tutuyor ({_num(it['vals'][f0])} {u0}); {it['name']} eşdeğer, fiyatı {tl(it['price'])}.")
+        marks = [_num(v), "tutuyor"]
+    else:
+        a = (f"Listede {f1.lower()} yazmıyordu; ürünün kendi sayfasında {_num(v)} {u1} yazıyor, en az {_num(m1)} istemiştin, tutmuyor. "
+             f"Bu yüzden {it['name']} eşdeğer değil.")
+        marks = [_num(v), "tutmuyor"]
+    return bilgi, q, a, marks
+
+
 MAKERS = {"secim": _secim, "okunamadi": _okunamadi, "soru": _soru, "teshir": _teshir, "hicbiri": _hicbiri,
-          "kargo": _kargo, "takip": _takip, "satinal": _satinal}
+          "kargo": _kargo, "takip": _takip, "satinal": _satinal,
+          "karsilastir": _karsilastir, "esdeger": _esdeger, "sayfa": _sayfa}  # 2026-12-28: üç yeni tür (O11 öncesi)
 
 
-def pazar_rows(d: dict, n: int = 24) -> list[dict]:
+def pazar_rows(d: dict, n: int = 33) -> list[dict]:  # 2026-12-28: 24 → 33 (11 tür, tür başına 3)
     """Kendi tohumuyla (ortak rastgele akışı tüketmez)."""
     seed = int(d.get("seed", 0))
     g = random.Random(seed * 6131 + 71)
@@ -257,11 +357,15 @@ def pazar_rows(d: dict, n: int = 24) -> list[dict]:
     for i in range(n):
         tur = names[i % len(names)]
         kind = sorted(TYPES)[(i // len(names) + seed) % len(TYPES)]
-        made = MAKERS[tur](g, (seed, i, tur), kind)
-        if not made:
-            continue
-        bilgi, q, a, marks = made
-        row = _row(bilgi, [(q, a)], f"pazar-{tur}")
+        row = None
+        for _ in range(3):  # 2026-12-28: Bilgi sınırına takılan (uzun) teklif listesinde yeniden dene
+            made = MAKERS[tur](g, (seed, i, tur), kind)
+            if not made:
+                continue
+            bilgi, q, a, marks = made
+            row = _row(bilgi, [(q, a)], f"pazar-{tur}")
+            if row:
+                break
         if row:
             row["isaret"] = [m for m in marks if m]
             out.append(row)

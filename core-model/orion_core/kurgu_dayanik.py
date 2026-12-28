@@ -56,7 +56,8 @@ def _low(q: str) -> str:
 
 
 def _copy(r: dict, **kw) -> dict:
-    x = {k: v for k, v in r.items() if k not in ("turns", "q", "a")}
+    # ikiz kimliği kopyalanmaz: kopya tek başına bir satırdır (yoksa ikizin seçim birimi 3 satır olur, hiç seçilmez)
+    x = {k: v for k, v in r.items() if k not in ("turns", "q", "a", "ikiz_id", "ikiz_adet", "block19")}
     x.update(kw)
     x["kind"] = r["kind"] + "-dayan"
     x["training_allowed"] = True

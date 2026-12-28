@@ -236,16 +236,31 @@ def hafiza_rows(recs: list[dict], rng: random.Random) -> list[dict]:
         you, ask, good, bad, a_good, a_bad, sad = n
         op = v["op"]
         if op == "anlat":
-            a = ("Geçmiş olsun, çok üzüldüm. Not aldım; birkaç gün sonra nasıl olduğunu sorarım."
-                 if sad else "Ne güzel, not aldım; birkaç gün sonra nasıl geçtiğini sorarım.")
+            # 2026-12-28: üç sabit cümle aynı cevap sınırında eriyordu (2186 satırdan 60'ı kalıyordu); cevap ne not
+            # edildiğini söyler (konuya bağlı) ve aynı anlamı farklı söyler
+            yc = _cap(you)
             if "sınav" in v["what"] or "görüşme" in v["what"]:
-                a = "Başarılar, eminim iyi geçecek! Not aldım, sonra nasıl geçtiğini sorarım."
+                a = rng.choice([f"Başarılar, eminim iyi geçecek! {yc} not aldım, sonra nasıl geçtiğini sorarım.",
+                                f"Bol şans! {yc} not ettim; sonucu merak ediyorum, sonra sorarım.",
+                                f"Başarılar dilerim. {yc} aklımda tutuyorum; nasıl geçtiğini sonra sorarım."])
+            elif sad:
+                a = rng.choice([f"Geçmiş olsun, çok üzüldüm. {yc} not aldım; birkaç gün sonra nasıl olduğunu sorarım.",
+                                f"Çok üzüldüm, geçmiş olsun. {yc} not ettim; birkaç gün içinde hâlini sorarım.",
+                                f"Geçmiş olsun. {yc} aklımda tutuyorum; sonra nasıl olduğunu sorarım."])
+            else:
+                a = rng.choice([f"Ne güzel! {yc} not aldım; birkaç gün sonra nasıl geçtiğini sorarım.",
+                                f"Sevindim. {yc} not ettim; nasıl gittiğini sonra sorarım.",
+                                f"Ne güzel haber. {yc} aklımda; birkaç gün sonra sorarım."])
             out.append(_row(_mem("bu kişiyle ilgili not yok."), [(_cap(v["what"]) + ".", a)], "hafiza-not"))
         elif op == "unut":
-            first = ("Geçmiş olsun, çok üzüldüm." if sad else "Anladım.") + " Not aldım."
+            first = rng.choice(["Geçmiş olsun, çok üzüldüm.", "Çok üzüldüm, geçmiş olsun."] if sad else ["Anladım.", "Peki.", "Öyle mi?"]) + \
+                " " + rng.choice([f"{_cap(you)} not aldım.", "Not aldım.", f"{_cap(you)} not ettim."])
             forget = rng.choice(["Aslında bunu unut, kimse bilmesin.", "Bunu not etme, unut lütfen.", "Bunu sil, konuşmak istemiyorum."])
-            out.append(_row(_mem("bu kişiyle ilgili not yok."), [(_cap(v["what"]) + ".", first),
-                            (forget, "Tamam, notu sildim; bir daha açmayacağım.")], "hafiza-unut"))
+            gone = rng.choice([f"Tamam, {you} yazdığım notu sildim; bir daha açmayacağım.",
+                               "Tamam, notu sildim; bir daha açmayacağım.",
+                               f"Peki, sildim; {you} bir daha konu etmem.",
+                               f"Anlaşıldı, notu sildim; bu konuyu kendiliğimden açmayacağım."])
+            out.append(_row(_mem("bu kişiyle ilgili not yok."), [(_cap(v["what"]) + ".", first), (forget, gone)], "hafiza-unut"))
         elif op == "sor":
             ago = v["ago"]
             ctx = _mem(f"{ago} gün önce: \"{v['what']}\".")

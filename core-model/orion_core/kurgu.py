@@ -259,7 +259,12 @@ def scene_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
                 k = rng.choice(absent)
                 q, _, _ = ACT_Q[k]
                 verb = q.split("kim ", 1)[1].replace("kimi ", "").replace("kime ", "").rstrip("?")
-                ans = f"Metindeki satırlara bakınca böyle bir şey görünmüyor; bu sahnede kimse {verb}."
+                # 2026-12-28: cevap sahnedeki kişileri anar (yedi sabit cümle aynı cevap sınırında eriyordu)
+                kim = list(dict.fromkeys(x["who"] for x in shown))[:3]
+                kim_s = (", ".join(kim[:-1]) + " ve " + kim[-1]) if len(kim) > 1 else (kim[0] if kim else "")
+                ans = rng.choice([f"Metindeki satırlara bakınca böyle bir şey görünmüyor; bu sahnede kimse {verb}."]
+                                 + ([f"Satırlarda {kim_s} var ama kimse {verb}; olmayanı uydurmayayım.",
+                                     f"Sahnede {kim_s} konuşuyor; metinde kimse {verb}."] if kim_s else []))
                 ans = ans.replace("kimse öneri sundu", "kimse öneri sunmadı").replace("kimse rüşvet teklif etti", "kimse rüşvet teklif etmedi")
                 ans = (ans.replace("suçladı.", "suçlamadı.").replace("savundu.", "savunmadı.").replace("tehdit etti.", "tehdit etmedi.")
                        .replace("katıldı.", "katılmadı.").replace("karşı çıktı.", "karşı çıkmadı."))
@@ -526,10 +531,10 @@ def court_rows(town: dict, rng: random.Random) -> list[dict]:
         if rng.random() < 0.5 and not (yes and no):  # kural sorusu çok sayıda; çelişkili davalar hep alınır
             continue
         if c["verdict"] == "suclu" and yes == 0 and no == 0:
-            a = (f"Yasaya bakalım: «{law['text']}» Tanık yok; ama şikâyetçinin ifadesini yalanlayan da yok. "
+            a = (rng.choice(["Yasaya bakalım:", "Yasa şöyle diyor:", "Önce yasanın metni:", "Kasaba yasasında yazan:"]) + f" «{law['text']}» Tanık yok; ama şikâyetçinin ifadesini yalanlayan da yok. "
                  f"Öyleyse yasa uygulanır: {c['accused']} için karar {law['penalty']}.")
         elif c["verdict"] == "suclu":
-            a = (f"Yasaya bakalım: «{law['text']}» Şikâyetçinin ifadesini {yes} tanık doğruluyor"
+            a = (rng.choice(["Yasaya bakalım:", "Yasa şöyle diyor:", "Önce yasanın metni:", "Kasaba yasasında yazan:"]) + f" «{law['text']}» Şikâyetçinin ifadesini {yes} tanık doğruluyor"
                  + (f", {no} tanık yalanlıyor" if no else "") + f"; doğrulayan taraf ağır basıyor. "
                  f"Öyleyse yasa uygulanır: {c['accused']} için karar {law['penalty']}.")
         else:
@@ -539,7 +544,10 @@ def court_rows(town: dict, rng: random.Random) -> list[dict]:
         if yes and no and rng.random() < 0.9:
             liar = next(t["witness"] for t in c["testimonies"] if t["says"] == "olmadi")
             ok = next(t["witness"] for t in c["testimonies"] if t["says"] == "oldu")
-            a = (f"Hayır, çelişiyorlar: {ok} olayın olduğunu, {liar} ise olmadığını söylüyor. İkisi birden doğru olamaz. "
+            a = (rng.choice([f"Hayır, çelişiyorlar: {ok} olayın olduğunu, {liar} ise olmadığını söylüyor.",
+                             f"Tutmuyor. {ok} olay oldu diyor, {liar} olmadı diyor.",
+                             f"Hayır: {liar} olayın olmadığını söylüyor, {ok} ise olduğunu.",
+                             f"İfadeler birbirini tutmuyor; {ok} \"oldu\", {liar} \"olmadı\" diyor."]) + " İkisi birden doğru olamaz. "
                  f"Kimin doğru söylediğini anlamak için olay anında nerede durduklarını ve ne gördüklerini sormak gerekir. "
                  f"{liar} olayı nereden izliyordu, sorabilir miyiz?")
             out.append(_row(ctx, "Tanıkların ifadeleri birbirini tutuyor mu?", a, "adliye-celiski"))
@@ -988,6 +996,8 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += matematik_rows(d)  # 2026-12-20: Bilgi'siz hesap, çok adımlı problem, mantık, belge okuma
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
     rows = orion_sesi.uygula(rows)  # 2026-12-25: tek ses (cevapta uzman etiketi yok), kasaba parası "lira"
+    from .kurgu_sayi_ikiz import sayi_ikiz_rows
+    rows += sayi_ikiz_rows(rows, Path(src).name)  # 2026-12-28: aynı soru, Bilgi'de tek sayı farklı → cevap da farklı (ikiz)
     rows += dayanik_rows(rows)  # 2026-12-19 (O8 karnesi): başka ağızdan soru + Bilgi'de ilgisiz cümle (sınava girmez)
     # 2026-12-10: gerçek kullanıcı yazımı (slm, nbr, Türkçe harfsiz klavye, harf kayması); yalnız kullanıcı turları
     rows = yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")

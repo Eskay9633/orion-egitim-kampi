@@ -231,13 +231,14 @@ def zoe(g: random.Random):
 
 # ------------------------------------------------------------------ Sophia: internette arama
 
-TOPICS = [("deprem çantası", "Deprem çantasında neler olmalı", "afad.gov.tr"), ("ekşi maya", "Ekşi maya nasıl yapılır", "yemek.com"),
-          ("kara delik", "Kara delik nedir", "tr.wikipedia.org"), ("domates fidesi", "Domates fidesi dikimi", "tarim.gov.tr"),
-          ("pil ömrü", "Telefon pil ömrünü uzatmanın yolları", "teknoloji.com"), ("kedi aşısı", "Kedi aşı takvimi", "veteriner.org"),
-          ("zeytinyağı saklama", "Zeytinyağı nasıl saklanır", "tarim.gov.tr"), ("bisiklet bakımı", "Bisiklet bakımı adım adım", "bisiklet.org"),
-          ("güneş paneli", "Evde güneş paneli kurulumu", "enerji.gov.tr"), ("kış lastiği", "Kış lastiği ne zaman takılır", "trafik.gov.tr"),
-          ("ekmek mayası", "Ev ekmeği için maya oranı", "yemek.com"), ("balkon bahçesi", "Balkonda sebze yetiştirme", "tarim.gov.tr"),
-          ("uyku düzeni", "Uyku düzeni için öneriler", "saglik.gov.tr"), ("su arıtma", "Ev tipi su arıtma çeşitleri", "teknoloji.com")]
+# 2026-12-28 (Codex R21b denetimi): gerçek kurum/site adına uydurma sayfa numarası eklenmez; alan adları kurgu (.example, RFC 2606)
+TOPICS = [("deprem çantası", "Deprem çantasında neler olmalı", "afetrehberi.example"), ("ekşi maya", "Ekşi maya nasıl yapılır", "mutfakdefteri.example"),
+          ("kara delik", "Kara delik nedir", "bilimsozlugu.example"), ("domates fidesi", "Domates fidesi dikimi", "bahcerehberi.example"),
+          ("pil ömrü", "Telefon pil ömrünü uzatmanın yolları", "teknolojidefteri.example"), ("kedi aşısı", "Kedi aşı takvimi", "patirehberi.example"),
+          ("zeytinyağı saklama", "Zeytinyağı nasıl saklanır", "bahcerehberi.example"), ("bisiklet bakımı", "Bisiklet bakımı adım adım", "bisikletkulubu.example"),
+          ("güneş paneli", "Evde güneş paneli kurulumu", "enerjirehberi.example"), ("kış lastiği", "Kış lastiği ne zaman takılır", "yolrehberi.example"),
+          ("ekmek mayası", "Ev ekmeği için maya oranı", "mutfakdefteri.example"), ("balkon bahçesi", "Balkonda sebze yetiştirme", "bahcerehberi.example"),
+          ("uyku düzeni", "Uyku düzeni için öneriler", "saglikdefteri.example"), ("su arıtma", "Ev tipi su arıtma çeşitleri", "teknolojidefteri.example")]
 
 
 def sophia(g: random.Random):

@@ -1,5 +1,6 @@
 """Problem çözme aileleri ve bölümlü ajan sınavı (2026-12-11)."""
 import json
+import re
 import random
 from collections import Counter
 from pathlib import Path
@@ -42,7 +43,8 @@ def test_missing_info_is_asked_not_invented():
         if r["kind"].endswith("-eksik"):
             a = r["turns"][0][1]
             assert "gerekiyor" in a and "Uydurmam" in a
-            assert not any(ch.isdigit() for ch in a)  # sayı uydurmaz
+            # sayı uydurmaz: cevaptaki her sayı Bilgi'de yazılı (2026-12-28: bilinen sayıyı anabilir)
+            assert all(n in r["bilgi"] for n in re.findall(r"\d+", a.replace(".", ""))), a
         if r["kind"].endswith("-tamamla"):
             assert len(r["turns"]) == 2 and "=" in r["turns"][1][1]
 

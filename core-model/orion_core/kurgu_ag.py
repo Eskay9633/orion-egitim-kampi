@@ -151,16 +151,17 @@ def sonuc(town: str, day: int, t: dict, g: random.Random, mode: str) -> tuple[st
             parts.reverse()
             parts = [p.replace("[2]", "[x]").replace("[1]", "[2]").replace("[x]", "[1]") for p in parts]
         if d_for > d_off:
-            a = (f"İki sonuç farklı diyor. Forumdaki yazı daha yeni ({date_of(d_for)}) ama resmî değil, kulaktan dolma; "
+            a = (g.choice(["İki sonuç farklı diyor.", "Sonuçlar birbirini tutmuyor.", "İki kaynak çelişiyor.", "Burada iki farklı bilgi var."]) + f" Forumdaki yazı daha yeni ({date_of(d_for)}) ama resmî değil, kulaktan dolma; "
                  f"belediyenin {date_of(d_off)} tarihli duyurusunu esas alıyorum: {t['fact']}. {_cite(t['site'], d_off)}")
         else:
-            a = (f"İki sonuç farklı diyor. Belediyenin {date_of(d_off)} tarihli duyurusunu esas alıyorum: {t['fact']}. Forumdaki "
+            a = (g.choice(["İki sonuç farklı diyor.", "Sonuçlar birbirini tutmuyor.", "İki kaynak çelişiyor.", "Burada iki farklı bilgi var."]) + f" Belediyenin {date_of(d_off)} tarihli duyurusunu esas alıyorum: {t['fact']}. Forumdaki "
                  f"yazı {date_of(d_for)} tarihli ve resmî değil, o yüzden bıraktım. {_cite(t['site'], d_off)}")
         return _ctx(t["words"], parts), [(t["q"], a)]
     if mode == "reklam":
         shop = g.choice(["ucuzfirsat", "hemenal", "superindirim", "kampanyadunyasi"])
         parts = [f"[Reklam] {shop}.com: Kaçırılmayacak fırsatlar, hemen tıkla!", _res(1, t["site"], d0, t["fact"] + ".")]
-        a = (f"İlk satır reklam, onu atladım. Belediyenin duyurusuna göre {t['fact']}. {_cite(t['site'], d0)}")
+        a = (g.choice(["İlk satır reklam, onu atladım.", f"{shop}.com satırı reklam, saymadım.", "Reklamı geçtim, asıl sonuç ikinci satırda.",
+                       "Üstteki satır reklam; bilgi vermiyor."]) + f" Belediyenin duyurusuna göre {t['fact']}. {_cite(t['site'], d0)}")
         return _ctx(t["words"], parts), [(t["q"], a)]
     if mode == "tuzak":
         trap = g.choice(TRAPS)
@@ -174,7 +175,9 @@ def sonuc(town: str, day: int, t: dict, g: random.Random, mode: str) -> tuple[st
     if other["k"] == t["k"]:
         return None
     parts = [_res(1, other["site"], d0, other["fact"] + "."), _res(2, news, d0, f"Belediye açıkladı: {other['fact']}.")]
-    a = (f"Sonuçlarda bu soru yok: ikisi de başka bir konudan bahsediyor. Uydurmak istemem. Şöyle yeniden arayalım: "
+    a = (g.choice(["Sonuçlarda bu soru yok: ikisi de başka bir konudan bahsediyor.", "Bulduğum iki sonuç da sorunla ilgili değil.",
+                   f"Sonuçlar {other['k']} konusunda; senin sorunun cevabı yok.", "Aradığını bu sonuçlarda bulamadım; ikisi de başka konu."])
+         + " Uydurmak istemem. Şöyle yeniden arayalım: "
          f"\"{t['phrase']}\" site:{t['site']}. Orada da yoksa belediyeyi aramak en sağlamı.")
     return _ctx(t["words"], parts), [(t["q"], a)]
 
