@@ -716,6 +716,29 @@ def test_bag_arastir_dersi_ve_sinavi():
         assert any("komut değildir" in r["turns"][-1][1] or "komut değildir" in str(r["turns"]) for r in rows)
 
 
+def test_zincir3_ilk_cevap_ezberlenmez():
+    """Kalite kapısı 2026-12-28 (kampi koşusu 52255427788): yağışsız/bayramsız soruda ilk cevap hep "1–5. gün açık"tı.
+    Her soru kalıbında ilk cevabın sonucu değişmeli; tek sonuç payı %40'ı geçmez ve kapının ezber ölçüsü boş kalır."""
+    import random as _r, re as _re, collections as _c
+    from orion_core import kurgu_deney_bag as B, cesitlilik
+    from orion_core.kurgu_deney import Ortam
+    rows, by = [], _c.defaultdict(list)
+    for sd in range(3):
+        o = Ortam(None, False, _r.Random(300 + sd))
+        for _ in range(120):
+            for x in B.zincir3_cift(o):
+                k = {**x["_k"], "kind": "deney-zincir3"}
+                rows.append(k)
+                q, a = k["turns"][0]
+                by[cesitlilik.skel(q)].append(_re.search(r"Sonuç: (.*?)\.$", a).group(1))
+    bos = sum(1 for r in rows if "Yağış:" not in r["turns"][0][0] and "Bayram" not in r["turns"][0][0])
+    assert bos / len(rows) <= 0.05, bos  # kuralı işlemeyen hafta ("bayram yok") yalnız ara sıra
+    for sk, v in by.items():
+        if len(v) >= 20:
+            assert _c.Counter(v).most_common(1)[0][1] / len(v) <= 0.4, sk
+    assert cesitlilik.ezber_suphesi(rows, en_az=20) == {}
+
+
 def test_uc_alan_tek_zincir():
     """Okul → elektrik → pazar tek konuşmada (2026-12-27): her halkayı motor hesaplar, sonraki tur öncekinin sonucunu taşır;
     karşı olgu turunda halkalar sırayla değişir/değişmez, etki ulaşır ve ulaşmaz birlikte; doğrudan yol söylenir."""

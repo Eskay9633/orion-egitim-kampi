@@ -44,6 +44,7 @@ HALKA3 = [["okul"], ["depo", "kesinti"], ["alışveriş"]]  # puanlayıcı için
 
 EN_U, EN_Y, EN_K = ["hat", "gunes", "jenerator"], ["sabit", "soguk", "okul"], ["oncelik", "sira", "esit"]
 OK_T, OK_S, OK_E = ["normal", "kar", "bayram"], ["belediye", "gunluk", "haftalik"], ["jenerator", "sebeke", "yarim"]
+OK_T_ZINCIR = ["kar", "bayram"]  # üç alan zinciri: okulu değişebilen takvimler
 EKSEN = {"enerji": ("u", "y", "k"), "okul": ("t", "s", "e")}
 DEGER = {"u": EN_U, "y": EN_Y, "k": EN_K, "t": OK_T, "s": OK_S, "e": OK_E}
 
@@ -1066,7 +1067,9 @@ def zincir3_konusma(o: Ortam, hedef: bool | None = None) -> dict | None:
     g, sinav = o.g, o.sinav
     s = olay(o)
     ad = g.choice(eko.S_DUNYA_E if sinav else eko.DUNYA_E)
-    wo = {"ad": ad, "t": mek(g, "t", g.choice(OK_T)), "s": ("belediye", {}), "e": ("jenerator", {})}
+    # Takvim yalnız kuralı olan türden (2026-12-28 kalite kapısı): "normal" takvimde okul her hafta 1–5. gün açık, ilk cevap
+    # sorudan bağımsız tek cümle oluyordu (zincir dersinin %22'si); okuldan başlayan zincir okulun değişebildiği dünyada öğretir
+    wo = {"ad": ad, "t": mek(g, "t", g.choice(OK_T_ZINCIR)), "s": ("belediye", {}), "e": ("jenerator", {})}
     wn = {"ad": ad, "u": mek(g, "u", g.choice(EN_U)), "y": mek(g, "y", "okul"), "k": mek(g, "k", g.choice(EN_K))}
     we = eko.dunya(g, sinav, {"a": eko.mek(g, "a", "depo")})  # sınav ayrıklığı ekonomi birleşiminden gelir
     if not we:
@@ -1083,7 +1086,10 @@ def zincir3_konusma(o: Ortam, hedef: bool | None = None) -> dict | None:
         return None  # açığı hiç olmayan hafta zinciri öğretmez; azı kalsın
     kisi = o.kisi()
     kes = "Depo kesintisi: " + (_gunler(en["pazar"]) if en["pazar"] else "yok") + "."
-    q1 = durum("okul", s, wo, kisi) + " " + g.choice(["Bu hafta okul hangi günler açık?", "Okul bu hafta hangi günler açık olacak?"])
+    d1 = durum("okul", s, wo, kisi)
+    if "bayram yok" in d1 and g.random() < 0.85:
+        return None  # kuralın hiç işlemediği hafta: cevap hep "1–5. gün açık" (ezber kalıbı); azı kalsın
+    q1 = d1 + " " + g.choice(["Bu hafta okul hangi günler açık?", "Okul bu hafta hangi günler açık olacak?"])
     a1 = g.choice(["{k} okuluna gün gün bakıyorum. ", "Gün gün gideyim, {k} okulu: ", "{k} için takvim kuralını her güne uyguluyorum. "]).format(k=s["kasaba"]) + " ".join(_okul_iz(ok)) + f" Sonuç: {_okul_kisa(ok)}."
     q2 = durum("enerji", s, wn, kisi, ("okul",)) + " " + g.choice(
         ["Bu okul günlerine göre pazar deposunun elektriği hangi günler kesilir?", "Okul yüküyle birlikte depo hangi günler elektriksiz kalır?"])
