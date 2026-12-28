@@ -72,7 +72,7 @@ EKSIK = {
              "{b} tıklama hedefliyorum.", "maliyet", "kese", "×"),
     "grace": ("Bir sayfanın başlığını düzeltmek {a} dakika sürüyor.", "Hepsini düzeltmek ne kadar sürer?",
               "kaç sayfanın başlığı bozuk olduğu", "{b} sayfanın başlığı bozuk.", "süre", "dakika", "×"),
-    "emma": ("İlaç kutusunda {a} tablet var.", "Kutu kaç gün yeter?", "günde kaç tablet içtiğin", "Günde {b} tablet içiyorum.",
+    "emma": ("Arşivde günde {a} dosya işleniyor.", "Arşiv işi kaç gün sürer?", "toplam dosya sayısı", "Toplam {b} dosya var.",
              "süre", "gün", "÷"),
     "david": ("Duvarın bir metresini örmek {a} tuğla istiyor.", "Kaç tuğla almalıyız?", "duvarın kaç metre olduğu",
               "Duvar {b} metre.", "tuğla", "tuğla", "×"),

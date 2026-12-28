@@ -57,7 +57,7 @@ from .kurgu_orgut import orgut_rows
 from .kurgu_buyume import buyume_rows
 from .kurgu_koy import koy_rows
 from .kurgu_kasaba3 import kasaba3_rows
-from .kurgu_gercek import daginik_rows, derlem_rows, oran_rows
+from .kurgu_gercek import daginik_rows
 from .kurgu_matematik import matematik_rows
 from .kurgu_madde import madde_rows
 from .kurgu_sayfa import sayfa_rows
@@ -821,13 +821,117 @@ def _lines(path: Path):
                 yield json.loads(line)
 
 
+def _ilce_metinleri(d):
+    """Yalnız motorun gözlemleri. Gün, kayıt ve dünyayı koru."""
+    move = -1
+    for index, event in enumerate(d.get("log", [])):
+        if event.get("type") not in {"pazar", "hava", "goc", "meclis"}:
+            continue
+        day = event["day"]
+        if event["type"] == "pazar":
+            prices = event["prices"]
+            if len(prices) < 2:
+                continue
+            a, b = sorted(prices, key=lambda x: x["price"])[::len(prices)-1]
+            delta = b["price"] - a["price"]
+            ctx = (f"{d['ilce']}, {day}. gün. {event['item']} için bir {event['unit']} fiyatı "
+                   f"{a['town']} pazarında {a['price']}, {b['town']} pazarında {b['price']} lira.")
+            r = _row(ctx, "Üç birim alırsam ilk pazarı seçmenin yol hariç kazancı nedir?",
+                     f"Birim farkı {delta} lira. Üç birimde {3*delta} lira tasarruf edilir.", "oran-pazar")
+        elif event["type"] == "hava" and day % 4 == 1:
+            towns = event["towns"]
+            if not towns:
+                continue
+            wet = [t["town"] for t in towns if t["amount"] > 0]
+            ctx = f"{d['ilce']}, {day}. gün yağış (mm): " + ", ".join(
+                f"{t['town']} {t['amount']}" for t in towns)
+            r = _row(ctx, "Yağış kaydında sıfırı aşan yerlerin toplam içindeki payı ne?",
+                     f"Yağışlı yerler: {', '.join(wet) or 'yok'}. Yağışlı yerlerin payı {len(wet)}/{len(towns)}.", "oran-yagis")
+        elif event["type"] == "meclis":
+            votes = Counter(v["vote"] for v in event["votes"])
+            winner = event["winner"]
+            if not votes or winner not in votes:
+                continue
+            tally = ", ".join(f"{t} {v}" for t, v in sorted(votes.items()))
+            ctx = f"{d['ilce']}, {day}. gün meclis tutanağı. Oylar: {tally}. Karar {winner} lehine."
+            gap = votes[winner] - max((v for t, v in votes.items() if t != winner), default=0)
+            r = _row(ctx, "Kazananı tek başına oy farkı açıklıyor mu?",
+                     f"Evet, en yakın rakibinden {gap} oy fazla aldı." if gap else
+                     "Hayır, en yüksek oy eşit. Karar için ek bir kural gerekli.", "ders-karar")
+        elif event["type"] == "goc":
+            move += 1
+            who, src, dest = event["who"], event["from"], event["to"]
+            ctx = (f"{d['ilce']} yerleşim günlüğü. {day}. gün {who} için adres değişti. "
+                   f"Eski kayıt {src}, yeni kayıt {dest}. Bildirilen gerekçe {event['reason']}.")
+            if index % 2:
+                r = _row(ctx, "Taşınmanın yönünü ve nedenini tek cümlede özetle.",
+                         f"{who} için eski yer {src}, yeni yer {dest}, taşınma nedeni {event['reason']}.", "ders-goc")
+            else:
+                r = _row(ctx, f"Birisi yeni adresin {src} olduğunu söyledi. Hangi kayda dayanarak karar verirsin?",
+                         f"{src} eski adres. {day}. günün yeni kaydına göre doğru yer {dest}.", "ders-adres")
+        else:
+            continue
+        r["kayit_izi"] = [d["seed"], index, event["type"], day]
+        if event["type"] != "hava":
+            number = move if event["type"] == "goc" else day
+            r["olaylar"] = [f"{d['seed']}:{event['type']}:{number}"]
+        yield r
+
+
+def _iz(r):
+    import hashlib
+    body = {k: v for k, v in r.items() if k != "sim_iz"}
+    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def _sim_satiri(r):
+    from .dialogs import kurgu_izinli
+    if not kurgu_izinli(r) or any(k in r for k in ("eser", "dataset", "external_source")):
+        return False
+    kind = r["kind"].removesuffix("-dayan")
+    if kind.startswith(("ders-", "oran-")):
+        return kind in {"ders-goc", "ders-adres", "ders-karar", "oran-pazar", "oran-yagis"} and bool(r.get("kayit_izi"))
+    return not kind.lower().startswith(("derlem", "massive", "clinc"))
+
+
+def _dogrula(r):
+    if (r.get("split", "train") != "train" or not _sim_satiri(r) or r.get("sim_iz") != _iz(r)
+            or r.get("uretim") != "orion-simulasyon-r7"):
+        raise ValueError("Kaynak izi olmayan veya değişmiş simülasyon satırı")
+
+
 def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = None) -> list[dict]:
     """Kasaba dosyasındaki her kasaba + (varsa) ilçe kayıtları → sınırsız satır listesi"""
     rows: list[dict] = []
+    clinical, paths, evidence = [], set(), []
     for town in _lines(src):
-        rows += town_rows(town, rng, texts)
+        if not {"town", "seed", "scenes"} <= town.keys() or "source" in town:
+            raise ValueError("Kasaba motor kaydı bekleniyor")
+        # Katalog kartı hem soru hem de pas sorusuna dolgu olabiliyordu.
+        quiz = town.get("yarisma") or {}
+        games = []
+        for game in quiz.get("log", []):
+            cards = []
+            for j, q in enumerate(game.get("questions", [])):
+                if q["card"]["cat"] == "tuzak":
+                    question = f"{town['town']} yarışmasının sonraki turunda kaç kişi yarışacak?"
+                    cards.append(dict(q, card=dict(cat="tuzak", trap=True, q=question, fact="")))
+                elif q["card"]["cat"] in {"hesap", "bolge", "yasa"}:
+                    cards.append(q)
+                elif game.get("scores"):
+                    score = game["scores"][j % len(game["scores"])]
+                    name = score["who"]
+                    card = dict(cat="puan", trap=False, a=str(score["dogru"]),
+                                fact=f"{name} yarışmada {score['dogru']} doğru yanıt verdi, {score['pas']} soruyu geçti.",
+                                q=f"{name} kaç soruyu doğru yanıtladı?")
+                    cards.append(dict(q, card=card))
+            games.append(dict(game, questions=cards))
+        clean = dict(town, school=[], library=[], topics=[], yarisma=dict(quiz, log=games))
+        rows += town_rows(clean, rng, {})
     if ilce and Path(ilce).exists():
         for d in _lines(ilce):
+            if not {"seed", "towns", "log", "ilce"} <= d.keys() or "source" in d:
+                raise ValueError("İlçe motor kaydı bekleniyor")
             rows += ilce_rows(d, rng)
             rows += sohbet_rows(d, rng)  # çok turlu; wrong_context_rows'a girmez
             rows += zoe_rows(d, rng)  # Zoe: kasaba WhatsApp'ı, yalnız cevap verilecek konuşmalar
@@ -857,15 +961,23 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += kasaba3_rows(d)  # deprem tatbikatı, takım görevi, hata avı, oyun ligi, yıllar, şehir
             rows += hayat_rows(d)  # uzun hayat: taşınma, iş, spor aylar içinde değişir; en son not geçerli
             rows += kopru_rows(d)  # köprü: motor sonucunu aktarma, işi motora verme ("İş:" satırı), takip sorusu
-            rows += problem_rows(d)  # problem çözme: ajan kendi motoruyla; ortak: iki ajan zincirleme
+            from . import r19
+            problems = problem_rows(d)
+            rows += problems
+            evidence.extend(r19.district(d, problems))
+            from . import r20
+            evidence.extend(r20.generate(d, problems))
             rows += buyume_rows(d)  # şehir büyüyor: Yenimahalle'nin nüfus, su, okul, otobüs, bütçe işleri
             rows += koy_rows(d)  # hayat paketi: beş köy (dağ, ova, sahil, bahçe, orman); hasat, süt, minibüs, imece, ilaç
             rows += orgut_rows(d)  # örgütler: kooperatif, meclis, kulüp, aile birliği; tehdit örgütlerine karşı savunma
             rows += daginik_rows(d)  # gerçeklik 1: araya giren söz, yanlış hatırlama, belirsiz gösterme, iki istek
-            rows += oran_rows(d)  # gerçeklik 2: TÜİK TÜFE ile fiyat/kira/maaş hesabı, mevsim ortalaması (doğrulanmadı)
+            rows.extend(_ilce_metinleri(d))
             rows += ters_rows(d)  # 2026-12-24: ikiz sorular (Bilgi'yi okumak) ve tarayıcıya uzanmak (kendi tohumu)
             rows += basamak_rows(d)  # 2026-12-25: zorluk basamakları (her basamak ayrı tür, ikiz)
             rows += dunya_rows(d)  # 2026-12-25: paralel evrenler (ikiz)
+            from .r15 import generate as clinical_pairs
+            for pair in clinical_pairs(d["seed"], False, 18, paths, set(), d):
+                clinical.extend(pair)
             rows += deney_rows(d)  # 2026-12-26: deney evreni (işleyişi farklı dünyalar, zincir, eksik bilgi, yeni kanıt, tanık, tahmin; ikiz)
             rows += oz_rows(d)  # 2026-12-25: öz farkındalık ikizleri (bilir/kaynak/yapar/hata)
             rows += akil_rows(d)  # 2026-12-25: kayıt okuma ve mantık ikizleri (kendi tohumu)
@@ -874,12 +986,19 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += isler_rows(d)  # 2026-12-24 telefon hayatı: konuşmanın içindeki işi seçmek, iş olmayanı ayırmak (kendi tohumu)
             rows += yazi_rows(d)  # 2026-12-24 yazı işleri ve dertleşme (kendi tohumu)
             rows += matematik_rows(d)  # 2026-12-20: Bilgi'siz hesap, çok adımlı problem, mantık, belge okuma
-    rows += derlem_rows()  # gerçeklik 3: Orion Derlemi cümleleri → İş satırı (varsayılan kapalı: ORION_DERLEM_SORU=1)
     rows += oku_rows(rows)  # 2026-12-07: önce Bilgi'deki sayıyı oku, sonra hesapla (zayıf türler; sınava girmez)
     rows = orion_sesi.uygula(rows)  # 2026-12-25: tek ses (cevapta uzman etiketi yok), kasaba parası "lira"
     rows += dayanik_rows(rows)  # 2026-12-19 (O8 karnesi): başka ağızdan soru + Bilgi'de ilgisiz cümle (sınava girmez)
     # 2026-12-10: gerçek kullanıcı yazımı (slm, nbr, Türkçe harfsiz klavye, harf kayması); yalnız kullanıcı turları
-    return yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")
+    rows = yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")
+    rows.extend(evidence)
+    rows.extend(clinical)  # Araç sorguları ve imzalar yazım gürültüsünden ayrı.
+    for r in rows:
+        if not _sim_satiri(r):
+            raise ValueError("Beklenmeyen üretici veya kaynak")
+        r["uretim"] = "orion-simulasyon-r7"
+        r["sim_iz"] = _iz(r)
+    return rows
 
 
 def _kind_weight(kw: dict[str, float], kind: str) -> float:
@@ -910,16 +1029,118 @@ def _cevaplar(row: dict) -> list[str]:
     return out
 
 
+def _sirala(xs):
+    """Karıştırılmış türde önce farklı zincirler, sonra sıklıkla orantılı tekrar."""
+    from .cesitlilik import desen
+    keys = [desen(r) for r in xs]
+    freq, seen = Counter(keys), Counter()
+    def rank(i):
+        key = keys[i]
+        n = seen[key]
+        seen[key] += 1
+        return -int(bool(xs[i].get("olaylar"))), n / freq[key], -int(len(key) > 1), freq[key]
+    ordered = [xs[i] for i in sorted(range(len(xs)), key=rank)]
+    if any(r.get("origin20") for r in ordered):
+        ordered.sort(key=lambda r: not r.get("origin20"))
+    if any(r["kind"] in ("deney-saglik","deney-klinik-arac") and r.get("mode") for r in ordered):
+        # Yalnız pilot satırlarının kendi yuvalarında yöntemleri sırayla temsil et.
+        # Yerleşik klinik satırlarının konumu ve aile tavanları aynı kalır.
+        slots = [i for i, r in enumerate(ordered) if r.get("mode") and r.get("ikiz_id")]
+        counts, priority = Counter(), {}
+        for i in slots:
+            r = ordered[i]
+            pair, mode = r["ikiz_id"], (r["mode"], r.get("contrast"))
+            if pair not in priority:
+                priority[pair] = counts[mode]
+                counts[mode] += 1
+        balanced = sorted((ordered[i] for i in slots), key=lambda r: priority[r["ikiz_id"]])
+        for i, r in zip(slots, balanced):
+            ordered[i] = r
+    return ordered
+
+
+def _hazir(rows, bpe):
+    from .dialogs import zincir, kayip_orani, kurgu_izinli
+    say, good, size = Counter(), [], {}
+    for r in rows:
+        if not kurgu_izinli(r):
+            say["kaynak_veya_izin"] += 1
+            continue
+        _, reason, n = zincir(r, bpe, say)
+        if not reason:
+            good.append(r)
+            size[id(r)] = n
+    return good, size, {**say, "tur_kayip_orani": kayip_orani(say)}
+
+
+KARSI_OLGU = ("damar-karsiolgu", "dunya-dal", "deney-eko-dolayli", "deney-zincir3")
+
+
+def _zincir_yolu(r):
+    """Fiyat ve adları saymadan okul, açık, kesinti ve alımın günlük düzenini ayır."""
+    from .cesitlilik import turns
+    t = turns(r)
+    if r.get("yol"):
+        return ("zincir3", json.dumps(r["yol"]))
+    energy, sale = t[1][1], t[2][1]
+    if "üretim/yük (kW)" not in energy or "arz/alım (kg)" not in sale:
+        return ("zincir3", r.get("deney"), len(t), r.get("ulasir"))
+    power = tuple(int(kap) < int(yuk) for kap, yuk in re.findall(r"(\d+)/(\d+)", energy))
+    bought = tuple(int(q) > 0 for q in re.findall(r"\d+/(\d+)", sale))
+    school = energy.partition(";")[0]
+    outage = sale.partition(" Ertesi")[0]
+    effects = tuple("değişiyor" in x for x in r.get("isaret", [])[:3]) if len(t) == 4 else ()
+    return ("zincir3", r.get("deney"), school, power, outage, bought, effects)
+
+
+def _kapsam(rows, size):
+    from .cesitlilik import turns
+    tokens, twins, kinds = Counter(), Counter(), Counter()
+    events = set()
+    multi = cf = multi_tok = cf_tok = 0
+    for r in rows:
+        k = r["kind"]
+        kinds[k] += 1
+        n = size[id(r)]
+        tokens[GRUP.get(k.split("-")[0], "?")] += n
+        if len(turns(r)) > 1:
+            multi += 1
+            multi_tok += n
+        if k.startswith(KARSI_OLGU) and (k != "deney-zincir3" or len(turns(r)) >= 4):
+            cf += 1
+            cf_tok += n
+        if "ikiz_id" in r:
+            twins[r["ikiz_id"], r.get("ikiz_adet", 2)] += 1
+        events.update(r.get("olaylar", []))
+    total = sum(tokens.values())
+    return {"tur_sayisi": len(kinds), "satir": len(rows), "cok_turlu": multi, "karsi_olgu": cf,
+            "tam_ikiz": sum(n == target for (_, target), n in twins.items()), "eksik_ikiz": sum(n != target for (_, target), n in twins.items()),
+            "olay": len(events), "token": total, "token_pay": {g: round(v/max(total, 1), 5)
+            for g, v in dict(tokens, cok_turlu=multi_tok, karsi_olgu=cf_tok).items()}}
+
+
+def _secim(rows, limit, rng, weights=None, kind_weights=None, tokenizer=None):
+    from .dialogs import sohbet_bpe
+    good, size, stats = _hazir(rows, tokenizer if tokenizer is not None else sohbet_bpe())
+    kept, per, fam = select(good, limit, rng, weights, kind_weights)
+    nadir = {k for k, n in Counter(r["kind"] for r in good).items() if n <= 5}
+    stats["nadir_tur_aday"] = len(nadir)
+    stats["nadir_tur_secilen"] = len(nadir.intersection(per))
+    return kept, per, fam, {"zincir": stats, "aday": _kapsam(good, size), "secilen": _kapsam(kept, size)}
+
+
 def select(rows: list[dict], limit: int, rng: random.Random,
            weights: dict[str, float] | None = None,
            kind_weights: dict[str, float] | None = None) -> tuple[list[dict], Counter, Counter]:
     """Aynı satır bir kez; karıştır; tür ve aile paylarıyla sınırla"""
     seen, uniq = set(), []
     for r in rows:
-        k = json.dumps(r, ensure_ascii=False, sort_keys=True)
+        content = {k: v for k, v in r.items() if k not in ("ikiz_id", "ikiz_adet", "olaylar", "sim_iz", "uretim", "kayit_izi")}
+        k = json.dumps(content, ensure_ascii=False, sort_keys=True)
         if k not in seen:
             seen.add(k)
             uniq.append(r)
+    del seen
     rng.shuffle(uniq)
     # Pay dengesi: hiçbir tür toplamın %12'sini aşmasın (sahne soruları çok sayıda çıkıyor; 2026-11-30: tür 20+).
     # 2026-12-01: aile payı da sınırlı — borsa (EK BOT dili) en çok %20, yönetim en çok %8; yeni aileler eskileri ezmesin.
@@ -933,8 +1154,31 @@ def select(rows: list[dict], limit: int, rng: random.Random,
     by_kind: dict[str, list[dict]] = {}
     for r in uniq:
         by_kind.setdefault(r["kind"], []).append(r)
+    from .r19 import valid_block, distribute
+    def unit(r):
+        return r.get("block19") or r["ikiz_id"]
+
+    pairs = {}
+    destek = Counter(e for r in uniq for e in r.get("olaylar", ()))
+    for k, xs in by_kind.items():
+        for r in xs:
+            if "ikiz_id" in r:
+                pairs.setdefault(unit(r), []).append(r)
+        by_kind[k] = _sirala(xs)
+        # Alternatifi az olan olayları aynı tür içinde önce değerlendir.
+        if any(r.get("olaylar") for r in xs):
+            by_kind[k].sort(key=lambda r: min((destek[e] for e in r.get("olaylar", ())), default=len(uniq)+1))
+    distribute(by_kind)
+    # Kredi hızı değişir, tür/aile/grup tavanları aynı kalır.
+    hiz = {k: 1 + sum(len(r.get("turns") or []) > 1 for r in xs) / len(xs)
+           + 0.5 * sum(bool(r.get("olaylar")) for r in xs) / len(xs)
+           + 0.75 * k.startswith(KARSI_OLGU) for k, xs in by_kind.items()}
     kinds = sorted(by_kind)
     rng.shuffle(kinds)
+    kinds.sort(key=lambda k: len(by_kind[k]))
+    # İlk geçişte nadir türlerin ilk geçerli bütün örneği için kredi avansı.
+    # Avans sonraki turlarda düşülür. Aile, grup ve kalite sınırları değişmez.
+    nadir = {k for k in kinds if len(by_kind[k]) <= 5}
     # 2026-12-10 kapalı döngü: öz sınavın TÜR çarpanı (carpan.json "tur_carpan"): modelin yanıldığı tür her turda
     # daha çok satır alır (çarpan kadar kredi; 1 → eskisiyle birebir), tür sınırı da çarpanla büyür. [0,75; 1,5]
     kw = {k: min(1.5, max(0.75, float(v))) for k, v in (kind_weights or {}).items()}
@@ -943,12 +1187,25 @@ def select(rows: list[dict], limit: int, rng: random.Random,
     # 2026-12-25 (sahibin onayı, C adımı): kalıp başına sınır. Aynı cevap iskeleti (sayı, ad, tırnak silinince kalan;
     # cesitlilik.skel) ailenin (havuzdaki satırı ile sınırının küçüğü) en çok %KALIP_PAY'ını alır (en az KALIP_EN_AZ):
     # evrende satırların %36'sı, ilişkide %50'si tek kalıptı. Cevabın hepsi alıntıysa (yazı işi) iskelet kalıp sayılmaz.
-    from .cesitlilik import skel
+    from .cesitlilik import skel, turns
     kalip, kalip_atilan = Counter(), Counter()
     ayni, ayni_atilan = Counter(), 0
     var = Counter(r["kind"].split("-")[0] for r in uniq)
     kalip_cap = {f: max(KALIP_EN_AZ, int(min(fam_cap.get(f, limit), n) * KALIP_PAY)) for f, n in var.items()}
     idx = dict.fromkeys(kinds, 0)
+    # Ortak kredi avansı yalnız yeni olay veya üç halkalı ilişki için.
+    # Nadir türlerin ilk geçişinden sonra, tüm tavanlar altında ödenir.
+    kapsam = set()
+    avans = limit // 50  # En çok yüzde iki, yalnız yeni iz için.
+    def izler(r):
+        if r["kind"] == "deney-zincir3" and len(turns(r)) >= 3:
+            return {_zincir_yolu(r)}
+        return set(r.get("olaylar", ()))
+
+    aday = {}
+    for k, xs in by_kind.items():
+        if xs[0].get("olaylar"):
+            aday[k] = iter(i for i, r in enumerate(xs) if r.get("olaylar"))
     hepsi, grup_sinir = list(kinds), True
     while len(kept) < limit and (kinds or grup_sinir):
         if not kinds:
@@ -964,30 +1221,61 @@ def select(rows: list[dict], limit: int, rng: random.Random,
             dolu = grup_sinir and g_ is not None and grup[g_] >= grup_cap[g_]
             if dolu:
                 continue
-            credit[k] += m
+            credit[k] += m * hiz[k]
             took = False
-            while credit[k] >= 1 and len(kept) < limit:
+            while len(kept) < limit and idx[k] < len(by_kind[k]):
+                erken = credit[k] < 1 and not (k in nadir and not per[k])
+                # Başka türün zaten kapsadığı olay yeni izlere engel olmasın.
+                if k in aday and not (izler(by_kind[k][idx[k]]) - kapsam):
+                    xs, i = by_kind[k], idx[k]
+                    for j in aday[k]:
+                        if j > i and izler(xs[j]) - kapsam:
+                            xs[i], xs[j] = xs[j], xs[i]
+                            break
+                if erken and (not per[k] or avans <= 0 or not (izler(by_kind[k][idx[k]]) - kapsam)):
+                    break
                 if idx[k] >= len(by_kind[k]) or per[k] >= int(cap * m) or fam[f] >= fam_cap.get(f, limit) \
                         or (grup_sinir and g_ is not None and grup[g_] >= grup_cap[g_]):
                     break
                 row = by_kind[k][idx[k]]
                 idx[k] += 1
-                t_ = row.get("turns") or [[row.get("q", ""), row.get("a", "")]]
-                ks = (f, skel(t_[-1][1]))
-                if len(ks[1].replace("«T»", "").strip()) >= 20 and kalip[ks] >= kalip_cap[f]:
-                    kalip_atilan[f] += 1
+                batch = [row]
+                if "ikiz_id" in row:
+                    batch = pairs.pop(unit(row), [])
+                    if row.get("block19") and not valid_block(batch):
+                        continue
+                    if len(batch) != (4 if row.get("block19") else row.get("ikiz_adet", 2)) or any(x["kind"] != k for x in batch):
+                        continue
+                n = len(batch)
+                if erken and n > avans:
+                    if "ikiz_id" in row:
+                        pairs[unit(row)] = batch
+                    idx[k] -= 1
+                    break
+                if (len(kept) + n > limit or per[k] + n > int(cap * m)
+                        or fam[f] + n > fam_cap.get(f, limit)
+                        or (grup_sinir and g_ is not None and grup[g_] + n > grup_cap[g_])):
                     continue
-                cv = _cevaplar(row)
-                if AYNI_CEVAP_SINIR > 0 and any(ayni[c] + cv.count(c) > AYNI_CEVAP_SINIR for c in cv):  # aynı cevap bir satırda iki kez de olabilir
-                    ayni_atilan += 1
+                counts = Counter((f, skel(a)) for x in batch for _, a in turns(x))
+                if any(len(key[1].replace("«T»", "").strip()) >= 20 and kalip[key] + v > kalip_cap[f]
+                       for key, v in counts.items()):
+                    kalip_atilan[f] += n
+                    continue
+                cv = Counter(c for x in batch for c in _cevaplar(x))
+                if AYNI_CEVAP_SINIR > 0 and any(ayni[c] + v > AYNI_CEVAP_SINIR for c, v in cv.items()):
+                    ayni_atilan += n
                     continue
                 ayni.update(cv)
-                kalip[ks] += 1
-                kept.append(row)
-                per[k] += 1
-                fam[f] += 1
-                grup[g_] += 1
-                credit[k] -= 1
+                kalip.update(counts)
+                if erken:
+                    avans -= n
+                for x in batch:
+                    kapsam.update(izler(x))
+                kept.extend(batch)
+                per[k] += n
+                fam[f] += n
+                grup[g_] += n
+                credit[k] -= n
                 took = True
             if took or (credit[k] < 1 and idx[k] < len(by_kind[k]) and per[k] < int(cap * m)
                         and fam[f] < fam_cap.get(f, limit)):
@@ -1008,16 +1296,38 @@ def grup_paylari(fam: Counter) -> dict[str, float]:
     return {g: round(v / n, 3) for g, v in c.most_common()}
 
 
+def _karantina(rows, blocked):
+    """Çelişkili görünen bağlamı bütün ikizleriyle dışarıda tut."""
+    from .r11 import contexts
+    seen, bad, groups = {}, set(), set()
+    for r in rows:
+        for k,v in contexts(r):
+            if k in blocked or seen.setdefault(k,v) != v:
+                bad.add(k)
+    del seen
+    reject = set()
+    for i,r in enumerate(rows):
+        if any(k in bad for k,_ in contexts(r)):
+            reject.add(i)
+            if "ikiz_id" in r:
+                groups.add(r["ikiz_id"])
+    return [r for i,r in enumerate(rows) if i not in reject and r.get("ikiz_id") not in groups]
+
+
 def build(src: Path, out: Path | None, limit: int = 200000, seed: int = 11, texts_path: Path | None = None,
           ilce: Path | None = None, rows_in: list[Path] | None = None, rows_out: Path | None = None, rows_max: int = 0,
-          weights: dict[str, float] | None = None, kind_weights: dict[str, float] | None = None) -> dict:
+          weights: dict[str, float] | None = None, kind_weights: dict[str, float] | None = None, tokenizer=None, quarantine=None) -> dict:
     """out=None: seçim yapılmaz (uzun koşuda ilçe ilçe havuza yazmak için rows_out ile kullanılır)."""
     rng = random.Random(seed)
-    texts = load_texts(texts_path)
+    texts = {}  # Eski --kutuphane seçeneği dosya açmaz.
     rows = generate(src, rng, texts, ilce)
+    audit = {}
     if rows_out:
         # Havuz parçası da pay kurallarıyla seçilir (rastgele kesit ilçe gibi küçük aileleri boğardı)
-        pool = rows if not rows_max or len(rows) <= rows_max else select(rows, rows_max, rng)[0]
+        if rows_max:
+            pool, _, _, audit["ilce_secim"] = _secim(rows, rows_max, rng, tokenizer=tokenizer)
+        else:
+            pool = rows
         Path(rows_out).parent.mkdir(parents=True, exist_ok=True)
         with _open(Path(rows_out), "wt") as f:
             for r in pool:
@@ -1025,22 +1335,49 @@ def build(src: Path, out: Path | None, limit: int = 200000, seed: int = 11, text
     havuz = 0
     for p in rows_in or []:
         for r in _lines(Path(p)):
+            _dogrula(r)
             rows.append(r)
             havuz += 1
-    stats = {"uretilen": len(rows) - havuz, "havuzdan": havuz, "kasaba_kaynak": str(src), "kutuphane_eser": sorted(texts)}
+    stats = {**audit, "uretilen": len(rows) - havuz, "havuzdan": havuz, "kasaba_kaynak": str(src), "kutuphane_eser": sorted(texts)}
     if out is None:
         return stats
     # 2026-12-10 veri denetimi: kanıtlı kirli satır (yanlış hesaplı altın cevap, boş, şablon artığı, sayısal çelişki) atılır
     from .veri_denetim import ayikla
+    # Eski havuzda yarışmaya aktarılırken tahtası kaybolmuş sorular
+    # olabilir. Yanıttan ipucu üretme ve eksik kaydı seçme.
+    def eksik_tahta(r):
+        if not r["kind"].startswith("buyuk-soru"):
+            return False
+        from .cesitlilik import turns
+        return any(a.startswith("Tahtadaki kelime ") and "tahtada:" not in q
+                   for q, a in turns(r))
+    n_raw = len(rows)
+    rows = [r for r in rows if not eksik_tahta(r)]
+    stats["eksik_tahta"] = n_raw - len(rows)
     rows, denetim = ayikla(rows)
-    kept, per, fam = select(rows, limit, rng, weights, kind_weights)
+    if rows_in:
+        # Kaynak, ajan veya denetim işaretleri farklı olsa da model aynı
+        # girdiyi ve aynı yanıt dizisini görür. Eksik kalan ikizi select eler.
+        from .cesitlilik import turns
+        visible = {}
+        for r in rows:
+            key = (r.get("bilgi") or "", tuple((q.strip(), a.strip()) for q, a in turns(r)))
+            visible.setdefault(key, r)
+        stats["gorunur_tekrar"] = len(rows) - len(visible)
+        rows = list(visible.values())
+        del visible
+    if quarantine is not None:
+        initial = len(rows)
+        rows = _karantina(rows, {x[0] for x in json.loads(Path(quarantine).read_text(encoding="utf8"))})
+        stats["karantina"] = initial-len(rows)
+    kept, per, fam, stats["secim"] = _secim(rows, limit, rng, weights, kind_weights, tokenizer)
     out.parent.mkdir(parents=True, exist_ok=True)
     with _open(out, "wt") as f:
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    from .cesitlilik import ezber_suphesi, report
+    from .cesitlilik import baglam, report
     return {"toplam": len(kept), "turler": dict(per), "aileler": dict(fam), "gruplar": grup_paylari(fam), "cesitlilik": report(kept),
-            "ezber_suphesi": ezber_suphesi(kept), "kalip_atilan": getattr(select, "kalip_atilan", {}), "ayni_cevap_atilan": getattr(select, "ayni_cevap_atilan", 0), "ayni_cevap_sinir": AYNI_CEVAP_SINIR, "denetim": denetim, **stats, **({"oz_sinav_carpan": weights} if weights else {}),
+            **baglam(kept), "kalip_atilan": getattr(select, "kalip_atilan", {}), "ayni_cevap_atilan": getattr(select, "ayni_cevap_atilan", 0), "ayni_cevap_sinir": AYNI_CEVAP_SINIR, "denetim": denetim, **stats, **({"oz_sinav_carpan": weights} if weights else {}),
             **({"oz_sinav_tur_carpan": kind_weights} if kind_weights else {})}
 
 
@@ -1049,7 +1386,7 @@ def main(argv=None) -> None:
     ap.add_argument("src")
     ap.add_argument("out", help="seçilmiş eğitim dosyası; '-' ise seçim yapılmaz (yalnız --rows-out)")
     ap.add_argument("--limit", type=int, default=200000)  # 2026-12-03: 20000 → 26000; 2026-12-04: → 40000; 2026-12-05: → 80000; 2026-12-13 (sahibin onayı): → 200000
-    ap.add_argument("--kutuphane", help="kutuphane.py çıktısı (kutuphane.jsonl.gz); yoksa ders soruları üretilmez")
+    ap.add_argument("--kutuphane", help="Eski çağrılarla uyumluluk için kabul edilir, dosya okunmaz")
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--stats")
     # 2026-12-04: ilçe ve uzun koşu havuzu
@@ -1058,7 +1395,15 @@ def main(argv=None) -> None:
     ap.add_argument("--rows-max", type=int, default=0, help="havuz parçasına en çok bu kadar satır (rastgele)")
     ap.add_argument("--rows-in", nargs="*", default=[], help="önceden üretilmiş havuz parçaları; seçime katılır")
     ap.add_argument("--weights", help="öz sınav carpan.json (aile → çarpan); yoksa paylar aynen")
+    ap.add_argument("--karantina", type=Path, help="R10 engelli bağlamlar ve havuz içi cevap denetimi")
+    ap.add_argument("--tokenizer", type=Path, help="Yerel R9 17408 adayıyla pencereyi ölç")
     a = ap.parse_args(argv)
+    tokenizer = None
+    if a.tokenizer:
+        from .dialog_guard import checked, identity
+        tokenizer = checked(a.tokenizer)
+        if identity(tokenizer) != "303a724ef15ff5388cc60d4c48a10224b82c70caacabd96397d5c9409510bf93":
+            raise ValueError("R9 tokenizer kimliği uyuşmuyor")
     wts = kwts = None
     if a.weights and Path(a.weights).exists():
         cj = json.loads(Path(a.weights).read_text(encoding="utf-8"))
@@ -1067,7 +1412,7 @@ def main(argv=None) -> None:
             from .hata_maden import birlestir as _hb
             wts = _hb(wts or {}, cj["hata_carpan"])
     st = build(Path(a.src), None if a.out == "-" else Path(a.out), a.limit, a.seed, Path(a.kutuphane) if a.kutuphane else None,
-               Path(a.ilce) if a.ilce else None, [Path(x) for x in a.rows_in], Path(a.rows_out) if a.rows_out else None, a.rows_max, wts, kwts)
+               Path(a.ilce) if a.ilce else None, [Path(x) for x in a.rows_in], Path(a.rows_out) if a.rows_out else None, a.rows_max, wts, kwts, tokenizer, a.karantina)
     print(json.dumps({k: v for k, v in st.items() if k != "turler"}, ensure_ascii=False))
     if a.stats:
         Path(a.stats).write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")

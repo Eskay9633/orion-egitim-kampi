@@ -836,3 +836,57 @@ def open_dialogues(cache: Path) -> tuple[list[str], dict]:
     if diag:
         stats["oasst2 ayrıntı"] = diag  # neden az çift çıktığını izlemek için
     return texts, stats
+
+
+KURGU_KAYNAK = "kurgu-kasaba"
+
+
+def kurgu_izinli(r):
+    """Üreticinin satır sözleşmesi. Kaynağı dosya adından çıkarsama."""
+    return (r.get("source") == KURGU_KAYNAK and r.get("license") == "orion-kendi"
+            and r.get("training_allowed") is True and isinstance(r.get("kind"), str)
+            and bool(r["kind"].strip()) and not r.get("model_generated")
+            and not r.get("ai_generated"))
+
+
+def sohbet_bpe():
+    from .bpe import BPE
+    return BPE.load(Path(__file__).resolve().parents[2] / "shared/core-model/sohbet-tokenizer.json")
+
+
+def zincir(r, bpe, say):
+    """İzin denetimi çağıranda. Tam metni encode_to ile aynı BOS/EOS maliyetiyle ölç."""
+    from .knowledge_line import knowledge_line, PREFIX
+    turns = r.get("turns", [[r.get("q", ""), r.get("a", "")]])
+    parts = []
+    say["satir"] += 1
+    say["tur"] += len(turns)
+    for i, pair in enumerate(turns):
+        c = (clean_pair(*pair) if isinstance(pair, (tuple, list)) and len(pair) == 2
+             and all(isinstance(x, str) for x in pair) else None)
+        if c is None:
+            say["filtre_tur"] += 1
+            say[f"filtre_{i+1}"] += 1
+        else:
+            parts.append(format_dialog(*c))
+    reason = None
+    if not parts or len(parts) != len(turns):
+        reason = "suzgec_ya_da_sinav"
+    bilgi = str(r.get("bilgi") or "")
+    line = knowledge_line(bilgi)
+    if bilgi and line != PREFIX + " ".join(bilgi.split()):
+        reason = reason or "eksik_bilgi"
+    text = ((line + "\n") if line else "") + "\n".join(parts)
+    n = 0 if reason else len(bpe.encode(text)) + 2
+    if n > 1024:
+        reason = "pencere"
+    if reason:
+        say[reason] += 1
+        say["kayip_tur"] += len(turns)
+        return None, reason, n
+    say["tam"] += 1
+    return text, None, n
+
+
+def kayip_orani(say):
+    return round(say.get("kayip_tur", 0) / max(1, say.get("tur", 0)), 6)

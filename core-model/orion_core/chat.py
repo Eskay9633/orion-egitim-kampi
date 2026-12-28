@@ -27,7 +27,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from .bpe import BOS, EOS, FIRST_MERGE, BPE
+from . import dialog_guard
+from .bpe import PAD, BOS, EOS, FIRST_MERGE, BPE
 from .model import GptConfig, TinyGpt
 
 HF_API = "https://huggingface.co/api/datasets/wikimedia/wikipedia/tree/main/20231101.tr"
@@ -119,11 +120,11 @@ def mufredat_on() -> bool:
     return os.environ.get("ORION_MUFREDAT") == "1"
 
 
-def extra_dialogues(src: str, cache: Path, zorluk_out: list[int] | None = None) -> tuple[list[str], dict]:
+def extra_dialogues(src: str, cache: Path, zorluk_out: list[int] | None = None, bpe: BPE | None = None) -> tuple[list[str], dict]:
     """Ek diyalog dosyası (yol ya da URL; .jsonl ya da .jsonl.gz; translate_data çıktısı biçimi).
     Yalnız training_allowed=true VE izinli lisanslı satırlar alınır; her tur dialogs.clean_pair'den geçer
     (sınav soruları, başka model kimliği, Türkçe olmayan cevap atılır). Çok turlu satırlar ("turns") turlar
-    alt alta eğitim biçimiyle birleştirilir; ilk tur geçemezse satır düşer, sonraki tur geçemezse orada kesilir."""
+    alt alta eğitim biçimiyle birleştirilir; kurgu-kasaba zinciri bütündür. Diğer kaynaklarda ilk geçersiz turda durulur."""
     import gzip
     from collections import Counter
     path = Path(src)
@@ -137,38 +138,63 @@ def extra_dialogues(src: str, cache: Path, zorluk_out: list[int] | None = None) 
     texts: list[str] = []
     drop: Counter = Counter()
     by_src: Counter = Counter()
+    say = Counter()
+    sim_paket = None
     with op(path, "rt", encoding="utf-8") as f:
         for line in f:
             if not line.strip():
                 continue
             r = json.loads(line)
+            # Tek dosya ya izli simülasyon paketi ya da eski bağımsız kaynak.
+            # Ayrı dosyalardaki önceki komut/veri kaynakları etkilenmez.
+            tagged = "sim_iz" in r or r.get("uretim") == "orion-simulasyon-r7"
+            if sim_paket is None:
+                sim_paket = tagged
+            if tagged != sim_paket:
+                raise ValueError("Simülasyon paketine başka kaynak karıştı")
+            if tagged:
+                from .kurgu import _dogrula
+                _dogrula(r)
             if r.get("training_allowed") is not True:
                 drop["egitim_izni_yok"] += 1
                 continue
             if str(r.get("license", "")).lower() not in EXTRA_LICENSES:
                 drop["lisans"] += 1
                 continue
-            turns = r.get("turns") or [[r.get("q", ""), r.get("a", "")]]
-            parts = []
-            for q, a in turns:
-                c = _dialogs.clean_pair(q, a)
-                if c is None:
-                    break
-                parts.append(_dialogs.format_dialog(*c))
-            if not parts:
-                drop["suzgec_ya_da_sinav"] += 1
-                continue
-            # "Bilgi:" satırı (knowledge_line.py, 2026-11-23): okuyarak cevaplama; satır diyaloğun başına konur
-            head = ""
-            if r.get("bilgi"):
-                from .knowledge_line import knowledge_line
-                kl = knowledge_line(str(r["bilgi"]))
-                head = kl + "\n" if kl else ""
-            texts.append(head + "\n".join(parts))
+            if r.get("source") == _dialogs.KURGU_KAYNAK:
+                if not _dialogs.kurgu_izinli(r):
+                    drop["kurgu_kaynak_veya_izin"] += 1
+                    continue
+                if bpe is None:
+                    bpe = _dialogs.sohbet_bpe()
+                text, reason, _ = _dialogs.zincir(r, bpe, say)
+                if reason:
+                    drop[reason] += 1
+                    continue
+                texts.append(text)
+            else:
+                turns = r.get("turns") or [[r.get("q", ""), r.get("a", "")]]
+                parts = []
+                for q, a in turns:
+                    c = _dialogs.clean_pair(q, a)
+                    if c is None:
+                        break
+                    parts.append(_dialogs.format_dialog(*c))
+                if not parts:
+                    drop["suzgec_ya_da_sinav"] += 1
+                    continue
+                # "Bilgi:" satırı (knowledge_line.py, 2026-11-23): okuyarak cevaplama; satır diyaloğun başına konur
+                head = ""
+                if r.get("bilgi"):
+                    from .knowledge_line import knowledge_line
+                    kl = knowledge_line(str(r["bilgi"]))
+                    head = kl + "\n" if kl else ""
+                texts.append(head + "\n".join(parts))
             if zorluk_out is not None:
                 zorluk_out.append(zorluk(r))
             by_src[r.get("source", "?")] += 1
-    return texts, {"ceviri_cift": len(texts), "kaynaklar": dict(by_src), "atilan": dict(drop), "dosya": src}
+    audit = {"zincir": dict(say), "tur_kayip_orani": _dialogs.kayip_orani(say)} if say else {}
+    return texts, {**audit, "ceviri_cift": len(texts), "kaynaklar": dict(by_src), "atilan": dict(drop), "dosya": src}
 
 
 def encode_to(path: Path, bpe: BPE, texts, marks: dict[int, int] | None = None) -> int:
@@ -336,20 +362,6 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
     persona_stats: dict = {}
     dialogs = persona_dialogues(60000, stats=persona_stats)
     open_texts, open_stats = open_dialogues(out / "hf-dialog") if open_data else ([], {})
-    extra_texts, extra_stats = [], None
-    zl: list[int] | None = [] if mufredat_on() else None
-    for i, src in enumerate([extra_dialogs] if isinstance(extra_dialogs, str) else (extra_dialogs or [])):
-        t_, s_ = extra_dialogues(src, out / ("extra" if i == 0 else f"extra{i}"), zl)
-        extra_texts += t_
-        if extra_stats is None:
-            extra_stats = s_
-        else:  # birden çok ek dosya (ör. ceviri-* + derlem-dmmath): sayılar toplanır
-            extra_stats["ceviri_cift"] += s_["ceviri_cift"]
-            for k, v in s_["kaynaklar"].items():
-                extra_stats["kaynaklar"][k] = extra_stats["kaynaklar"].get(k, 0) + v
-            for k, v in s_["atilan"].items():
-                extra_stats["atilan"][k] = extra_stats["atilan"].get(k, 0) + v
-            extra_stats["dosya"] = f"{extra_stats['dosya']} + {s_['dosya']}"
     # Tur 22: MKQA varsayılan KAPALI (beyin olguları ezberleyemedi, kalıpla uydurdu); yalnızca açıkça istenirse
     if mkqa_src == "auto":
         mkqa_src = _mkqa.MKQA_URL if open_data else None
@@ -373,6 +385,27 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
         bpe.save(out / "tokenizer.json")
     bpe = BPE.load(out / "tokenizer.json")
     bpe._cache_limit = 2_000_000
+    sim_flags = []
+    extra_texts, extra_stats = [], None
+    zl: list[int] | None = [] if mufredat_on() else None
+    for i, src in enumerate([extra_dialogs] if isinstance(extra_dialogs, str) else (extra_dialogs or [])):
+        t_, s_ = extra_dialogues(src, out / ("extra" if i == 0 else f"extra{i}"), zl, bpe)
+        sim_flags.extend(["zincir" in s_] * len(t_))
+        extra_texts += t_
+        if extra_stats is None:
+            extra_stats = s_
+        else:  # birden çok ek dosya (ör. ceviri-* + derlem-dmmath): sayılar toplanır
+            for key, n in s_.get("zincir", {}).items():
+                z = extra_stats.setdefault("zincir", {})
+                z[key] = z.get(key, 0) + n
+            if "zincir" in extra_stats:
+                extra_stats["tur_kayip_orani"] = _dialogs.kayip_orani(extra_stats["zincir"])
+            extra_stats["ceviri_cift"] += s_["ceviri_cift"]
+            for k, v in s_["kaynaklar"].items():
+                extra_stats["kaynaklar"][k] = extra_stats["kaynaklar"].get(k, 0) + v
+            for k, v in s_["atilan"].items():
+                extra_stats["atilan"][k] = extra_stats["atilan"].get(k, 0) + v
+            extra_stats["dosya"] = f"{extra_stats['dosya']} + {s_['dosya']}"
     if lm is None:
         rng = random.Random(1)
         rng.shuffle(docs)
@@ -388,6 +421,7 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
         # Windows eğitimin ilk üçte birinde yalnız kolay, ikinci üçte birde orta, sonra hepsini örnekler.
         order = sorted(range(len(extra_texts)), key=lambda j: zl[j])
         head_ = dialogs + open_texts + open_texts + mkqa_texts
+        flags = [False]*len(head_) + [sim_flags[j] for j in order]
         seq = head_ + [extra_texts[j] for j in order]
         zs = [zl[j] for j in order]
         idx = [len(head_) + next((k for k, z in enumerate(zs) if z > lv), len(zs)) for lv in (1, 2)]
@@ -399,6 +433,8 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
     else:
         (out / "mufredat.json").unlink(missing_ok=True)
         dialog_tokens = encode_to(out / "dialog.bin", bpe, dialogs + open_texts + open_texts + extra_texts + mkqa_texts)
+        flags = [False]*(len(dialogs)+2*len(open_texts)) + sim_flags + [False]*len(mkqa_texts)
+    dialog_guard.mark(out, flags)
     stats = {
         **lm_stats,
         "dialog_tokens": dialog_tokens,
@@ -423,6 +459,9 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
         stats["ceviri"] = extra_stats
         stats["source"] += (" + İngilizce açık lisanslı diyalogların makine çevirisi (" +
                             ", ".join(sorted(extra_stats["kaynaklar"])) + "; ayrıntı: ceviri)")
+        if (set(extra_stats["kaynaklar"]) == {_dialogs.KURGU_KAYNAK} and texts is not None
+                and lm is None and not dialogs and not open_data and not mkqa_src and not corpus_stats):
+            stats["source"] = "Yerel metinler + Orion simülasyon diyalogları (kurgu-kasaba)"
     (out / "data.json").write_text(json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8")
     return stats
 
@@ -464,6 +503,14 @@ class Windows:
         self.ctx = ctx
         self.rng = np.random.default_rng(seed)
         self.dialog_frac = dialog_frac
+        idx = data / "sim-spans.npy"
+        self.spans = np.load(idx, allow_pickle=False) if idx.exists() else None
+        if self.spans is not None:
+            a, b = self.spans
+            if (np.any(a < 0) or np.any(b > len(self.dialog)) or np.any(b-a<2)
+                    or np.any(b-a>ctx+1) or np.any(a[1:]<b[:-1])
+                    or np.any(self.dialog[a]!=BOS) or np.any(self.dialog[b-1]!=EOS)):
+                raise ValueError("Simülasyon sınırları geçersiz")
         # Müfredat (2026-12-10, yalnız ORION_MUFREDAT=1 ve mufredat.json varsa): progress() 0..1 eğitimin neresinde
         self.bounds = None
         self.progress = lambda: 1.0
@@ -476,6 +523,8 @@ class Windows:
             return len(self.dialog)
         p = self.progress()
         end = self.bounds[0] if p < 1 / 3 else self.bounds[1] if p < 2 / 3 else len(self.dialog)
+        if self.spans is not None:
+            return min(next((b for b in self.bounds if b > 0), len(self.dialog)) if not end else end, len(self.dialog))
         return max(min(end, len(self.dialog)), min(len(self.dialog), self.ctx + 2))
 
     def batch(self, n: int) -> tuple[torch.Tensor, torch.Tensor]:
@@ -488,11 +537,18 @@ class Windows:
         for _ in range(n):
             is_d = self.rng.random() < self.dialog_frac
             src = self.dialog if is_d else self.train
+            if is_d and self.spans is not None:
+                xs.append(dialog_guard.sample(src,self.spans,self._dialog_end(),self.ctx,self.rng))
+                dm.append(True)
+                continue
             i = int(self.rng.integers(0, (self._dialog_end() if is_d else len(src)) - self.ctx - 1))
             xs.append(np.asarray(src[i:i + self.ctx + 1], dtype=np.int64))
             dm.append(is_d)
         t = torch.from_numpy(np.stack(xs))
-        return t[:, :-1], t[:, 1:], torch.tensor(dm, dtype=torch.bool)
+        y = t[:, 1:]
+        if self.spans is not None:
+            y = y.masked_fill(torch.tensor(dm)[:,None] & ((y==PAD) | (y==BOS)), -100)
+        return t[:, :-1], y, torch.tensor(dm, dtype=torch.bool)
 
 
 @torch.no_grad()
@@ -549,13 +605,14 @@ def load_teacher(model_dir: Path, data: Path, dev: torch.device) -> TinyGpt:
 
 
 def kd_loss(student_logits: torch.Tensor, teacher_logits: torch.Tensor, T: float = KD_T,
-            reverse: bool = False) -> torch.Tensor:
+            reverse: bool = False, valid=None) -> torch.Tensor:
     """Satır başına (belirteç ortalaması) T²·KL. Varsayılan Hinton yönü KL(öğretmen‖öğrenci) (ileri KL: öğretmenin
     tüm dağılımını kapsar); reverse=True: KL(öğrenci‖öğretmen) (kip arayan). Dönen: (satır,) fp32."""
     s = F.log_softmax(student_logits.float() / T, dim=-1)
     t = F.log_softmax(teacher_logits.float() / T, dim=-1)
     p, q = (s, t) if reverse else (t, s)  # KL(p‖q) = Σ e^p (p − q)
-    return (p.exp() * (p - q)).sum(-1).mean(-1) * (T * T)
+    z = (p.exp() * (p - q)).sum(-1) * (T*T)
+    return z.mean(-1) if valid is None else (z*valid).sum(-1)/valid.sum(-1).clamp_min(1)
 
 
 def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: float, dialog_frac: float,
@@ -574,12 +631,15 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
     if threads:
         torch.set_num_threads(threads)
     out.mkdir(parents=True, exist_ok=True)
-    bpe = BPE.load(data / "tokenizer.json")
-    bpe.save(out / "tokenizer.json")
+    bpe = dialog_guard.checked(data / "tokenizer.json")
     ckpt = out / "ckpt.pt"
     if not ckpt.exists() and resume_from is not None and Path(resume_from).exists():
         import shutil
-        shutil.copy(resume_from, ckpt)  # Kaggle: önceki oturumun çıktısından devam
+        dialog_guard.check_checkpoint(torch.load(resume_from, map_location="cpu", weights_only=False),
+                                      bpe, Path(resume_from).with_name("tokenizer.json"))
+        shutil.copy(resume_from, ckpt)
+        if not (out/"tokenizer.json").exists() and Path(resume_from).with_name("tokenizer.json").exists():
+            shutil.copy(Path(resume_from).with_name("tokenizer.json"), out/"tokenizer.json")  # Kaggle: önceki oturumun çıktısından devam
     dev = device()
     cfg = GptConfig(vocab_size=bpe.vocab_size, **(config or CHAT_CONFIG))
     model = TinyGpt(cfg)
@@ -596,6 +656,7 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
     tokens_base = 0
     if ckpt.exists():
         ck = torch.load(ckpt, map_location="cpu", weights_only=False)
+        dialog_guard.check_checkpoint(ck,bpe,ckpt.with_name("tokenizer.json"))
         old_cfg = GptConfig(**ck["config"])
         sd = ck["model"]
         # Devamda büyütme (sahibin kararı 2026-12-13): istenen pencere daha uzunsa ya da tokenizer eski sözlüğün
@@ -677,9 +738,11 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
     def tokens_now() -> int:
         return int(tokens_base + (step - step_start) * batch * grad_accum * cfg.ctx)
 
+    bpe.save(out / "tokenizer.json")
+
     def save(path: Path = ckpt, with_opt: bool = True):
         tmp = path.with_suffix(".tmp")
-        ck = {"config": cfg.to_dict(), "model": model.state_dict(), "step": step, "tokens_seen": tokens_now()}
+        ck = {"tokenizer_sha256": dialog_guard.identity(bpe), "config": cfg.to_dict(), "model": model.state_dict(), "step": step, "tokens_seen": tokens_now()}
         if with_opt:
             ck["opt"] = opt.state_dict()
             ck["optim"] = optim
@@ -761,7 +824,7 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
                     loss = F.cross_entropy(logits.float().reshape(-1, logits.size(-1)), y.reshape(-1)) / grad_accum
                 else:
                     ce = F.cross_entropy(logits.float().reshape(-1, logits.size(-1)), y.reshape(-1),
-                                         reduction="none").view(y.shape).mean(-1)  # satır başına
+                                         reduction="none").view(y.shape).sum(-1) / (y!=-100).sum(-1).clamp_min(1)
                     row = ce
                     dm = dmask.to(dev)
                     if bool(dm.any()):
@@ -772,7 +835,7 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
                             tl = tmodel(x[dm][:, :tc])
                         if measure:
                             sync(); mt += time.time() - tt
-                        kd = kd_loss(logits[dm][:, :tc], tl, kd_t, kd_reverse)
+                        kd = kd_loss(logits[dm][:, :tc], tl, kd_t, kd_reverse, y[dm][:,:tc]!=-100)
                         row = ce.clone()
                         row[dm] = (1 - kd_alpha) * ce[dm] + kd_alpha * kd
                         kv = float(kd.mean().detach())
@@ -928,8 +991,9 @@ def export_chat(run: Path, data: Path, out: Path, ckpt_name: str = "ckpt.pt", co
     olarak YALNIZCA RAPOR için yazılır (chat-model-floor.json'da kapısı yok), cevaplar cogexam.json'a."""
     from .export import export, load_quantized
     out.mkdir(parents=True, exist_ok=True)
+    bpe = dialog_guard.checked(run / "tokenizer.json")
+    dialog_guard.check_checkpoint(torch.load(run / ckpt_name, map_location="cpu", weights_only=False), bpe, run / "tokenizer.json")
     info = export(run / ckpt_name, out / "model.bin")
-    bpe = BPE.load(run / "tokenizer.json")
     bpe.save(out / "tokenizer.json")
     m = load_quantized(out / "model.bin")
     cases = []

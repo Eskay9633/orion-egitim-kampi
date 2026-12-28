@@ -144,4 +144,4 @@ def test_cesitlilik_report():
     rows = [{"kind": "a-x", "q": "q", "a": f"Toplam {i} TL."} for i in range(10)] + [{"kind": "b-x", "q": "q", "a": f"Cevap {i}"} for i in range(4)]
     rows[-1]["a"] = "Başka bir kalıp burada."
     r = report(rows)
-    assert r["a"] == {"n": 10, "kalip": 1, "en_sik_pay": 1.0} and r["b"]["kalip"] == 2 and r["b"]["en_sik_pay"] == 0.75
+    assert r["a"] == {"n": 10, "kalip": 1, "zincir_kalip": 1, "en_sik_pay": 1.0} and r["b"]["kalip"] == 2 and r["b"]["en_sik_pay"] == 0.75

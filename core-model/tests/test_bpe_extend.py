@@ -21,6 +21,6 @@ def test_extend_keeps_old_merges_and_shortens_text():
 def test_shipped_chat_tokenizer_is_extended():
     p = Path(__file__).resolve().parents[2] / "shared" / "core-model" / "sohbet-tokenizer.json"
     b = BPE.load(p)
-    assert b.vocab_size == 16384
+    assert b.vocab_size == 17408  # 2026-12-28: sahibin onayıyla +1024 (eski 16 384'ün sırası korunur)
     t = "Yarın öğlen toplantıyı hatırlat, sonra Kocabaş'a giden otobüsün saatine bak."
     assert b.decode(b.encode(t)) == t
