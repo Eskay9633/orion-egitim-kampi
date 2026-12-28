@@ -228,8 +228,10 @@ jobs:
           fi
           echo "çeviri verisi: ${EXTRA:-yok}"
           # Türkçe derlem (derlem-* Release'leri, keşif hariç): dil modeli akışına pay sınırlarıyla girer (chat --corpus)
+          # 2026-12-28: hazirlik.yml ile AYNI liste (sahibin 2026-12-25 kararı: çevrilmiş Vikipedi ön eğitime girmez). Liste
+          # farklı olunca hazır veri reddediliyor, Kaggle derlemi Vikipedi'yle birlikte kendi GPU süresinde yeniden hazırlıyordu.
           CORPUS=""
-          for T in $(gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^derlem-' | grep -v -e '^derlem-kesif-' -e '^derlem-dmmath$' | sort); do
+          for T in $(gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^derlem-' | grep -v -e '^derlem-kesif-' -e '^derlem-dmmath$' -e '^derlem-enwiki$' -e '^derlem-simplewiki$' | sort); do
             gh release view "$T" --json assets -q '.assets[].name' 2>/dev/null | grep -q '\.jsonl\.gz$' && CORPUS="$CORPUS https://github.com/$GITHUB_REPOSITORY/releases/tag/$T"
           done
           echo "derlem:${CORPUS:- yok}"
