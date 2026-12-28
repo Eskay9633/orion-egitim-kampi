@@ -40,6 +40,7 @@ GUN = eko.GUN
 N_CIFT = 3
 # Üç alan zinciri (sahibin isteği 2026-12-28, "zincir dersini artır"): ilçe başına ikiz. 3 iken havuzda 263, sette 118 kaldı.
 N_ZINCIR = 12
+HALKA3 = [["okul"], ["depo", "kesinti"], ["alışveriş"]]  # puanlayıcı için halkaların sözcük kökleri
 
 EN_U, EN_Y, EN_K = ["hat", "gunes", "jenerator"], ["sabit", "soguk", "okul"], ["oncelik", "sira", "esit"]
 OK_T, OK_S, OK_E = ["normal", "kar", "bayram"], ["belediye", "gunluk", "haftalik"], ["jenerator", "sebeke", "yarim"]
@@ -1094,6 +1095,7 @@ def zincir3_konusma(o: Ortam, hedef: bool | None = None) -> dict | None:
     turns = [[q1, a1], [q2, a2], [q3, a3]]
     isaret = [[f"Sonuç: {_okul_kisa(ok)}"], [f"Sonuç: {sonuc_enerji(en)}"], [kes, f"Sonuç: {eko.sonuc(ek)}"]]
     yasak = [[], [], []]
+    zincir = None
     if hedef is not None:  # karşı olgu turu: etki sona ulaşıyor mu (hedef) — dengeli
         for soz, s3, se3, tur in _zincir_olay(g, s, se, wo, wn, we):
             z3 = _zincir_kos(wo, wn, we, s3, se3)
@@ -1128,6 +1130,12 @@ def zincir3_konusma(o: Ortam, hedef: bool | None = None) -> dict | None:
             if dg[2] and not dg[1]:  # kesintiden geçmeyen yol: bayram → pazarın talebi
                 son += (" Depo kesintisi aynı kaldı; bayram pazarın talebine doğrudan etki ediyor." if tur == "bayram"
                         else " Okul ve depo kesintisi aynı kaldı; değişiklik yalnız son halkaya, kasaya giriyor.")
+            yol = []
+            if dg[1] and not dg[0]:
+                yol.append([["yağış"], ["üretim"]] if tur == "yagis" else [["elektrik", "yük"]])
+            if dg[2] and not dg[1]:
+                yol.append([["bayram"], ["talep", "taleb"]] if tur == "bayram" else [["kasa", "para", "bütçe"]])
+            zincir = {"halka": HALKA3, "durak": max([i for i, x in enumerate(dg, 1) if x], default=0), "yol": yol}
             q4 = g.choice(["Peki {o}, sonuç ne olurdu?", "Bir de şunu düşün: {o}, alışverişim değişir miydi?"]).format(o=soz)
             a4 = ("Zinciri baştan izliyorum. " + " ".join(f"{h}: {d}." for h, d in halka) + " " + son
                   + f" Sonuç: {eko.sonuc(ek3)}." + ("" if ek3.get("tamam", True) else " " + eko.ulasilamaz_cumle(ek3)))
@@ -1157,7 +1165,7 @@ def zincir3_konusma(o: Ortam, hedef: bool | None = None) -> dict | None:
                 t = t.replace(m.group(0), "Yağış yukarıda." if m.group(0).startswith("Yağış") else "")
         turns[i][0] = re.sub(r"\s+", " ", t).strip()
     return {"bilgi": b, "turns": turns, "isaret": isaret, "yasak": yasak, "deney": "zincir/" + "/".join(eko.rel(we)),
-            "ulasir": (hedef if hedef is not None else None)}
+            "ulasir": (hedef if hedef is not None else None), "zincir": zincir}
 
 
 def _duyuru_ekle(q: str, kalan: list[str]) -> str:
@@ -1200,6 +1208,7 @@ def zincir3_sinavi(cift: int = 16, seed: int = 7) -> list[dict]:
                 out.append({"no": f"deney-zincir3-{i}-{ki}-{j}", "alan": "akil", "tur": "deney-zincir3", "bilgi": k["bilgi"],
                             "gecmis": [list(t) for t in k["turns"][:j]], "soru": q, "altin": a, "beklenen": k["isaret"][j],
                             "biri": [], "yasak": [y for y in k["yasak"][j] if y not in k["isaret"][j]], "sirali": j == 3,
+                            **({"zincir": k["zincir"]} if j == 3 else {}),
                             "ajan": "sophia", "bakis": "capa", "cift": f"deney-zincir3-{i}", "deney": k["deney"]})
         i += 1
     return out

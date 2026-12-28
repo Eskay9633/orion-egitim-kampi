@@ -765,3 +765,33 @@ def test_zincir_bollugu_ve_her_halkadan_baslama():
             assert "Okul: değişmiyor." in a and "yağış elektrik üretimine" not in a
     from orion_core.kurgu import BOL
     assert set(BOL) <= {r["kind"] for r in B.bag_rows({"seed": 5})}  # listedeki ad gerçekten üretilen bir tür
+
+
+def test_zincir_puanlayici_kandirilmaz():
+    """2026-12-28 (Dot'un bulgusu): önek/sonek olumsuzlama, silinen durma yeri, ters iddia ve silinen kestirme yol tam
+    puan alamaz; kısa ve başka sözle söylenmiş doğru cevap tam alır."""
+    import re as _re
+    from orion_core import kurgu_deney_bag as B
+    z = [i for s in (7, 8, 9) for i in B.zincir3_sinavi(16, s) if i["sirali"]]
+    assert len(z) > 40 and any(i["zincir"]["yol"] for i in z) and {i["zincir"]["durak"] for i in z} >= {1, 2, 3}
+    for i in z:
+        a = i["altin"]
+        assert score(i, a) == 1
+        assert score(i, "Bu cevap yanlıştır: " + a) == 0 and score(i, a + " Yukarıdaki cevap yanlış.") == 0
+        assert score(i, _re.sub(r" Etki [^.]*\.", "", a)) < 1
+        assert score(i, a + (" Etki alışverişe ulaşmıyor." if i["zincir"]["durak"] == 3 else " Etki alışverişe kadar ulaşıyor.")) == 0
+        if i["zincir"]["yol"]:
+            assert score(i, _re.sub(r" (Okul|Okul ve depo kesintisi|Depo kesintisi) aynı kaldı;[^.]*\.", "", a)) < 1
+    i = next(i for i in z if i["zincir"]["durak"] == 1)
+    m = i["beklenen"]
+    assert score(i, " ".join(m[:-1]) + " Fark okulda kalıyor, depoya geçmiyor. " + m[-1] + ".") == 1
+
+
+def test_etki_zincirinde_none_yok():
+    import random as _r
+    from orion_core import kurgu_deney_eko as E
+    o = Ortam(None, False, _r.Random(3)) if "Ortam" in globals() else None
+    from orion_core.kurgu_deney import Ortam as _O
+    o = o or _O(None, False, _r.Random(3))
+    metin = " ".join(t[1] for _ in range(300) for r in (E.dolayli_cift(o) or []) for t in r["turns"])
+    assert "None" not in metin and "mal kalmayınca oluşmuyor" in metin

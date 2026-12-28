@@ -450,6 +450,10 @@ def etki(o1: dict, o2: dict, neden: str, ev: dict | None = None) -> str:
             for ad, birim in (("arz", "kg arz"), ("talep", "kg talep"), ("fiyat", "lira fiyat"), ("izin", "kg alınabilir"),
                               ("al", "kg alım"), ("kasa", "lira kasa"), ("borc", "lira borç")):
                 if k1[ad] != k2[ad]:
+                    if k1[ad] is None or k2[ad] is None:  # mal yoksa fiyat oluşmaz (2026-12-28: "169 → None lira" yazıyordu)
+                        h.append(f"{gun(d)} fiyat " + (f"{k1[ad]} liraydı, mal kalmayınca oluşmuyor" if k2[ad] is None
+                                                        else f"mal olmadığı için yoktu, şimdi {k2[ad]} lira"))
+                        continue
                     h.append(f"{gun(d)} {k1[ad]} → {k2[ad]} {birim}")
             break
     if o1["gun"] != o2["gun"]:

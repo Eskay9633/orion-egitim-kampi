@@ -98,3 +98,14 @@ def test_borsa_answers_show_their_arithmetic():
             n, k = n + a, k + b
         assert n and k / n < 0.2, (fam, k, n)
     assert any("Hesap: alış" in r["a"] for r in rows if r["kind"] == "borsa-defter")
+
+
+def test_acik_carpim_zinciri_kusur_sayilmaz():
+    """2026-12-28: "4 × 68 = 4 × 60 + 4 × 8 = 240 + 32 = 272" doğru olduğu halde kusur sayılıyor, satır eleniyordu."""
+    from orion_core.hesap_denetci import duzelt
+    from orion_core.kurgu_basamak import basamak_rows
+    from orion_core.veri_denetim import kusur
+    dogru = "4 × 68 = 4 × 60 + 4 × 8 = 240 + 32 = 272"
+    assert duzelt(dogru) == dogru
+    assert duzelt("240 + 32 = 282") == "240 + 32 = 272"
+    assert not [r for r in basamak_rows({"seed": 5}) if kusur(r)]

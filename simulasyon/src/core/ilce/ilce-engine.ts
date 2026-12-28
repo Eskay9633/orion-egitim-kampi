@@ -50,6 +50,8 @@ export const ILCE_TOWNS: readonly IlceTown[] = Object.freeze([
 export const ILCE_NAME = 'Şafak İlçesi';
 export const BUS = { speed: 45, base: 10, perKm: 1, last: 22 * 60, transferMin: 5 } as const;
 export const HOSPITAL = { town: 'safak', speed: 60, prep: 5 } as const;
+// monthly: yalnız varsayılan; gerçek bütçe her mecliste BUDGET_RANGE içinden (2026-12-28: hep 900.000'di, cevap ezberleniyordu)
+export const BUDGET_RANGE = { min: 600_000, max: 1_500_000, step: 50_000 } as const;
 export const BUDGET = { monthly: 900_000, popShare: 50, equalShare: 30, projectShare: 20 } as const;
 export const PROJECT_KINDS = ['yol onarımı', 'okul bahçesi', 'sağlık ocağı', 'park', 'su deposu', 'kütüphane'] as const;
 const LOG_MAX = 4000;
@@ -202,6 +204,7 @@ export class IlceEngine {
   // Kasaba 2.5 (2026-12-05): Kapı (kurgu evrenler, rol) ve Oyun Atölyesi; ayrı akışlar, ayrı kayıtlar
   private readonly ev: () => number;
   private readonly at: () => number;
+  private readonly bt: () => number; // meclis bütçesi (2026-12-28): ana akışı tüketmez
   private readonly evren = new EvrenSim();
   private readonly atolye = new AtolyeSim();
   private evrenLog: EvrenRecord[] = [];
@@ -215,6 +218,7 @@ export class IlceEngine {
     this.ya = createSeededRng(seed * 5333 + 53);
     this.ev = createSeededRng(seed * 6971 + 67);
     this.at = createSeededRng(seed * 7121 + 71);
+    this.bt = createSeededRng(seed * 8209 + 83);
   }
   private push(r: IlceRecord): void { this.log.push(r); if (this.log.length > LOG_MAX * 4) this.log.splice(0, this.log.length - LOG_MAX * 4); }
   private port(id: string): TownPort { return this.towns.get(id)!; }
@@ -289,11 +293,13 @@ export class IlceEngine {
       const tied = T.filter(t => tally.get(t.name) === top);
       // Eşitlikte kural: nüfusu en kalabalık olan (o da eşitse listede önce gelen)
       const winner = tied.length === 1 ? tied[0]! : [...tied].sort((a, b) => pops[T.indexOf(b)]! - pops[T.indexOf(a)]!)[0]!;
-      const popPool = BUDGET.monthly * BUDGET.popShare / 100, eqPool = BUDGET.monthly * BUDGET.equalShare / 100, prPool = BUDGET.monthly * BUDGET.projectShare / 100;
+      const steps = (BUDGET_RANGE.max - BUDGET_RANGE.min) / BUDGET_RANGE.step + 1;
+      const monthly = BUDGET_RANGE.min + BUDGET_RANGE.step * Math.floor(this.bt() * steps);
+      const popPool = monthly * BUDGET.popShare / 100, eqPool = monthly * BUDGET.equalShare / 100, prPool = monthly * BUDGET.projectShare / 100;
       const shares = T.map((t, i) => { const popPart = Math.floor(popPool * pops[i]! / totalPop); const equalPart = eqPool / T.length;
         const projectPart = t === winner ? prPool : 0; return { town: t.name, pop: pops[i]!, popPart, equalPart, projectPart, total: popPart + equalPart + projectPart }; });
-      const remainder = BUDGET.monthly - shares.reduce((s, x) => s + x.total, 0);
-      this.push({ type: 'meclis', day, budget: BUDGET.monthly, proposals, votes, winner: winner.name, tie: tied.length > 1, shares, totalPop, remainder });
+      const remainder = monthly - shares.reduce((s, x) => s + x.total, 0);
+      this.push({ type: 'meclis', day, budget: monthly, proposals, votes, winner: winner.name, tie: tied.length > 1, shares, totalPop, remainder });
       const proj = proposals.find(p => p.town === winner.name)!.project;
       ev.push({ kind: 'ilce-meclis', summary: `İlçe meclisi ${winner.name}'ın ${proj} projesini seçti${tied.length > 1 ? ' (oylar eşitti, kalabalık kasaba kuralı)' : ''}.` });
     }

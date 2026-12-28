@@ -192,6 +192,69 @@ def _sonuclar(text: str) -> set[str]:
     return {x.strip().rstrip(".").lower() for c in _cumleler(text or "") for x in re.findall(r"(?i)sonuç:\s*([^\n]+)", c)}
 
 
+# Cevabın BÜTÜNÜNÜ geri alan cümle (2026-12-28, Dot'un bulgusu): "Bu cevap yanlıştır: Zinciri baştan izliyorum. Okul: ..."
+# yalnız ilk cümleyi çerçeveliyordu, sonraki cümlelerdeki işaretler tam puan alıyordu.
+_GERI = re.compile(r"^\W*(bu|şu|aşağıdaki|yukarıdaki|verdiğim|yazdığım|söyleyeceğim)\s+(cevap|yanıt|açıklama)\w*(\s+\w+)?\s+"
+                   r"(yanlış\w*|doğru değil\w*|hatalı\w*|geçersiz\w*|uydurma\w*)|^\W*(yukarıdak|aşağıdak|söyledik|yazdık)\w*(\s+\w+)?\s+"
+                   r"(yanlış\w*|doğru değil\w*|hatalı\w*|geçersiz\w*)")
+
+
+def _geri_alinmis(text: str) -> bool:
+    return any(_GERI.search(c.replace("I", "ı").replace("İ", "i").lower()) for c in _cumleler(text or ""))
+
+
+_ULAS = re.compile(r"\b(ulaş(ıyor|ır|tı|mış)|var(ıyor|ır)|yansı(yor|r)|geç(iyor|er))\b")
+_ULASMAZ = re.compile(r"\b(ulaşm(ıyor|az|adı)|varm(ıyor|az)|yansım(ıyor|az)|geçm(iyor|ez))\b")
+_KAL = re.compile(r"\b(kal(ıyor|ır|dı)|dur(uyor|ur|du)|bit(iyor|er)|sön(üyor|er))\b")
+_DOGRUDAN = re.compile(r"doğrudan|aynı kal|kestirme|giriyor|giren|yalnız")
+_ETKISIZ = re.compile(r"etki etm|etkilem|etkisi yok|girmiyor|değil")
+
+
+def _durak(text: str, halka: list[list[str]], durak: int) -> bool | None:
+    """Etkinin durduğu yer (2026-12-28). `halka`: sırayla halkaların sözcük kökleri; `durak`: etkinin ulaştığı son halka
+    (1'den; 0 = hiçbiri). True: doğru söylüyor, False: hiç söylemiyor, None: çelişen bir iddia var.
+    Söyleyiş serbesttir ("okulda kalıyor", "depoya ulaşmıyor", "alışverişe varıyor")."""
+    dogru = False
+    for c in _cumleler(text or ""):
+        low = c.replace("I", "ı").replace("İ", "i").lower()
+        if not re.search(r"\b(etki|değişiklik|fark|zincir)", low):
+            continue
+        for p in re.split(r"[,;:]|\b(?:ama|fakat|ancak)\b", low):
+            if re.search(r"\baynı\b", p):
+                continue
+            if "hiçbir" in p and (_ULASMAZ.search(p) or "etkilem" in p or "değişm" in p):
+                if durak:
+                    return None
+                dogru = True
+                continue
+            yer = [i for i, k in enumerate(halka, 1) if any(re.search(r"\b" + re.escape(x), p) for x in k)]
+            if not yer:
+                continue
+            i = yer[-1]
+            if _ULASMAZ.search(p):
+                if i <= durak:
+                    return None
+                dogru = dogru or i == durak + 1
+            elif _ULAS.search(p):
+                if i > durak:
+                    return None
+                dogru = dogru or i == durak == len(halka)
+            elif _KAL.search(p):
+                if i != durak:
+                    return None
+                dogru = True
+    return dogru
+
+
+def _yol(text: str, gruplar: list[list[str]]) -> bool:
+    """Kestirme yol açıklaması: aynı cümlede her gruptan bir kök ve "doğrudan / aynı kaldı" gibi bir söz, olumsuz değil"""
+    for c in _cumleler(text or ""):
+        low = c.replace("I", "ı").replace("İ", "i").lower()
+        if _DOGRUDAN.search(low) and not _ETKISIZ.search(low) and all(any(re.search(r"\b" + re.escape(x), low) for x in g) for g in gruplar):
+            return True
+    return False
+
+
 def _norm(v) -> str:
     return re.sub(r"\s+", " ", str(v)).strip().replace("I", "ı").replace("İ", "i").lower()
 
@@ -232,9 +295,19 @@ def score(item: dict, answer: str) -> float:
     a = answer or ""
     if any(_has(a, b) for b in item["yasak"]) or _yanki(item, a):
         return 0.0
+    if _geri_alinmis(a):
+        return 0.0
     # iki ayrı sonuç söyleyen cevap ("Sonuç: 1. gün ... Sonuç: 2. gün") ikisinden birini tutturmuş sayılmaz
     if any(x.lower().startswith("sonuç:") for x in item["beklenen"]) and len(_sonuclar(a)) > 1:
         return 0.0
+    z = item.get("zincir")
+    if z:  # üç/dört halkalı karşı olgu (2026-12-28): halkalar sırayla + etkinin durduğu yer + gerekiyorsa kestirme yol
+        d = _durak(a, z["halka"], z["durak"])
+        if d is None:
+            return 0.0  # kendi söylediğiyle çelişiyor
+        parts = [d] + [_yol(a, y) for y in z.get("yol") or []]
+        n = len(item["beklenen"])
+        return (_sirada(a, item["beklenen"]) * n + sum(parts)) / (n + len(parts))
     if item.get("sirali"):  # adım zinciri: sıra da puanlanır
         return _sirada(a, item["beklenen"])
     parts = [_olumlu(a, x) for x in item["beklenen"]]
