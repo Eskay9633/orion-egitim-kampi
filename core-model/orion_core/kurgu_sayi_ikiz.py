@@ -45,7 +45,9 @@ def ikiz_satiri(r: dict, g: random.Random) -> dict | None:
     sorulan = set(NUM.findall(q or ""))
     sorulan |= {x.replace(".", "") for x in sorulan}  # "15500" sorulduysa Bilgi'deki "15.500" de sorulmuştur
     aday = [n for n in gn if n not in sorulan and n.replace(".", "") not in sorulan and bn.count(n) == 1 and _aday_mi(n, b)
-            and not re.search(rf"[#\w]{re.escape(n)}|{re.escape(n)}[^\W\d]", b)]  # kod/renk/ad içindeki sayı değil ("#492DEC", "7A")
+            and not re.search(rf"[#\w]{re.escape(n)}|{re.escape(n)}[^\W\d]", b)  # kod/renk/ad içindeki sayı değil ("#492DEC", "7A")
+            # 2026-12-29 denetim: ekli sayı ("8'de") değişince ek uymuyordu ("12'da", "6'de"); ekli sayıya ikiz yazılmaz
+            and not re.search(rf"(?<![\d.]){re.escape(n)}['’]", f"{b} {a}")]
     if not aday:
         return None
     n = g.choice(aday)

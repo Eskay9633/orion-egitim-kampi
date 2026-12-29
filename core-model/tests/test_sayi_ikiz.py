@@ -46,3 +46,11 @@ def test_ikiz_birlikte_secilir_ve_kopya_kimlik_tasimaz():
     for x in es:
         assert x["ikiz_adet"] == 2 and x["kind"] == "belge-ilan"
     assert "ikiz_id" not in _copy(es[0])
+
+
+def test_ekli_sayi_ikizlenmez():
+    # 2026-12-29 denetim: "8'de" → "12'da" gibi ek uyumsuzluğu çıkıyordu
+    r = _row("Mesaj (Deniz): Akşam 8'de maça çıkalım mı?", "Deniz ne yazmış?", "Deniz akşam 8'de maça çıkmayı öneriyor.", kind="kandirma-temiz")
+    assert ikiz_satiri(r, random.Random(1)) is None
+    r2 = _row("Toplantı saat 10’da başlıyor.", "Saat kaçta?", "Toplantı 10’da başlıyor.", kind="kandirma-temiz")
+    assert ikiz_satiri(r2, random.Random(1)) is None
