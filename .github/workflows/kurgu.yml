@@ -56,6 +56,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      # 2026-12-29: ilçe seçimi sohbet sözlüğüyle (BPE) ölçülür; bpe.py `regex` ister (52357562696 bu yüzden boş kaldı)
+      - name: Python bağımlılığı
+        run: |
+          pip install regex
+          # Erken sınama: sözlük yüklenmezse 5 saat boş ilçe üretmek yerine hemen dur
+          cd core-model && python -c "from orion_core.dialogs import sohbet_bpe; sohbet_bpe()"
       - name: Simülasyonu derle
         working-directory: simulasyon
         run: |
