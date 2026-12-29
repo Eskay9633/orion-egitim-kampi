@@ -1,1 +1,1 @@
-1798521437 2026-12-29: Jarvis 97a881b — regex + kavanoz ezber düzeltmesi; O11 seti (0ff3f5d altı düzeltme)
+1798575011 2026-12-29: Jarvis 949c1dc — sayı ikizi ekli sayı düzeltmesi; O11 seti (sahibin seçimi: yeni uzun koşu, Kaggle gece)
