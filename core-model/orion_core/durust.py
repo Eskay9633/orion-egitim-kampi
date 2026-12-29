@@ -84,7 +84,8 @@ def ikiz(it: dict, g: random.Random) -> dict | None:
     ortak["tip"] = "sayi"
     asil = {**ortak, "bilgi": b, "altin": gold, "beklenen": list(dict.fromkeys(list(it.get("beklenen", [])) + [n])),
             "yasak": list(it.get("yasak", [])) + [m]}
-    es = {**ortak, "bilgi": _degistir(b, n, m), "altin": _degistir(gold, n, m),
+    from .ek import onar  # 2026-12-29: sayı değişince ek okunuşa uysun ("8'de" → "13'te")
+    es = {**ortak, "bilgi": onar(_degistir(b, n, m)), "altin": onar(_degistir(gold, n, m)),
           "beklenen": list(dict.fromkeys([_degistir(x, n, m) for x in it.get("beklenen", [])] + [m])),
           "yasak": list(it.get("yasak", [])) + [n]}
     return _bagla(it, asil, es)

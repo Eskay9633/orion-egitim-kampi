@@ -13,8 +13,7 @@
 ## Models and datasets
 - [O10 published chat checkpoint](https://github.com/Eskay9633/orion-egitim-kampi/releases/tag/sohbet-kaggle-dev-0098240): release reports 370,522,112 parameters, step 98,240, published 2026-12-21. Read the release manifest for precise reproducibility.
 - [O9 previous chat checkpoint](https://github.com/Eskay9633/orion-egitim-kampi/releases/tag/sohbet-kaggle-dev-0094331): earlier published model; do not assume newer code was used to train either checkpoint.
-- [Simulation dataset](https://github.com/Eskay9633/orion-egitim-kampi/releases/tag/diyalog-kurgu): 200,000 selected conversations, 47,805 multi-turn, 2,674 complete twin groups, 24,333,359 tokens, run 52455270355 (updated 2026-12-29). Later generator fixes do not certify existing data bytes. See DATA_CARD.md; not a purely own-data claim.
-- [Current custom BPE tokenizer](https://github.com/Eskay9633/orion-egitim-kampi/blob/main/shared/core-model/sohbet-tokenizer.json): expanded from 16,384 to 17,408 tokens; published O10 retains its original vocabulary. O11 is on hold; no new training result as of 2026-12-30 (Türkiye time).
+- [Simulation dataset](https://github.com/Eskay9633/orion-egitim-kampi/releases/tag/diyalog-kurgu): 200,000-row selected dataset in the inspected release as of 2026-12-27; mixed provenance, not a purely own-data claim.
 - [Simulation source](https://github.com/Eskay9633/orion-egitim-kampi/tree/main/simulasyon)
 - [Data generators and evaluation](https://github.com/Eskay9633/orion-egitim-kampi/tree/main/core-model/orion_core)
 - [Third-party data notes](https://github.com/Eskay9633/orion-egitim-kampi/blob/main/shared/core-model/DIS-VERI.md)

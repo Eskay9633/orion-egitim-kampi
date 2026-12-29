@@ -1003,9 +1003,11 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
     rows = yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")
     rows.extend(evidence)
     rows.extend(clinical)  # Araç sorguları ve imzalar yazım gürültüsünden ayrı.
+    from .ek import onar_satir
     for r in rows:
         if not _sim_satiri(r):
             raise ValueError("Beklenmeyen üretici veya kaynak")
+        onar_satir(r)  # 2026-12-29 denetimi: sayı/saat/ay adına bağlı ek okunuşa uyar ("13'da" → "13'te", "Ağustos'da" → "Ağustos'ta")
         r["uretim"] = "orion-simulasyon-r7"
         r["sim_iz"] = _iz(r)
     return rows

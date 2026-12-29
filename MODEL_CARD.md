@@ -1,6 +1,6 @@
 # Orion chat and command models · Model kartı
 
-**Snapshot:** 2026-12-30 (Türkiye time). This card describes public checkpoint releases; it does not certify unpublished code or the model on an individual device.
+**Snapshot:** 2026-12-27. This card describes public checkpoint releases; it does not certify unpublished code or the model on an individual device.
 
 ## Chat model
 
@@ -11,11 +11,6 @@
 | Latest published checkpoint | [sohbet-kaggle-dev-0098240](https://github.com/Eskay9633/orion-egitim-kampi/releases/tag/sohbet-kaggle-dev-0098240) (O10; 2026-12-21) |
 | Parameter count | 370,522,112 as reported by this release (360M class) |
 | Training step | 98,240 |
-| Released O10 vocabulary | 16,384 tokens |
-| Current source vocabulary | 17,408 tokens, append-only expansion; [tokenizer](shared/core-model/sohbet-tokenizer.json) |
-| Training status | O11 on hold; no new training result verified |
-
-The repository vocabulary is newer than the released O10 vocabulary. Do not substitute it for the tokenizer distributed with O10. The new tokens' learned behavior and the O11 continuation are not yet verified.
 | Previous checkpoint | [sohbet-kaggle-dev-0094331](https://github.com/Eskay9633/orion-egitim-kampi/releases/tag/sohbet-kaggle-dev-0094331) (O9) |
 
 The model was developed from scratch and continued from earlier Orion checkpoints. The tokenizer, training code, model files and release manifests are distributed separately. Consult the particular manifest for architecture, hashes and reported evaluation metrics. Historical training includes external and translated sources; a completely own-data model is a research direction, not a claim about these weights.

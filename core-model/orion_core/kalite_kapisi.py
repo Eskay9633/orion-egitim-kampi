@@ -59,6 +59,10 @@ def denetle(rows: list[dict], havuz: Counter | None = None) -> dict:
     bozuk = [r for r in rows if _bozuk(r)]
     if bozuk:
         dur["bozuk"] = {"n": len(bozuk), "ornek": [(r["kind"], _turns(r)[-1][1][:160]) for r in bozuk[:3]]}
+    from .ek import denetle as ek_denetle  # 2026-12-29: uyumsuz ek ("13'da", "Ağustos'da") seti durdurur
+    ekli = [(r["kind"], b[:3]) for r in rows for b in [ek_denetle(json.dumps(r, ensure_ascii=False))] if b]
+    if ekli:
+        dur["ek"] = {"n": len(ekli), "ornek": ekli[:5]}
     ez = ezber_suphesi(rows)
     if ez:
         dur["ezber"] = ez

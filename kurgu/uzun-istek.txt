@@ -1,1 +1,1 @@
-1798575025 2026-12-29: Jarvis 949c1dc — sayı ikizi ekli sayı düzeltmesi; O11 seti (sahibin seçimi: yeni uzun koşu, Kaggle gece)
+1798586624 2026-12-30: Jarvis ek yardımcısı (ek uyumu + kapı); O11 seti (sahibin kararı: ek düzeltmesinden sonra uzun koşu, sonra Kaggle)

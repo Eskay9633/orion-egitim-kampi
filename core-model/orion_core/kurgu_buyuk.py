@@ -36,7 +36,7 @@ def q_hesap(g: random.Random) -> tuple[str, str]:
     a, b = g.sample(ITEMS, 2)
     na, nb = g.randint(2, 5), g.randint(1, 4)
     ta, tb = na * a[2], nb * b[2]
-    pay = g.choice([500, 1000]) if ta + tb < 500 else 1000
+    pay = g.choice([p for p in (500, 1000, 2000) if p >= ta + tb][:2])  # 2026-12-29: verilen para toplamdan az olamaz (-310 lira çıkıyordu)
     q = (f"Pazarda {a[0]} {a[1]} başına {a[2]} kese, {b[0]} {b[1]} başına {b[2]} kese. {na} {a[1]} {a[0]} ve {nb} {b[1]} "
          f"{b[0]} alan biri {pay} kese verirse kaç kese para üstü alır?")
     ans = (f"Satır satır: {na} × {a[2]} = {ta}, {nb} × {b[2]} = {tb}. Toplam {ta} + {tb} = {ta + tb} kese. Para üstü "
