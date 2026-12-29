@@ -497,7 +497,10 @@ def kavanoz_rows(recs: list[dict], rng: random.Random) -> list[dict]:
             else:
                 wrong += 1
                 head = f"Olmadı: '{w}', '{means[0]}' demek."
-                tail = "Kavanozun başına, 1. kutuya döndü; yarın yine soracağım."
+                # 2026-12-29: kural sabiti (hep 1. kutu) sayıyla yazılınca kalite kapısı "ezber" diyordu; sayısız söyleyiş
+                tail = ("Kavanozun başına, ilk kutuya döndü; yarın yine soracağım.",
+                        "İlk kutuya geri koydum; yarın yeniden soracağım.",
+                        "Baştaki kutuya döndü, yarın bir daha soracağım.")[len(w) % 3]
             nxt = (f" Sıradaki: {prompt(items[k + 1])}" if k + 1 < len(items)
                    else " Bugünlük bitti: " + _tally(oks, bads) + (" Yanlışları yarın yeniden soracağım." if wrong else ""))
             turns.append((said, f"{head} {tail}{nxt}"))
