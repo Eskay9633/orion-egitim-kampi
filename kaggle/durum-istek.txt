@@ -1,1 +1,1 @@
-1798477965 Kaggle yeni durum gözlemi (sahibin isteği: O11 öncesi, T4)
+1798612652 O11 günlüğü: hazır veri, sözlük büyütme, cevap kaybı, T4
