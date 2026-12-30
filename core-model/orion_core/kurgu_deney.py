@@ -1228,6 +1228,12 @@ def deney_rows(d: dict, n: int = N_CIFT) -> list[dict]:
     out += oncelik_rows(d)
     from .kurgu_deney_donus import donus_rows  # G01 geri besleme: iki pazar, fiyat → tercih → stok → fiyat (2026-12-30)
     out += donus_rows(d)
+    from .kurgu_deney_parca import parca_rows  # G05 parça-bütün: toplu sayı tek evi ne zaman belirler (2026-12-30)
+    out += parca_rows(d)
+    from .kurgu_deney_olcum import olcum_rows  # G02 kusurlu ölçüm: hata payı, kopya ve arızalı cihaz (2026-12-30)
+    out += olcum_rows(d)
+    from .kurgu_deney_olasilik import olasilik_rows  # G06 olasılıklı dünya: dağılım önce, gerçekleşme bağımsız (2026-12-30)
+    out += olasilik_rows(d)
     for fn in URETEN.values():
         k = 0
         for _ in range(n * 6):
