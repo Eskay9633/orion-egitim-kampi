@@ -30,8 +30,13 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       R: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: kurgu
       - name: Son uzun koşu
         run: |
+          # 2026-12-30 (sahibin isteği): durdurma anahtarı; dosya varken nöbet de istek dosyası da koşu açmaz
+          if [ -f kurgu/nobet-durdur.txt ]; then echo "nöbet durduruldu (kurgu/nobet-durdur.txt)"; exit 0; fi
           API="repos/$R/actions/workflows/kurgu.yml/runs?per_page=30"
           ACIK=$(gh api "$API" -q '[.workflow_runs[] | select(.status != "completed" and .event != "push")] | length')
           # İstek dosyası (push): çalışan koşu olsa da sıraya alınır (kurgu kuyruğu tek bekleyen tutar)

@@ -1,0 +1,1 @@
+Sahibin isteği 2026-12-30: Oturum 12 öncesi simülasyon geliştirilecek; bu dosya varken nöbet uzun koşu açmaz. Silmek nöbeti geri açar.

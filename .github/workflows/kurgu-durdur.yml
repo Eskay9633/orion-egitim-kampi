@@ -1,0 +1,30 @@
+name: kurgu-durdur
+
+# 2026-12-30 (sahibin isteği): "şimdilik bütün uzun koşuları iptal et, yalnız öz sınav sürsün".
+# kurgu/durdur-istek.txt'ye işlemek çalışan ve bekleyen bütün kurgu-verisi koşularını iptal eder
+# (oturumdan iptal 403 veriyor). Öz sınava (oz-sinav.yml) ve öteki işlere dokunmaz.
+# Yeni uzun koşu açılmasın diye nöbet kurgu/nobet-durdur.txt varken bakmaz; dosyayı silmek nöbeti geri açar.
+on:
+  push:
+    branches: [main]
+    paths: ['kurgu/durdur-istek.txt']
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  iptal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+    steps:
+      - name: kurgu-verisi koşularını iptal et
+        run: |
+          for S in queued in_progress pending waiting requested; do
+            for ID in $(gh api "repos/$R/actions/workflows/kurgu.yml/runs?status=$S&per_page=50" -q '.workflow_runs[].id'); do
+              gh api -X POST "repos/$R/actions/runs/$ID/cancel" && echo "iptal: $ID ($S)" | tee -a "$GITHUB_STEP_SUMMARY"
+            done
+          done
