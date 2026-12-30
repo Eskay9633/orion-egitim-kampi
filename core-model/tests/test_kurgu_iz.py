@@ -42,8 +42,9 @@ def test_kapali_gecmis():
 def test_iz(tmp_path, monkeypatch):
     def forbidden(*args):
         pytest.fail("dış kaynağa erişim")
-    for module, fn in [(kurgu, "load_texts"), (kurgu_gercek, "derlem_rows"), (kurgu_gercek, "oran_rows")]:
-        monkeypatch.setattr(module, fn, forbidden)
+    # 2026-12-30: dış kütüphane metni ve TÜİK/MGM oranları kodda da yok
+    assert not hasattr(kurgu, "load_texts") and not hasattr(kurgu_gercek, "TUFE") and not hasattr(kurgu_gercek, "SICAK")
+    monkeypatch.setattr(kurgu_gercek, "derlem_rows", forbidden)
     src = tmp_path / "empty"
     src.touch()
     monkeypatch.setenv("ORION_DERLEM_SORU", "1")

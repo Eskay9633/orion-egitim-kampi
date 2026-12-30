@@ -1,60 +1,47 @@
 /**
- * Kütüphane kataloğu (P23, 2026-11-30).
+ * Kütüphane kataloğu (P23, 2026-11-30; 2026-12-30 sahibin kararı: "yalnız kendi kaynaklarımız").
  *
- * Kasabanın kütüphanesindeki eserler. Simülasyon metni TUTMAZ: yalnızca kimlik, yazar, tür, bölüm sayısı ve düzey.
- * Metinler Orion'un açık eğitim deposunda, lisansı tek tek denetlenerek indirilir (Vikikaynak); veri üretiminde
- * buradaki kimlikle birleşir. Bir eserin metni indirilemez ya da kamu malı olduğu doğrulanamazsa o eserin dersleri
- * eğitim verisine girmez (simülasyonda yine okunur — kasaba kurgudur).
- *
- * Kamu malı ölçütü (Türkiye, FSEK): yazarın ölümünden itibaren 70 yıl. Aşağıdaki yazarların ölüm yılları bilgi
- * amaçlıdır; her eserin durumu "dogrulanmadi" olarak başlar, açık depodaki indirme işi kaynağın lisans
- * işaretini okuyarak "dogrulandi" yapar.
+ * Kasabanın kütüphanesindeki eserler KASABANIN KENDİ YAZARLARININDIR; dış eser, dış yazar, dış metin yoktur.
+ * Simülasyon metin tutmaz: yalnızca kimlik, ad, yazar, tür, bölüm sayısı ve düzey. Bölümlerin metnini veri
+ * üretimi (Python, `orion_core/kitaplik.py`) o kasabanın kendi olay kayıtlarından kurar; lisans "orion-kendi".
+ * 2026-12-30'a kadar burada kamu malı sayılan gerçek eserler vardı (Vikikaynak); kaldırıldı.
  */
 
 export type WorkKind = 'öykü' | 'roman' | 'şiir' | 'makale' | 'masal';
-export type LicenseStatus = 'dogrulanmadi' | 'dogrulandi' | 'uygun-degil';
 
 export interface LibraryWork {
   readonly workId: string;
   readonly title: string;
+  /** Kasabanın kurgu yazarı (gerçek kişi değil) */
   readonly author: string;
-  readonly authorDied: number;
   readonly kind: WorkKind;
   /** Simülasyondaki bölüm sayısı (kısa öykülerde 1–3 parça) */
   readonly chapters: number;
   /** 1 kolay … 3 zor: öğretmen düzeye göre seçer */
   readonly level: 1 | 2 | 3;
-  readonly license: LicenseStatus;
-  /** Vikikaynak sayfa adı (indirme işi için; doğrulanmadı) */
-  readonly sourcePage: string;
 }
 
 const w = (
-  workId: string, title: string, author: string, authorDied: number, kind: WorkKind,
-  chapters: number, level: 1 | 2 | 3, sourcePage: string,
-): LibraryWork => Object.freeze({ workId, title, author, authorDied, kind, chapters, level, license: 'dogrulanmadi', sourcePage });
+  workId: string, title: string, author: string, kind: WorkKind, chapters: number, level: 1 | 2 | 3,
+): LibraryWork => Object.freeze({ workId, title, author, kind, chapters, level });
 
 export const LIBRARY_CATALOG: readonly LibraryWork[] = Object.freeze([
-  // Ömer Seyfettin (öl. 1920) — kısa öyküler, okul düzeyi
-  w('os-kasagi', 'Kaşağı', 'Ömer Seyfettin', 1920, 'öykü', 3, 1, 'Kaşağı'),
-  w('os-diyet', 'Diyet', 'Ömer Seyfettin', 1920, 'öykü', 3, 2, 'Diyet'),
-  w('os-pembe-incili-kaftan', 'Pembe İncili Kaftan', 'Ömer Seyfettin', 1920, 'öykü', 3, 1, 'Pembe İncili Kaftan'),
-  w('os-forsa', 'Forsa', 'Ömer Seyfettin', 1920, 'öykü', 3, 2, 'Forsa'),
-  w('os-falaka', 'Falaka', 'Ömer Seyfettin', 1920, 'öykü', 3, 1, 'Falaka'),
-  w('os-bomba', 'Bomba', 'Ömer Seyfettin', 1920, 'öykü', 3, 2, 'Bomba'),
-  w('os-yalniz-efe', 'Yalnız Efe', 'Ömer Seyfettin', 1920, 'öykü', 3, 2, 'Yalnız Efe'),
-  w('os-kesik-biyik', 'Kesik Bıyık', 'Ömer Seyfettin', 1920, 'öykü', 3, 1, 'Kesik Bıyık'),
-  w('os-topuz', 'Topuz', 'Ömer Seyfettin', 1920, 'öykü', 3, 2, 'Topuz'),
-  w('os-ant', 'Ant', 'Ömer Seyfettin', 1920, 'öykü', 3, 1, 'Ant'),
-  // Sabahattin Ali (öl. 1948): 2019'dan beri kamu malı olmalı — doğrulanmadı
-  w('sa-ses', 'Ses', 'Sabahattin Ali', 1948, 'öykü', 3, 2, 'Ses (Sabahattin Ali)'),
-  w('sa-kagni', 'Kağnı', 'Sabahattin Ali', 1948, 'öykü', 3, 2, 'Kağnı'),
-  // Halit Ziya Uşaklıgil (öl. 1945), Mehmet Rauf (öl. 1931), Namık Kemal (öl. 1888): roman, ileri düzey
-  w('hz-mai-ve-siyah', 'Mai ve Siyah', 'Halit Ziya Uşaklıgil', 1945, 'roman', 8, 3, 'Mai ve Siyah'),
-  w('mr-eylul', 'Eylül', 'Mehmet Rauf', 1931, 'roman', 8, 3, 'Eylül (roman)'),
-  w('nk-intibah', 'İntibah', 'Namık Kemal', 1888, 'roman', 6, 3, 'İntibah'),
-  // Ziya Gökalp (öl. 1924): masallar
-  w('zg-kizil-destan', 'Kızıl Destan', 'Ziya Gökalp', 1924, 'masal', 2, 1, 'Kızıl Destan'),
+  w('ky-carsi-sozu', 'Çarşıdaki Söz', 'Saniye Dereli', 'öykü', 3, 1),
+  w('ky-meclis-gecesi', 'Meclis Gecesi', 'Saniye Dereli', 'öykü', 3, 2),
+  w('ky-depo-kapisi', 'Depo Kapısı', 'Saniye Dereli', 'öykü', 2, 1),
+  w('ky-fisilti', 'Fısıltı Sokağı', 'Nazmi Ilgaz', 'öykü', 3, 2),
+  w('ky-iki-komsu', 'İki Komşu', 'Nazmi Ilgaz', 'öykü', 2, 1),
+  w('ky-pazar-yeri', 'Pazar Yeri', 'Nazmi Ilgaz', 'öykü', 3, 1),
+  w('ky-sahit', 'Şahit', 'Nazmi Ilgaz', 'öykü', 2, 2),
+  w('ky-liman-defteri', 'Liman Defteri', 'Hülya Çamlıbel', 'roman', 3, 3),
+  w('ky-sabah-toplanti', 'Sabah Toplantısı', 'Hülya Çamlıbel', 'öykü', 2, 1),
+  w('ky-ozur', 'Geç Gelen Özür', 'Hülya Çamlıbel', 'öykü', 3, 2),
+  w('ky-mahalle-gunlugu', 'Mahalle Günlüğü', 'Kâmil Ardıç', 'makale', 2, 2),
+  w('ky-kasaba-hali', 'Kasabanın Hâli', 'Kâmil Ardıç', 'makale', 3, 3),
+  w('ky-ucuncu-gun', 'Üçüncü Gün', 'Kâmil Ardıç', 'roman', 3, 3),
+  w('ky-kuyu-masali', 'Kuyu Masalı', 'Feride Taşkın', 'masal', 2, 1),
+  w('ky-sozun-bedeli', 'Sözün Bedeli', 'Feride Taşkın', 'masal', 3, 2),
+  w('ky-son-oy', 'Son Oy', 'Feride Taşkın', 'öykü', 3, 3),
 ]);
 
 /** Ders konuları: öğretmen anlatır, sonra okuma ödevi verir */

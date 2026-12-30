@@ -4,10 +4,9 @@
               hatırlayan ("8.15 değil miydi?"); belirsiz gösteren ("şey, hani o fırın"); tek mesajda iki iş isteyen; konuyu
               değiştirip geri dönen; cümlesini yarıda düzelten. Orion önceki sözü hatırlar, Bilgi'yle düzeltir, iki aday varsa
               tahmin etmez sorar, iki isteğin ikisini de cevaplar.
-2. oran-*     Gerçek oranlar: Türkiye yıllık TÜFE (TÜİK, Aralık/Aralık; 2018-2024) ile fiyat ve maaş hesabı, üç ilin yaklaşık
-              aylık sıcaklık ortalamasıyla "mevsime göre" yorum. Sayılar Bilgi satırında yazılıdır; model onları okur, uydurmaz.
-              Kaynak: TÜİK TÜFE bültenleri (değerler bellekten, tek tek doğrulanmadı); sıcaklıklar MGM uzun yıllar
-              ortalamalarına yakın yuvarlak değerler (doğrulanmadı). Lisans: istatistik değeri, alıntı; "doğrulanmadı".
+2. oran-*     Kendi oranlarımız (2026-12-30, sahibin kararı; önce TÜİK TÜFE ve MGM'ye yakın sıcaklıklar vardı, kaldırıldı):
+              fiyat artışı, kira ve zam hesabı ilçenin kendi pazar kayıtlarından, "mevsime göre" yorum ilçenin kendi hava
+              kayıtlarından. Sayılar Bilgi satırında yazılıdır; model onları okur, uydurmaz. Dış istatistik yok.
 3. derlem     Orion Derlemi'nin gerçek komut cümleleri soru havuzuna (kopru-is-<ajan>: cümle → "İş:" satırı). Varsayılan KAPALI
               (ORION_DERLEM_SORU=1 ile açılır); yalnız sahibin haftalık kartla onayladığı, telefonda temizlenmiş, training_allowed
               satırlar; ölçüm kümelerine yakın cümle (çit) girmez. Lisans CC BY 4.0, kaynak orion-derlemi.
@@ -183,17 +182,11 @@ def _isaret(kind: str, f: dict, q: str) -> list[str]:
             "daginik-yanlis": [f["ecz"]] if f["ecz_other"] in q else [_t(d[1])]}.get(kind, [])
 
 
-# ------------------------------------------------------------------ 2. gerçek oranlar
+# ------------------------------------------------------------------ 2. kendi oranlarımız
 
-# TÜİK yıllık TÜFE, Aralık/Aralık (%). Değerler bellekten; tek tek doğrulanmadı.
-TUFE = {2018: "20,30", 2019: "11,84", 2020: "14,60", 2021: "36,08", 2022: "64,27", 2023: "64,77", 2024: "44,38"}
-# Yaklaşık aylık ortalama sıcaklık (°C), MGM uzun yıllar ortalamasına yakın yuvarlak değerler; doğrulanmadı.
-AY = ["ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık"]
-YAKIN = {"Ankara": "Ankara'ya", "İstanbul": "İstanbul'a", "Antalya": "Antalya'ya"}
-SICAK = {"Ankara": [0, 2, 6, 11, 16, 20, 24, 24, 19, 13, 7, 2],
-         "İstanbul": [6, 6, 8, 12, 17, 22, 24, 25, 21, 17, 12, 8],
-         "Antalya": [10, 11, 13, 16, 21, 25, 29, 29, 25, 20, 15, 11]}
-URUN = [("ekmek", 5), ("simit", 5), ("bir kilo domates", 10), ("bir litre süt", 15), ("bir kilo peynir", 100)]
+# 2026-12-30 (sahibin kararı: "TÜİK oranlarını çıkar, kendi sayılarımızı koy"): önceki sürüm TÜİK yıllık TÜFE'si ve
+# MGM'ye yakın il sıcaklıklarıyla hesap yaptırıyordu (dış istatistik). Artık her sayı İLÇENİN KENDİ kaydından gelir:
+# fiyat artışı ilçenin pazar kayıtlarından, mevsim ortalaması ilçenin hava kayıtlarından. Dış sayı yoktur.
 
 
 def _d(s: str) -> Decimal:
@@ -210,84 +203,82 @@ def _tr(v: Decimal, places: int = 2) -> str:
     return ip + ("," + fr if fr else "")
 
 
-def enflasyon(g, town):
-    y = g.choice(sorted(TUFE))
-    rate = TUFE[y]
-    name, base = g.choice(URUN)
-    old = base * g.randint(2, 8)
-    k = g.randrange(3)
-    if k == 0:  # ürün enflasyondan çok mu arttı
-        pct = g.choice([30, 40, 50, 60, 70, 80, 100])
-        new = Decimal(old) * (100 + pct) / 100
-        ctx = (f"{town} pazarı. TÜİK yıllık enflasyon (TÜFE, Aralık) {y}: %{rate}. {name.capitalize()} {y - 1} sonunda "
-               f"{old} TL, {y} sonunda {_tr(new)} TL.")
-        diff = new - old
-        cmp_ = "üstünde" if pct > _d(rate) else "altında"
-        q = g.choice([f"{name.capitalize()} enflasyondan çok mu arttı?", f"{name.capitalize()} fiyatı enflasyona göre nasıl?"])
-        a = (f"Artış {_tr(new)} - {old} = {_tr(diff)} TL. {_tr(diff)} ÷ {old} = {_tr(diff / old)}, yani yüzde {pct}. "
-             f"Aynı yıl enflasyon yüzde {rate}; {name} enflasyonun {cmp_} kaldı.")
-        return ctx, [(q, a)], "oran-enflasyon"
-    if k == 1:  # aynı oranla artsaydı
-        rent = g.randint(20, 120) * 100
-        f = Decimal(100) + _d(rate)
-        mult = _tr(f / 100, 4)
-        new = Decimal(rent) * f / 100
-        ctx = f"{town}. Kira {y} başında {_tr(Decimal(rent))} TL. TÜİK yıllık enflasyon (TÜFE, Aralık) {y}: %{rate}."
-        q = g.choice(["Kira enflasyon kadar artsaydı ne olurdu?", "Enflasyon oranında zam gelirse kira kaç olur?"])
-        a = (f"Yüzde {rate} artış, {mult} ile çarpmak demek: {_tr(Decimal(rent))} × {mult} = {_tr(new)} TL. "
-             "Gerçek zam sözleşmeye ve yasal sınıra bağlıdır; bu yalnız enflasyon kadar artış hesabı.")
-        return ctx, [(q, a)], "oran-kira"
-    # maaşın gerçek değeri
-    raise_ = g.choice([25, 30, 40, 50, 60, 70, 80])
-    f = Decimal(100) + _d(rate)
-    ratio = (Decimal(100 + raise_) / f)
-    ctx = (f"{town}. {g.choice(PEOPLE)} {y} yılında yüzde {raise_} zam aldı. TÜİK yıllık enflasyon (TÜFE, Aralık) "
-           f"{y}: %{rate}.")
-    q = g.choice(["Zam enflasyonu karşıladı mı?", "Alım gücüm arttı mı azaldı mı?"])
-    up = ratio >= 1
-    a = (g.choice(["Zammı enflasyona bölelim: ", "Zam çarpanını enflasyon çarpanına bölelim: "]) + f"{_tr(Decimal(100 + raise_) / 100)} ÷ {_tr(f / 100, 4)} = {_tr(ratio)}. "
-         + ("Birin üstünde: alım gücü arttı, zam enflasyonu karşıladı." if up
-            else f"Birin altında: alım gücü düştü, zam yüzde {rate} enflasyonu karşılamadı."))
-    return ctx, [(q, a)], "oran-maas"
+def _artislar(d: dict):
+    """(ürün, birim, kasaba, ilk gün, ilk fiyat, son gün, son fiyat, kayıt sırası) — aynı kasabanın aynı ürünü, iki ayrı gün"""
+    by: dict[str, list[tuple[int, dict]]] = {}
+    for index, e in enumerate(d.get("log") or []):
+        if e.get("type") == "pazar" and e.get("prices"):
+            by.setdefault(e["item"], []).append((index, e))
+    for item, evs in sorted(by.items()):
+        for x in range(len(evs)):
+            for y in range(x + 1, len(evs)):
+                (i0, a), (i1, b) = evs[x], evs[y]
+                old = {p["town"]: p["price"] for p in a["prices"]}
+                for p in b["prices"]:
+                    if p["town"] in old and old[p["town"]] > 0 and b["day"] > a["day"]:
+                        yield item, a.get("unit", "birim"), p["town"], a["day"], old[p["town"]], b["day"], p["price"], (i0, i1)
 
 
-def mevsim(g, town):
-    city = g.choice(sorted(SICAK))
-    m = g.randrange(12)
-    norm = SICAK[city][m]
-    k = g.randrange(2)
-    if k == 0:
-        today = norm + g.choice([o for o in (-7, -5, -3, 0, 4, 6, 8) if norm + o >= 0])
-        ctx = (f"{town} (iklimi {YAKIN[city]} yakın). {AY[m].capitalize()} ortalaması yaklaşık {norm} derece. "
-               f"Bugün {today} derece.")
-        q = g.choice([f"Bugün {AY[m]} için normal mi?", "Hava mevsime göre nasıl?"])
-        if today > norm:
-            a = f"Farkı bulalım: {today} - {norm} = {today - norm}. Ortalamadan {today - norm} derece sıcak; mevsime göre ılık bir gün."
-        elif today < norm:
-            a = f"Farkı bulalım: {norm} - {today} = {norm - today}. Ortalamadan {norm - today} derece soğuk; kalın giyin."
+def kendi_oran_rows(d: dict, n: int = 24) -> list[dict]:
+    """İlçenin kendi pazar ve hava kayıtlarından oran hesabı (kayit_izi ile). Kendi tohumu."""
+    g = random.Random(f"{d.get('seed', 0)}-kendi-oran")
+    ilce = d.get("ilce", "İlçe")
+    out: list[dict] = []
+    arts = list(_artislar(d))
+    arts = g.sample(arts, min(n, len(arts)))
+    for k, (item, unit, town, d0, p0, d1, p1, iz) in enumerate(arts):
+        pct = (Decimal(p1) - p0) * 100 / p0
+        ctx = (f"{ilce} pazar kaydı. {town} pazarında bir {unit} {item} {d0}. gün {p0} lira, {d1}. gün {p1} lira.")
+        kind = ("oran-artis", "oran-kira", "oran-maas")[k % 3]
+        if kind == "oran-artis":
+            q = g.choice([f"{item.capitalize()} fiyatı yüzde kaç değişti?", f"{item.capitalize()} ne kadar pahalandı ya da ucuzladı?"])
+            yon = (f"yani fiyat yüzde {_tr(pct, 1)} arttı" if pct > 0 else f"yani fiyat yüzde {_tr(-pct, 1)} düştü"
+                   if pct < 0 else "yani fiyat hiç değişmedi")
+            a = (f"Önce iki fiyatın farkını bulalım: {p1} - {p0} = {p1 - p0} lira. Sonra farkı eski fiyata bölüp "
+                 f"yüzle çarpalım: {p1 - p0} ÷ {p0} × 100 = {_tr(pct, 1)}; {yon}.")
+        elif kind == "oran-kira":
+            rent = g.randint(20, 120) * 100
+            new = Decimal(rent) * (100 + pct) / 100
+            ctx += f" Bir dükkânın kirası {_tr(Decimal(rent))} lira."
+            q = g.choice([f"Kira {item} fiyatıyla aynı oranda değişse kaç lira olur?",
+                          f"Kiraya {item} fiyatındaki değişim oranı uygulansa ne olur?"])
+            a = (f"Önce {item} fiyatındaki değişimi bulalım: ({p1} - {p0}) ÷ {p0} × 100 = yüzde {_tr(pct, 1)}. "
+                 f"Kiraya aynı oranı uygularsak {_tr(Decimal(rent))} × (100 + {_tr(pct, 1)}) ÷ 100 = {_tr(new)} lira olur. "
+                 "Bu yalnız aynı oranla yapılan bir hesaptır; gerçek kira sözleşmeye bağlıdır.")
         else:
-            a = f"Tam mevsim normalinde: ortalama da bugün de {norm} derece."
-        return ctx, [(q, a)], "oran-mevsim"
-    hot = max(range(12), key=lambda i: SICAK[city][i])
-    cold = min(range(12), key=lambda i: SICAK[city][i])
-    ctx = (f"{town} (iklimi {YAKIN[city]} yakın). Aylık ortalamalar yaklaşık: en sıcak {AY[hot]} {SICAK[city][hot]} derece, "
-           f"en soğuk {AY[cold]} {SICAK[city][cold]} derece.")
-    q = g.choice(["Yazla kış arasında kaç derece fark var?", "En sıcak ayla en soğuk ay arasındaki fark ne?"])
-    a = (f"{SICAK[city][hot]} - {SICAK[city][cold]} = {SICAK[city][hot] - SICAK[city][cold]}. En sıcak ay {AY[hot]}, en "
-         f"soğuk ay {AY[cold]}; aradaki fark {SICAK[city][hot] - SICAK[city][cold]} derece.")
-    return ctx, [(q, a)], "oran-mevsim"
-
-
-def oran_rows(d: dict, n: int = 36) -> list[dict]:
-    g = random.Random(f"{d.get('seed', 0)}-oran")
-    towns = [t["name"] for t in d.get("towns") or []]
-    if not towns:
-        return []
-    out = []
-    for i in range(n):
-        ctx, turns, kind = (enflasyon if i % 3 else mevsim)(g, g.choice(towns))
-        r = _row(ctx, turns, kind)
+            raise_ = g.choice([5, 10, 15, 20, 25, 30, 40])
+            ratio = Decimal(100 + raise_) / (100 + pct)
+            who = g.choice(PEOPLE)
+            ctx += f" {who} aynı dönemde yüzde {raise_} zam aldı."
+            q = g.choice([f"Zam {item} fiyatındaki değişimi karşıladı mı?", f"{who} {item} almakta daha mı rahat?"])
+            a = (f"{item.capitalize()} fiyatındaki değişim ({p1} - {p0}) ÷ {p0} × 100 = yüzde {_tr(pct, 1)}. "
+                 f"Zam çarpanını fiyat çarpanına bölelim: {_tr(Decimal(100 + raise_) / 100)} ÷ {_tr((100 + pct) / 100, 4)} = {_tr(ratio)}. "
+                 + ("Sonuç bir ya da birin üstünde, yani zam bu değişimi karşıladı." if ratio >= 1
+                    else "Sonuç birin altında, yani zam bu değişimi karşılamadı."))
+        r = _row(ctx, [(q, a)], kind)
         if r:
+            r["kayit_izi"] = [d.get("seed"), *iz, item, town]
+            out.append(r)
+    # mevsim: bir kasabanın son yedi kaydının en yüksek sıcaklıkları, ilçenin kendi hava kaydından
+    hava = [(i, e) for i, e in enumerate(d.get("log") or []) if e.get("type") == "hava" and e.get("towns")]
+    for _ in range(min(n // 2, max(0, len(hava) - 8))):
+        k = g.randrange(7, len(hava))
+        week = hava[k - 7:k]
+        town = g.choice([t["town"] for t in hava[k][1]["towns"]])
+        vals = [next(t["max"] for t in e["towns"] if t["town"] == town) for _, e in week]
+        today = next(t["max"] for t in hava[k][1]["towns"] if t["town"] == town)
+        avg = Decimal(sum(vals)) / 7
+        ctx = (f"{ilce} hava kaydı, {town}. Önceki yedi günün en yüksek sıcaklıkları: " + ", ".join(map(str, vals))
+               + f" derece. Bugün ({hava[k][1]['day']}. gün) en yüksek {today} derece.")
+        q = g.choice(["Bugün son yedi güne göre sıcak mı soğuk mu?", "Bugün haftanın ortalamasına göre nasıl?"])
+        diff = Decimal(today) - avg
+        fark = (f"bugün ortalamadan {_tr(diff, 1)} derece daha sıcak" if diff > 0 else
+                f"bugün ortalamadan {_tr(-diff, 1)} derece daha soğuk" if diff < 0 else "bugün tam ortalamada")
+        a = (f"Önce yedi günün ortalamasını bulalım: toplam {sum(vals)}, bunu yediye bölünce {_tr(avg, 1)} derece eder. "
+             f"Bugünkü değer {today} derece, yani {fark}.")
+        r = _row(ctx, [(q, a)], "oran-mevsim")
+        if r:
+            r["kayit_izi"] = [d.get("seed"), hava[k - 7][0], hava[k][0], town]
             out.append(r)
     return out
 

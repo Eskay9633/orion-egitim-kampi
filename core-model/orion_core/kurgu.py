@@ -57,7 +57,7 @@ from .kurgu_orgut import orgut_rows
 from .kurgu_buyume import buyume_rows
 from .kurgu_koy import koy_rows
 from .kurgu_kasaba3 import kasaba3_rows
-from .kurgu_gercek import daginik_rows
+from .kurgu_gercek import daginik_rows, kendi_oran_rows
 from .kurgu_matematik import matematik_rows
 from .kurgu_madde import madde_rows
 from .kurgu_sayfa import sayfa_rows
@@ -653,33 +653,27 @@ def context_turn_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
     return out
 
 
-def _first_clause(text: str, limit: int = 150) -> str:
-    """Parçanın bilgi taşıyan cümlesi: 40–limit karakter arası cümlelerin ilki (yoksa en uzunu kısaltılır).
-    "İyice anlamadım." gibi kısa cümleler özet için bilgi taşımaz."""
-    sents = [x.strip() for x in re.split(r"(?<=[.!?])\s", text.strip()) if x.strip()]
-    good = [x for x in sents if 40 <= len(x) <= limit]
-    if good:
-        return good[0]
-    t = max(sents, key=len) if sents else text.strip()
-    if len(t) <= limit:
-        return t.rstrip(" ,;:")
-    return t[:limit].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
-
-
 def lesson_rows(town: dict, texts: dict, rng: random.Random, n: int) -> list[dict]:
-    """Okul dersleri + kütüphane metni (yalnız lisansı doğrulanmış eserler): seçmeli özet, sıra, eksik parça."""
+    """Okul dersleri + kasabanın kendi kitaplığı (kitaplik.py: bölüm metni o kasabanın olay kaydından; 2026-12-30
+    sahibin kararı, kamu malı dış metin yerine): seçmeli özet, sıra, eksik parça. `texts` eski çağrılar için durur."""
+    from .kitaplik import bolum
     out: list[dict] = []
     PART_TR = {"baş": "başı", "orta": "ortası", "son": "sonu"}
-    sums = [x for x in town.get("school", []) if x.get("type") == "summary" and x.get("read")]
-    lessons = {x["assignId"]: x for x in town.get("school", []) if x.get("type") == "lesson"}
+    # Yalnız kendi kataloğumuz ("ky-" kimlikli kasaba eserleri); eski kayıtlardaki dış eserler (os-*, …) hiç okunmaz
+    works = {w["id"]: w for w in town.get("library") or []
+             if isinstance(w, dict) and str(w.get("id", "")).startswith("ky-") and w.get("title") and w.get("author")}
+    school = [x for x in town.get("school") or [] if isinstance(x, dict)] if works else []
+    sums = [x for x in school if x.get("type") == "summary" and x.get("read")]
+    lessons = {x["assignId"]: x for x in school if x.get("type") == "lesson"}
     for srec in rng.sample(sums, min(n, len(sums))):
         les = lessons.get(srec["assignId"])
-        if not les or les["workId"] not in texts:
+        if not les or les["workId"] not in works:
             continue
-        work = texts[les["workId"]]
-        chs = work["chapters"]
-        ch = chs[(les["chapter"] - 1) % len(chs)]
-        sent = {k: _first_clause(" ".join(v)) for k, v in ch["parts"].items() if v}
+        work = works[les["workId"]]
+        ch = bolum(town, work["id"], les["chapter"])
+        if not ch:
+            continue
+        sent = {k: " ".join(v) for k, v in ch["parts"].items() if v}
         if len(sent) < 3:
             continue
         title = f"«{work['title']}» ({work['author']}), {ch['n']}. bölüm"
@@ -712,8 +706,8 @@ def lesson_rows(town: dict, texts: dict, rng: random.Random, n: int) -> list[dic
             kind = "ders-eksik"
         if len(q) > 600:
             continue
-        out.append({"q": q, "a": a, "source": "kurgu-kutuphane", "kind": kind, "license": "kamu-mali",
-                    "training_allowed": True, "eser": work["title"]})
+        out.append({"q": q, "a": a, "source": SOURCE, "kind": kind, "license": LICENSE, "training_allowed": True,
+                    "kayit_izi": [town.get("seed"), srec["assignId"], work["id"], ch["n"], *ch["iz"]]})
     return out
 
 
@@ -801,21 +795,7 @@ def town_rows(town: dict, rng: random.Random, texts: dict | None = None) -> list
             # 2026-12-03: Kasaba 2.0 (okul + bilgi yarışması, Kasaba TV + arşiv, yeni bölgeler + rehber, sipariş)
             + k2_rows(town, rng))
     rows = rows + wrong_context_rows(rows, rng, 0.12)
-    return rows + context_turn_rows(town, rng, 25) + lesson_rows(town, texts or {}, rng, 60)
-
-
-def load_texts(path: Path | None) -> dict:
-    """kutuphane.py çıktısı (yalnız lisansı doğrulanmış eserler) → {workId: eser}"""
-    if not path or not Path(path).exists():
-        return {}
-    out = {}
-    with gzip.open(path, "rt", encoding="utf-8") as f:
-        for line in f:
-            if line.strip():
-                w = json.loads(line)
-                if w.get("license") == "kamu-mali" and w.get("chapters"):
-                    out[w["workId"]] = w
-    return out
+    return rows + context_turn_rows(town, rng, 25)
 
 
 def _open(path: Path, mode: str = "rt"):
@@ -898,7 +878,8 @@ def _sim_satiri(r):
         return False
     kind = r["kind"].removesuffix("-dayan")
     if kind.startswith(("ders-", "oran-")):
-        return kind in {"ders-goc", "ders-adres", "ders-karar", "oran-pazar", "oran-yagis"} and bool(r.get("kayit_izi"))
+        return kind in {"ders-goc", "ders-adres", "ders-karar", "ders-ozet", "ders-sira", "ders-eksik",
+                        "oran-pazar", "oran-yagis", "oran-artis", "oran-kira", "oran-maas", "oran-mevsim"} and bool(r.get("kayit_izi"))
     return not kind.lower().startswith(("derlem", "massive", "clinc"))
 
 
@@ -936,6 +917,8 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             games.append(dict(game, questions=cards))
         clean = dict(town, school=[], library=[], topics=[], yarisma=dict(quiz, log=games))
         rows += town_rows(clean, rng, {})
+        # 2026-12-30: okul dersleri kasabanın kendi kitaplığıyla (kitaplik.py); kendi tohumu, ortak akışı tüketmez
+        rows += lesson_rows(town, {}, random.Random(f"{town['seed']}-kitaplik"), 60)
     if ilce and Path(ilce).exists():
         for d in _lines(ilce):
             if not {"seed", "towns", "log", "ilce"} <= d.keys() or "source" in d:
@@ -980,6 +963,7 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
             rows += orgut_rows(d)  # örgütler: kooperatif, meclis, kulüp, aile birliği; tehdit örgütlerine karşı savunma
             rows += daginik_rows(d)  # gerçeklik 1: araya giren söz, yanlış hatırlama, belirsiz gösterme, iki istek
             rows.extend(_ilce_metinleri(d))
+            rows += kendi_oran_rows(d)  # 2026-12-30: ilçenin kendi pazar/hava kaydından oran (TÜİK/MGM yerine)
             rows += ters_rows(d)  # 2026-12-24: ikiz sorular (Bilgi'yi okumak) ve tarayıcıya uzanmak (kendi tohumu)
             rows += basamak_rows(d)  # 2026-12-25: zorluk basamakları (her basamak ayrı tür, ikiz)
             rows += dunya_rows(d)  # 2026-12-25: paralel evrenler (ikiz)
@@ -1359,7 +1343,7 @@ def build(src: Path, out: Path | None, limit: int = 300000, seed: int = 11, text
           weights: dict[str, float] | None = None, kind_weights: dict[str, float] | None = None, tokenizer=None, quarantine=None) -> dict:
     """out=None: seçim yapılmaz (uzun koşuda ilçe ilçe havuza yazmak için rows_out ile kullanılır)."""
     rng = random.Random(seed)
-    texts = {}  # Eski --kutuphane seçeneği dosya açmaz.
+    texts = {}  # 2026-12-30: dış kütüphane metni yok (kitaplik.py kendi metnimizi kasaba kaydından kurar)
     rows = generate(src, rng, texts, ilce)
     audit = {}
     if rows_out:
@@ -1378,7 +1362,7 @@ def build(src: Path, out: Path | None, limit: int = 300000, seed: int = 11, text
             _dogrula(r)
             rows.append(r)
             havuz += 1
-    stats = {**audit, "uretilen": len(rows) - havuz, "havuzdan": havuz, "kasaba_kaynak": str(src), "kutuphane_eser": sorted(texts)}
+    stats = {**audit, "uretilen": len(rows) - havuz, "havuzdan": havuz, "kasaba_kaynak": str(src), "kitaplik": "orion-kendi"}
     if out is None:
         return stats
     # 2026-12-10 veri denetimi: kanıtlı kirli satır (yanlış hesaplı altın cevap, boş, şablon artığı, sayısal çelişki) atılır
@@ -1427,7 +1411,6 @@ def main(argv=None) -> None:
     ap.add_argument("src")
     ap.add_argument("out", help="seçilmiş eğitim dosyası; '-' ise seçim yapılmaz (yalnız --rows-out)")
     ap.add_argument("--limit", type=int, default=300000)  # 2026-12-03: 20000 → 26000; 2026-12-04: → 40000; 2026-12-05: → 80000; 2026-12-13 (sahibin onayı): → 200000; 2026-12-30 (sahibin onayı, Codex R21b ölçüsü): → 300000
-    ap.add_argument("--kutuphane", help="Eski çağrılarla uyumluluk için kabul edilir, dosya okunmaz")
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--stats")
     # 2026-12-04: ilçe ve uzun koşu havuzu
@@ -1452,7 +1435,7 @@ def main(argv=None) -> None:
         if cj.get("hata_carpan"):  # hata madenciliği: biçime göre ders aileleri (aile çarpanıyla çarpılır, sınırlı)
             from .hata_maden import birlestir as _hb
             wts = _hb(wts or {}, cj["hata_carpan"])
-    st = build(Path(a.src), None if a.out == "-" else Path(a.out), a.limit, a.seed, Path(a.kutuphane) if a.kutuphane else None,
+    st = build(Path(a.src), None if a.out == "-" else Path(a.out), a.limit, a.seed, None,
                Path(a.ilce) if a.ilce else None, [Path(x) for x in a.rows_in], Path(a.rows_out) if a.rows_out else None, a.rows_max, wts, kwts, tokenizer, a.karantina)
     print(json.dumps({k: v for k, v in st.items() if k != "turler"}, ensure_ascii=False))
     if a.stats:

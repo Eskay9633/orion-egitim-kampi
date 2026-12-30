@@ -83,7 +83,7 @@ export function townRecord(runner: SimulationRunner, meta: { town: string; seed:
     districts_end: runner.getDistricts().map((d) => ({ name: d.name, prosperity: d.prosperityIndex, unrest: d.unrestIndex })),
     agents, scenes, rels, events,
     // P23: okul ve kütüphane kaydı (adlar çözülmüş; eser kimlikleri katalogla ve indirilen metinle birleşir)
-    library: LIBRARY_CATALOG.map((w) => ({ id: w.workId, title: w.title, author: w.author, kind: w.kind, chapters: w.chapters, level: w.level, source: w.sourcePage })),
+    library: LIBRARY_CATALOG.map((w) => ({ id: w.workId, title: w.title, author: w.author, kind: w.kind, chapters: w.chapters, level: w.level })),
     topics: LESSON_TOPICS,
     school: (runner.getEducation()?.getLog() ?? []).map((x) => {
       const n = (id: string) => name(id);

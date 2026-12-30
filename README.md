@@ -30,7 +30,7 @@ Current code locations: [Python training and data generators](core-model/orion_c
 
 The public repository is under active development. New simulation code is **not** proof of learning by older checkpoints. Published model and dataset versions can differ from the current code. Refer to each release and its manifest when reproducing a result. O10 was trained before the newest simulation lessons; a new training result is not claimed.
 
-Simülasyonun amacı özgün veri üretimidir. 200.000 satırlık yayımlanmış paket kendi kurgu verisi ağırlıklıdır, ancak kamu malı kitap parçaları ve gerçek istatistiklere dayalı dersler içerir. Geçmiş eğitimlerde belgelenen harici kaynaklar da kullanılmıştır; mevcut ağırlıklar bütünüyle dış verisiz olarak sunulmaz. Ayrıntılar [veri kartında](DATA_CARD.md) ve [harici veri açıklamasında](shared/core-model/DIS-VERI.md).
+Simülasyonun amacı özgün veri üretimidir. 200.000 satırlık yayımlanmış paket kendi kurgu verisi ağırlıklıdır, ancak kamu malı kitap parçaları ve gerçek istatistiklere dayalı dersler içerir. 2026-12-30'dan itibaren simülasyon kodu yalnız kendi kaynaklarımızı kullanır: kamu malı kitap metinleri ve TÜİK/MGM sayıları kaldırıldı, yerlerine kasabanın kendi yazarları, kendi olay kayıtlarından kurulan bölümler ve ilçenin kendi pazar/hava kayıtlarından oranlar geldi; daha önce yayımlanmış paketler değişmez. Geçmiş eğitimlerde belgelenen harici kaynaklar da kullanılmıştır; mevcut ağırlıklar bütünüyle dış verisiz olarak sunulmaz. Ayrıntılar [veri kartında](DATA_CARD.md) ve [harici veri açıklamasında](shared/core-model/DIS-VERI.md).
 
 ## Lisans · Licensing
 

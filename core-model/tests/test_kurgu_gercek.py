@@ -1,15 +1,36 @@
-"""Kasaba gerçeklik paketi (2026-12-18): dağınık konuşma, gerçek oranlar, Derlem cümleleri"""
+"""Kasaba gerçeklik paketi (2026-12-18): dağınık konuşma, kendi oranlarımız (2026-12-30; TÜİK/MGM yerine), Derlem cümleleri"""
 import json
+import random
+import re
+from decimal import Decimal
 from collections import Counter
 
 from orion_core import cesitlilik, kurgu_gercek as k, veri_denetim as vd
 
 
+TOWNS = ["Çamlıca", "Yeşilköy", "Akpınar"]
+ITEMS = [("domates", "kg"), ("süt", "litre"), ("ekmek", "adet"), ("peynir", "kg"), ("elma", "kg"), ("bal", "kavanoz")]
+
+
+def _ilce(s):
+    """İlçenin kendi pazar ve hava kayıtları (motor biçimi)"""
+    g = random.Random(s)
+    log = []
+    for day in range(1, 61):
+        log.append({"type": "hava", "day": day, "towns": [
+            {"town": t, "min": g.randint(-5, 10), "max": g.randint(5, 30), "amount": g.choice([0, 0, 3])} for t in TOWNS]})
+        if day % 7 == 2:
+            for item, unit in ITEMS:
+                log.append({"type": "pazar", "day": day, "item": item, "unit": unit,
+                            "prices": [{"town": t, "price": g.randint(10, 90)} for t in TOWNS]})
+    return {"seed": s, "ilce": "Ova İlçesi", "towns": [{"name": t} for t in TOWNS], "log": log}
+
+
 def _rows(n=30):
     out = []
     for s in range(n):
-        d = {"seed": s, "towns": [{"name": "Çamlıca"}, {"name": "Yeşilköy"}]}
-        out += k.daginik_rows(d) + k.oran_rows(d)
+        d = _ilce(s)
+        out += k.daginik_rows(d) + k.kendi_oran_rows(d)
     return out
 
 
@@ -17,7 +38,7 @@ def test_all_kinds_appear_with_clean_arithmetic_and_many_patterns():
     rows = _rows()
     kinds = Counter(r["kind"] for r in rows)
     for kind in ("daginik-araya", "daginik-yanlis", "daginik-sor", "daginik-belirsiz", "daginik-iki", "daginik-don",
-                 "daginik-yarim", "oran-enflasyon", "oran-kira", "oran-maas", "oran-mevsim"):
+                 "daginik-yarim", "oran-artis", "oran-kira", "oran-maas", "oran-mevsim"):
         assert kinds[kind] > 0, kind
     assert all(vd.kusur(r) is None for r in rows)
     rep = cesitlilik.report(rows)
@@ -42,14 +63,20 @@ def test_messy_talk_remembers_and_corrects():
             assert last in r["turns"][2][1]
 
 
-def test_real_rates_are_read_from_bilgi():
-    import re
-    for r in _rows(10):
-        if r["kind"] in ("oran-enflasyon", "oran-kira", "oran-maas"):
-            rate = re.search(r"%(\d+,\d+)", r["bilgi"]).group(1)
-            assert rate in k.TUFE.values()
-            if r["kind"] != "oran-maas":
-                assert rate in r["turns"][0][1]
+def test_own_rates_come_from_the_districts_own_records():
+    """2026-12-30: her sayı ilçenin kendi kaydından; dış istatistik (TÜİK, MGM) yok, hesap Bilgi'den doğrulanır"""
+    rows = [r for r in _rows(10) if r["kind"].startswith("oran-")]
+    assert rows and all(r.get("kayit_izi") for r in rows)
+    for r in rows:
+        text = r["bilgi"] + " ".join(q + a for q, a in r["turns"])
+        assert not re.search(r"TÜİK|TÜFE|MGM|enflasyon", text), text
+        if r["kind"] in ("oran-artis", "oran-kira", "oran-maas"):
+            p0, p1 = map(int, re.findall(r"(\d+) lira", r["bilgi"])[:2])
+            pct = (Decimal(p1) - p0) * 100 / p0
+            assert k._tr(pct, 1) in r["turns"][0][1]
+        else:
+            vals = list(map(int, r["bilgi"].split("sıcaklıkları: ")[1].split(" derece")[0].split(", ")))
+            assert len(vals) == 7 and k._tr(Decimal(sum(vals)) / 7, 1) in r["turns"][0][1]
 
 
 def test_derlem_is_off_by_default_and_fenced(tmp_path, monkeypatch):

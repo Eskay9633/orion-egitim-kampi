@@ -12,6 +12,7 @@ The deterministic simulation generates a fictional district, towns, independent 
 - SHA-256: `ecac29985cbefcc7876d8ea559ae874b69abd006d792a510e06c204df340dead`.
 - Source/license labels: 199,746 `kurgu-kasaba / orion-kendi`; 254 `kurgu-kutuphane / kamu-mali`.
 - Provenance limitation: 572 `oran` rows use stated real inflation or approximate temperature values, and 244 additional rows in other families contain TÜİK data through distractor augmentation. These are not all independently verified factual values. A source label alone does not establish wholly original provenance. At least 1,070 rows involve public-domain text or externally derived factual/statistical material.
+- Since 2026-12-30 the simulation code uses only Orion's own sources: the public-domain library texts and the TÜİK/MGM figures were removed. Library chapters are built from each town's own event log (fictional authors), and rate lessons from the district's own market and weather records. Packages published earlier are unchanged and keep the provenance described above.
 - The package precedes some newer simulation lessons. Its exact file hash, not the latest source code, identifies this snapshot.
 
 ## Structure and generation

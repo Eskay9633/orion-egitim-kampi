@@ -67,8 +67,6 @@ jobs:
         run: |
           npm ci --silent
           npx esbuild scripts/export-ilce.ts --bundle --platform=node --format=esm --outfile=/tmp/ilce.mjs --log-level=error
-      - name: Kütüphane metinleri
-        run: gh release download kutuphane-metin --pattern kutuphane.jsonl.gz --dir /tmp --clobber || echo "kutuphane-metin yok, ders soruları üretilmez"
       - name: İlçeler (zaman bütçeli)
         working-directory: core-model
         run: |
@@ -76,7 +74,6 @@ jobs:
           if [ "${{ github.event_name }}" = "push" ]; then DK=12; FAZ=1440;
           else DK="${{ github.event.inputs.dakika || '280' }}"; FAZ="${{ github.event.inputs.faz || '5760' }}"; fi
           [ "$DK" -gt 290 ] && DK=290
-          K=""; [ -f /tmp/kutuphane.jsonl.gz ] && K="--kutuphane /tmp/kutuphane.jsonl.gz"
           mkdir -p ../havuz ../ilce-kayit /tmp/w
           END=$((SECONDS + DK * 60))
           # Çekirdek başına bir döngü (4 çekirdek: 3 üretici + Python dönüştürme payı)
@@ -85,7 +82,7 @@ jobs:
             while [ $SECONDS -lt $END ]; do
               D=$((1000000 + ${{ github.run_number }} * 2000 + ${{ matrix.parca }} * 500 + j * 160 + i))
               node --max-old-space-size=4096 /tmp/ilce.mjs /tmp/w/k$j.jsonl /tmp/w/i$j.jsonl $D 1 $FAZ || { echo "::warning::ilçe $D kurulamadı"; i=$((i+1)); continue; }
-              python -m orion_core.kurgu /tmp/w/k$j.jsonl - --ilce /tmp/w/i$j.jsonl --rows-out ../havuz/ilce-$D.jsonl.gz --rows-max 9000 --seed $D $K \
+              python -m orion_core.kurgu /tmp/w/k$j.jsonl - --ilce /tmp/w/i$j.jsonl --rows-out ../havuz/ilce-$D.jsonl.gz --rows-max 9000 --seed $D \
                 || echo "::warning::ilçe $D soru-cevaba çevrilemedi"
               gzip -c /tmp/w/i$j.jsonl > ../ilce-kayit/ilce-$D.jsonl.gz
               rm -f /tmp/w/k$j.jsonl /tmp/w/i$j.jsonl
@@ -126,21 +123,18 @@ jobs:
       - name: Test
         working-directory: core-model
         run: python -m pytest -q tests/test_kurgu.py tests/test_kurgu_k2.py tests/test_kurgu_ilce.py tests/test_kurgu_ilce_yeni.py tests/test_kurgu_sohbet.py tests/test_kurgu_zoe.py tests/test_kurgu_telefon.py tests/test_kurgu_asistan.py tests/test_kurgu_disari.py tests/test_kurgu_yasam.py tests/test_kurgu_soz.py tests/test_kurgu_oyun.py tests/test_kurgu_gun.py tests/test_kurgu_evren.py tests/test_kurgu_atolye.py tests/test_sinav_salonu.py tests/test_kurgu_yeni5.py tests/test_oz_sinav.py tests/test_kurgu_damar.py tests/test_kurgu_denetim.py tests/test_kurgu_olaylar.py tests/test_kurgu_koy.py tests/test_kurgu_ters.py tests/test_kurgu_gruplar.py
-      # 2026-11-30: okul dersleri kütüphane metniyle birleşir (yalnız lisansı doğrulanmış eserler; kutuphane-metin)
-      - name: Kütüphane metinleri
-        run: |
-          mkdir -p kurgu-out
-          gh release download kutuphane-metin --pattern kutuphane.jsonl.gz --dir kurgu-out --clobber || echo "kutuphane-metin yok, ders soruları üretilmez"
+      # 2026-12-30 (sahibin kararı): dış kütüphane metni yok; okul dersleri kasabanın kendi kitaplığından (kitaplik.py)
+      - name: Çıktı klasörü
+        run: mkdir -p kurgu-out
       - name: Seç ve özetle
         working-directory: core-model
         run: |
           N=$(ls ../parcalar/havuz/*.jsonl.gz 2>/dev/null | wc -l)
           if [ "$N" -lt 1 ]; then echo "::error::hiç ilçe üretilmedi"; exit 1; fi
-          K=""; [ -f ../kurgu-out/kutuphane.jsonl.gz ] && K="--kutuphane ../kurgu-out/kutuphane.jsonl.gz"
           # 2026-12-05: öz sınav çarpanı (oz-sinav.yml; en zayıf ajanın alanı daha çok pay alır). Yoksa paylar aynen.
           W=""; gh release download oz-sinav --pattern carpan.json --dir ../kurgu-out --clobber 2>/dev/null && W="--weights ../kurgu-out/carpan.json" \
             || echo "öz sınav çarpanı yok, paylar aynen"
-          python -m orion_core.kurgu ../kurgu/kasaba-egitim.jsonl.gz ../kurgu-out/kurgu.jsonl.gz --rows-in ../parcalar/havuz/*.jsonl.gz --stats ../kurgu-out/kurgu.json $K $W \
+          python -m orion_core.kurgu ../kurgu/kasaba-egitim.jsonl.gz ../kurgu-out/kurgu.jsonl.gz --rows-in ../parcalar/havuz/*.jsonl.gz --stats ../kurgu-out/kurgu.json $W \
             --seed $((11 + ${{ github.run_number }}))  # 2026-12-25: sabit kasabaların satırları her koşuda yeni tohumla (önce hep 11)
           cat ../parcalar/havuz/*.jsonl.gz > ../kurgu-out/kurgu-havuz.jsonl.gz
           cat ../parcalar/ilce-kayit/*.jsonl.gz > ../kurgu-out/ilceler.jsonl.gz
