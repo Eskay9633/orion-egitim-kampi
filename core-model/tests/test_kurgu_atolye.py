@@ -29,11 +29,32 @@ def test_duel_and_dominance():
     us = [{"name": "okçu", "atk": 3, "hp": 10, "cost": 2}, {"name": "şövalye", "atk": 5, "hp": 12, "cost": 4},
           {"name": "izci", "atk": 2, "hp": 6, "cost": 1}]
     ctx, turns = denge({"units": us, "a": "okçu", "b": "şövalye"})
-    (q1, a1), (q2, a2) = turns
+    (q1, a1), (q2, a2) = turns[:2]
     assert "4 vuruşta" in a1 and "2 vuruşta" in a1 and "şövalye kazanır" in a1  # 12/3=4, 10/5=2
     assert "En yükseği izci" in a2 and "1 yerine 2" in a2  # izci 12, okçu 7,5, şövalye 3,75
     _, t = denge({"units": us, "a": "okçu", "b": "okçu"})
-    assert len(t) == 1
+    assert len(t) in (1, 2)
+
+
+def test_denge_ikinci_tur_bagimsiz_hesap():
+    """M07: önerilen maliyetle yeni değer ve yeni sıralama, cevaptan bağımsız yeniden hesaplanır."""
+    import random
+    g, gordu = random.Random(5), 0
+    for _ in range(200):
+        us = [{"name": n, "atk": g.randint(2, 7), "hp": g.randint(6, 15), "cost": g.randint(1, 6)}
+              for n in ("okçu", "muhafız", "izci")]
+        _, t = denge({"units": us, "a": "okçu", "b": "okçu"})
+        if len(t) < 2:
+            continue
+        gordu += 1
+        best = max(us, key=lambda u: u["atk"] * u["hp"] / u["cost"] ** 2)
+        c = best["cost"] + 1
+        w = best["atk"] * best["hp"] / c ** 2
+        assert f"maliyetini {c} yaparsam" in t[1][0]
+        assert f"= {w:.2f}".replace(".", ",") in t[1][1]
+        others = max(u["atk"] * u["hp"] / u["cost"] ** 2 for u in us if u is not best)
+        assert ("yine en yüksek" in t[1][1]) == (w >= others)
+    assert 60 < gordu < 140  # yarısında
 
 
 def _bfs(grid):

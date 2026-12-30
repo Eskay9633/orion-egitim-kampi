@@ -243,6 +243,23 @@ def kucuk_dunyalar() -> dict[str, list[str]]:
     return {ad: f() for ad, f in KUCUK.items()}
 
 
+def satir_dogrula(rows: list[dict], ornek: int = 3) -> dict:
+    """İçerik alanı satırlarını üreticiden ayrı okuyucuyla yeniden hesaplar (deney_dogrula, 2026-12-30). Tür → {n, hata, örnek}."""
+    from .deney_dogrula import dogrula
+    out: dict[str, dict] = {}
+    for r in rows:
+        e = dogrula(r)
+        if e is None:
+            continue
+        v = out.setdefault(r["kind"], {"n": 0, "hata": 0, "ornek": []})
+        v["n"] += 1
+        if e:
+            v["hata"] += 1
+            if len(v["ornek"]) < ornek:
+                v["ornek"].append({"deney": r.get("deney"), "hata": e})
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Bağımsız denetim (M08)")
     ap.add_argument("set", nargs="?", help="seçilmiş kurgu seti (.jsonl[.gz])")
@@ -254,6 +271,7 @@ def main() -> None:
         with op(a.set, "rt", encoding="utf-8") as f:
             rows = [json.loads(x) for x in f if x.strip()]
         rapor["ayni_gorunur"] = ayni_gorunur(rows)
+        rapor["satir_dogrula"] = satir_dogrula(rows)
         rapor["satir"] = len(rows)
     if a.rapor:
         with open(a.rapor, "w", encoding="utf-8") as f:
@@ -262,6 +280,13 @@ def main() -> None:
     ag = sum(v["sayi"] for v in rapor.get("ayni_gorunur", {}).values())
     print(f"Bağımsız denetim: küçük dünyalarda {kh} sapma; aynı görünür metinde farklı cevap {ag}"
           + (f" ({len(rapor['ayni_gorunur'])} tür)" if ag else ""))
+    sd = rapor.get("satir_dogrula", {})
+    if sd:
+        print(f"  satır doğrulama: {sum(v['n'] for v in sd.values())} satır, "
+              f"{sum(v['hata'] for v in sd.values())} hatalı ({len(sd)} tür)")
+        for k, v in sd.items():
+            if v["hata"]:
+                print(f"    {k}: {v['hata']}/{v['n']} {v['ornek'][:1]}")
     for k, v in list(rapor.get("ayni_gorunur", {}).items())[:15]:
         print(f"  {k}: {v['sayi']}")
     sys.exit(0)

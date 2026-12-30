@@ -20,6 +20,7 @@ import random
 import zlib
 from collections import Counter
 
+from .ek import ek, ek_yaz
 from .kurgu_k2 import LICENSE, ROOM, SOURCE
 
 AWAY = "Şu an müsait değilim, en kısa sürede döneceğim."
@@ -81,6 +82,21 @@ def _cal(busy: dict) -> str:
     return "; ".join(parts)
 
 
+# Yer adının bulunma eki: tamlamalar ("çay bahçesi" → "çay bahçesinde") ek_yaz ile çıkmaz (2026-12-30: "sahilda", "kahveda" yazıyordu)
+_DA = {"çay bahçesi": "çay bahçesinde", "pide salonu": "pide salonunda", "halı saha": "halı sahada"}
+
+
+def _yerde(p: str) -> str:
+    return _DA.get(p) or p + ek_yaz(p, "DA")
+
+
+def _vakit(off: int, hm: str) -> str:
+    """Sabah ve öğlen saatine "bu akşam" denmez (2026-12-30: "bu akşam 10:30" yazıyordu)."""
+    if off:
+        return "yarın"
+    return "bu akşam" if int(hm[:2]) >= 17 else "bugün"
+
+
 def incoming(k: str, v: dict, rng: random.Random, town: str) -> str:
     """Kişinin yazdığı mesaj (gündelik, kısa)"""
     part = int(v.get("part") or 0)
@@ -89,12 +105,14 @@ def incoming(k: str, v: dict, rng: random.Random, town: str) -> str:
     if k == "tesekkur":
         return rng.choice(["çok sağ ol dün için", "eline sağlık, çok güzeldi", "teşekkürler yardımın için", "sağ ol ya, kurtardın"])
     if k == "davet":
-        when = "bu akşam" if v["off"] == 0 else "yarın"
-        return rng.choice([f"{when} {v['hm']}'da {v['place']}da {v['act']} gelir misin",
+        when = _vakit(v["off"], v["hm"])
+        return rng.choice([f"{when} {ek(v['hm'], 'DA')} {_yerde(v['place'])} {v['act']} gelir misin",
                            f"{when} {v['act']} gidelim mi, {v['hm']} gibi",
-                           f"{when} {v['hm']} müsait misin, {v['place']}da buluşalım"])
+                           f"{when} {v['hm']} müsait misin, {_yerde(v['place'])} buluşalım"])
     if k == "teyit":
-        return rng.choice([f"akşam {v['hm']} hâlâ geçerli mi", f"{v['hm']}'daki buluşma duruyor mu", f"akşam {v['hm']} değişmedi değil mi"])
+        w = "akşam" if int(v["hm"][:2]) >= 17 else "bugün"
+        return rng.choice([f"{w} {v['hm']} hâlâ geçerli mi", f"{ek(v['hm'], 'DA')}ki buluşma duruyor mu",
+                           f"{w} {v['hm']} değişmedi değil mi"])
     if k == "gecikme":
         return rng.choice([f"{v['mins']} dk gecikeceğim kusura bakma", f"yoldayım, {v['mins']} dakika geç kalırım"])
     if k == "haber-iyi":
@@ -149,10 +167,10 @@ def reply(rec: dict, rng: random.Random) -> tuple[str, str]:
     if k == "tesekkur":
         return k, rng.choice(["Rica ederim, ne demek.", "Ne demek, her zaman.", "Rica ederim, sevindim."])
     if k == "davet":
-        label = "Bu akşam" if v["off"] == 0 else "Yarın"
+        label = _vakit(v["off"], v["hm"]).capitalize()
         return k, availability(label, v["hm"], rec["busy"].get(str(v["off"]), []))
     if k == "teyit":
-        return k, availability("Akşam", v["hm"], rec["busy"].get("0", []))
+        return k, availability("Akşam" if int(v["hm"][:2]) >= 17 else "Bugün", v["hm"], rec["busy"].get("0", []))
     if k == "gecikme":
         return k, rng.choice(["Tamam, sorun değil.", "Tamam, bekliyorum.", "Olur, acele etme."])
     if k == "haber-iyi":
@@ -269,6 +287,13 @@ def zoe_rows(d: dict, rng: random.Random, stats: Counter | None = None) -> list[
         ctx = bilgi(rec)
         if len(ctx) > ROOM:
             continue
-        out.append({"bilgi": ctx, "turns": [[q, a]], "source": SOURCE, "kind": f"zoe-{kind}", "license": LICENSE,
+        turns = [[q, a]]
+        ilk = next((i for i in msgs if i["k"] != "ozet"), None)
+        if (kind in ("davet", "teyit") and ilk and ilk["v"].get("off", 0) == 0
+                and random.Random(f"{ctx}|{q}|yarin").random() < 0.5):
+            # M07 (2026-12-30): "yarın aynı saatte?" takvimin yarın satırından yeniden hesaplanır
+            hm = ilk["v"]["hm"]
+            turns.append([f"olmazsa yarın {hm} olur mu", _apply(availability("Yarın", hm, rec["busy"].get("1", [])), hitap, emoji)])
+        out.append({"bilgi": ctx, "turns": turns, "source": SOURCE, "kind": f"zoe-{kind}", "license": LICENSE,
                     "training_allowed": True})
     return out

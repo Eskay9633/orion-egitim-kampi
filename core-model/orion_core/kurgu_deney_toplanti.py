@@ -40,8 +40,9 @@ def _kur(o, g: random.Random) -> dict:
     for k in KOSUL:
         u = [{"ad": a, "gel": 19 * 60, "cik": 22 * 60, "oy": "kabul"} for a in ad]
         if k in ("once", "sonra", "bilinmiyor"):
-            for x in u[:2]:
-                x["oy"] = "-"
+            if k != "sonra":  # oylamadan sonra çıkan oyunu vermiştir (2026-12-30: önce verilmemiş sayılıyordu, Bilgi'den okunmuyordu)
+                for x in u[:2]:
+                    x["oy"] = "-"
             fark = g.choice([20, 30]) if k == "sonra" else -g.choice([20, 30])
             u[0]["cik"] = u[1]["cik"] = oy + fark
             if k == "bilinmiyor":
@@ -58,8 +59,12 @@ def _bilgi(w, u, oy) -> str:
     ayrik = "; ".join(f"{x['ad']} {ek(saat(x['cik']), 'DA')} çıktı" if x["cik"] is not None else
                       f"{ek(x['ad'], '(n)In')} çıkışı yazılmamış" for x in u if x["cik"] != 22 * 60)
     ayri = [x for x in u if x["oy"] not in ("-", "kabul")]
+    # çıkışı yazılmayan ya da oylamadan sonra çıkan üye oy vermediyse açıkça yazılır (yoksa kabul sayısı okunamaz)
+    vermedi = [x["ad"] for x in u if x["oy"] == "-" and (x["cik"] is None or x["cik"] > oy)]
     oyl = ", ".join(f"{x['ad']} {x['oy']}" for x in ayri) + (", öbürleri kabul" if ayri else
                                                             "oy verenlerin hepsi kabul")
+    if vermedi:
+        oyl += f" ({', '.join(vermedi)} oy kullanmadı)"
     return (f"{w}. Kooperatif toplantısı. Kural: oylamada en az {YETER} üye salonda olmalı, çekimser buna "
             f"sayılır. Üyeler: {', '.join(x['ad'] for x in u)}; hepsi 19.00–22.00 orada. Ayrık: {ayrik}. "
             f"Oylama {saat(oy)}: {oyl}.")

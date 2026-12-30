@@ -282,7 +282,13 @@ def hafiza_rows(recs: list[dict], rng: random.Random) -> list[dict]:
                 ctx = _mem(f"{ago} gün önce: \"{v['what']}\".")
                 a = f"{ago} gün önce {you} söylemiştin. {ask}"
                 kind = "hafiza-hatirla"
-            out.append(_row(ctx, [(q, a)], kind))
+            turns = [(q, a)]
+            if not v["forgotten"] and random.Random(f"{ctx}|hatirla").random() < 0.5:
+                # M07: notun tarihinden yeniden hesap (gün → hafta ve gün)
+                w, r = divmod(ago, 7)
+                sure = f"{w} hafta" + (f" {r} gün" if r else "") if w else f"{ago} gün"
+                turns.append(("Üzerinden ne kadar zaman geçti?", f"{ago} gün geçti; yani {sure}." if w else f"{ago} gün geçti."))
+            out.append(_row(ctx, turns, kind))
     return [x for x in out if x]
 
 
@@ -349,6 +355,28 @@ def netlestir_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
 
 # ------------------------------------------------------------------ ton
 
+def _takip(d: dict, f: dict, ctx: str, kisa: bool) -> tuple[str, str] | None:
+    """M07 (2026-12-30): olgudan yeniden hesaplanan ikinci tur; seçimi satırın kendi olgusu yapar (ortak akış tüketilmez)."""
+    g = random.Random(f"{ctx}|takip")
+    if g.random() >= 0.5:
+        return None
+    if f["k"] == "hava":
+        fark = f["max"] - f["min"]
+        return ("En düşükle en yüksek arasında kaç derece fark var?",
+                f"{fark} derece." if kisa else f"{fark} derece fark var.")
+    if f["k"] == "otobus":
+        if f.get("closed"):
+            return None
+        deps = _town(d, f["line"])["departures"]
+        if len(deps) < 2:
+            return None
+        return ("İlk seferi kaçırırsam sonraki kaçta?", f"{deps[1]}." if kisa else f"Sonraki sefer {deps[1]}.")
+    n = g.choice([2, 3])
+    t = n * f["price"]
+    return (f"{n} {f['unit']} alsam kaç lira tutar?",
+            f"{t} lira." if kisa else f"{n} × {f['price']} = {t} lira.")
+
+
 def ton_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
     out = []
     for r in recs:
@@ -374,7 +402,11 @@ def ton_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
         else:
             q = rng.choice([f"Acelem var. {q0}", f"Çabuk söyle, {q0}" if q0.startswith(tuple("ABCÇDEFGHIİJKLMNOÖPRSŞTUÜVYZ")) and not q0.startswith(("Bugün", "Pazarda", "Dışarısı", "Orion")) else f"Çabuk söyle. {q0}", f"Hızlı lütfen. {q0}"])
             a = answer(d, f, ["kisa"], rng)
-        out.append(_row(ctx, [(q, a)], f"ton-{mood}"))
+        turns = [(q, a)]
+        ek_tur = _takip(d, f, ctx + mood, mood == "aceleci")
+        if ek_tur:
+            turns.append(ek_tur)
+        out.append(_row(ctx, turns, f"ton-{mood}"))
     return [x for x in out if x]
 
 

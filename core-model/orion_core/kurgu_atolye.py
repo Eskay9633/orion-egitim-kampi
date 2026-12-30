@@ -17,6 +17,7 @@ import random
 from collections import deque
 from fractions import Fraction
 
+from .ek import ek_yaz
 from .kurgu_asistan import _row
 from .kurgu_soz import vary_row
 
@@ -90,7 +91,27 @@ def denge(v: dict) -> tuple[str, list[tuple[str, str]]]:
            f"ikinciyle arası {ratio} kat"
            f". Öneri: {best['name']} maliyetini {best['cost']} yerine {best['cost'] + 1} yap, sonra deneme oyunlarıyla bak.")
     turns.append((q, ans))
+
+    # M07 (2026-12-30): yarısında ikinci tur önerinin sonucunu yeniden hesaplar (ortak rastgele akış tüketilmez)
+    if random.Random(f"{ctx}|denge").random() < 0.5:
+        yeni = dict(best, cost=best["cost"] + 1)
+        r2 = sorted([yeni if u is best else u for u in us], key=worth, reverse=True)
+        w = _v(yeni)
+        q2 = f"{_c(best['name'])}{ek_yaz(best['name'], '(n)In')} maliyetini {yeni['cost']} yaparsam ne değişir?"
+        if r2[0] is yeni:
+            a2 = (f"{_c(best['name'])} için yeni değer {best['atk']}×{best['hp']}/{yeni['cost']}² = {w}; yine en yüksek, "
+                  f"{r2[1]['name']} birimini ({_v(r2[1])}) geçiyor. " +
+                  "Bir adım yetmiyor; deneme oyunuyla bakıp gerekirse maliyeti bir daha artır.")
+        else:
+            a2 = (f"{_c(best['name'])} için yeni değer {best['atk']}×{best['hp']}/{yeni['cost']}² = {w}; artık en yüksek "
+                  f"{r2[0]['name']} ({_v(r2[0])}). Tek adım dengeyi değiştirdi; bu kez {r2[0]['name']} birimine "
+                  "de bakmak gerekir.")
+        turns.append((q2, a2))
     return ctx, turns
+
+
+def _v(u: dict) -> str:
+    return f"{worth(u):.2f}".replace(".", ",")
 
 
 def _c(s: str) -> str:

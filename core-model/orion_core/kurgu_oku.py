@@ -196,7 +196,7 @@ def _zaman(r: dict, g: random.Random) -> dict | None:
 
 def _zoe(r: dict, g: random.Random) -> dict | None:
     cal = re.search(r"Takvim: bugün (.+?); yarın (.+?)\.$", r["bilgi"])
-    q, a = r["turns"][-1]
+    q, a = r["turns"][0]  # mesaj ilk turdadır; 2026-12-30'dan beri ikinci tur "yarın aynı saat?" olabilir
     hm = re.search(r"(\d{2}:\d{2})", q)
     if not cal or not hm:
         return None
