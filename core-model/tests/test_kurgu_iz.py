@@ -138,3 +138,30 @@ def test_yarisma_tahtasi():
             assert f"tahtada: {word}." in x[0]
             seen += 1
     assert seen
+
+
+def test_yalniz_kendi_kapisi(tmp_path):
+    """ETKİN DEVİR 0 (2026-12-30): hazırlamaya otomatik giren her dış yol reddedilir, izli simülasyon paketi geçer"""
+    from orion_core import chat
+    from orion_core.bpe import BPE
+    tok = tmp_path / "tok.json"
+    BPE.train(["Orion telefonda çalışır. Gün salı, pazar açık."] * 20, vocab_size=300).save(tok)
+    sim = kurgu._row("Gün salı.", "Hangi gün?", "Salı.", "ilce-pazar")
+    sim.update(uretim="orion-simulasyon-r7")
+    sim["sim_iz"] = kurgu._iz(sim)
+    paket = tmp_path / "paket.jsonl"
+    paket.write_text(json.dumps(sim) + "\n")
+    dis = tmp_path / "ceviri.jsonl"
+    dis.write_text(json.dumps({"q": "Merhaba nasılsın?", "a": "İyiyim, teşekkür ederim.", "source": "oasst2",
+                               "license": "apache-2.0", "training_allowed": True}) + "\n")
+    kw = dict(max_chars=10**6, vocab=300, tokenizer=tok, yalniz_kendi=True)
+    for bad in (dict(open_data=True), dict(open_data=False, mkqa_src="auto"), dict(open_data=False, corpus=["x"]),
+                dict(open_data=False, tokenizer=None), dict(open_data=False, extra_dialogs=[str(dis)])):
+        with pytest.raises(ValueError, match="yalnız kendi verimiz"):
+            chat.prepare(tmp_path / "d", **{**kw, **bad})
+    (tmp_path / "d2").mkdir()
+    (tmp_path / "d2" / "raw.txt").write_text("Vikipedi kalıntısı\x00")  # önceki hazırlıktan kalan dış akış okunmaz
+    st = chat.prepare(tmp_path / "d2", **{**kw, "open_data": False, "extra_dialogs": [str(paket)]})
+    assert st["ceviri"]["sim_paket"] and set(st["ceviri"]["kaynaklar"]) <= {"kurgu-kasaba"}
+    assert "mkqa" not in st and "derlem" not in st
+    assert "Vikipedi kalıntısı" not in (tmp_path / "d2" / "raw.txt").read_text()

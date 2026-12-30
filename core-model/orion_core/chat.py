@@ -121,6 +121,19 @@ def mufredat_on() -> bool:
     return os.environ.get("ORION_MUFREDAT") == "1"
 
 
+def kendi_kapisi(*, open_data: bool, mkqa_src, corpus, tokenizer, hazir: bool) -> None:
+    """Yalnız kendi verimiz (sahibin kuralı 2026-12-30, ETKİN DEVİR 0. adım): hazırlamaya otomatik giren her dış yol
+    reddedilir. Dış yollar: Vikipedi akışı (texts verilmezse indirilir), açık diyalog setleri (open_data: aya, oasst2),
+    MKQA, derlem (--corpus), önceden hazırlanmış dil modeli akışı (hazir-veri, kökeni dış olabilir) ve izli simülasyon
+    paketi olmayan her --extra-dialogs dosyası (çeviri, dmmath, kod, diyalog-*). Kişilik diyalogları kodda yazılı,
+    Orion'un kendisidir. Tokenizer verilmezse ham metinden yeniden eğitilirdi: sabit 17.408 sözlük şarttır."""
+    neden = [ad for ad, var in (("açık diyalog setleri (open_data)", open_data), ("MKQA", bool(mkqa_src)),
+                                 ("derlem (--corpus)", bool(corpus)), ("hazır dil modeli akışı", hazir),
+                                 ("tokenizer verilmedi", not (tokenizer and Path(tokenizer).exists()))) if var]
+    if neden:
+        raise ValueError("yalnız kendi verimiz: reddedildi → " + ", ".join(neden))
+
+
 def extra_dialogues(src: str, cache: Path, zorluk_out: list[int] | None = None, bpe: BPE | None = None) -> tuple[list[str], dict]:
     """Ek diyalog dosyası (yol ya da URL; .jsonl ya da .jsonl.gz; translate_data çıktısı biçimi).
     Yalnız training_allowed=true VE izinli lisanslı satırlar alınır; her tur dialogs.clean_pair'den geçer
@@ -195,7 +208,8 @@ def extra_dialogues(src: str, cache: Path, zorluk_out: list[int] | None = None, 
                 zorluk_out.append(zorluk(r))
             by_src[r.get("source", "?")] += 1
     audit = {"zincir": dict(say), "tur_kayip_orani": _dialogs.kayip_orani(say)} if say else {}
-    return texts, {**audit, "ceviri_cift": len(texts), "kaynaklar": dict(by_src), "atilan": dict(drop), "dosya": src}
+    return texts, {**audit, "ceviri_cift": len(texts), "kaynaklar": dict(by_src), "atilan": dict(drop), "dosya": src,
+                   "sim_paket": bool(sim_paket)}
 
 
 def encode_to(path: Path, bpe: BPE, texts, marks: dict[int, int] | None = None, loss_path: Path | None = None,
@@ -349,7 +363,7 @@ def prepare_lm(out: Path, max_chars: int, tokenizer: Path, corpus: list[str] | N
 def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_000_000, texts=None,
             tokenizer: Path | None = None, open_data: bool = True, extra_dialogs: str | list[str] | None = None,
             mkqa_src: str | None = None, corpus: list[str] | None = None,
-            corpus_max_chars: int = 2_000_000_000) -> dict:
+            corpus_max_chars: int = 2_000_000_000, yalniz_kendi: bool = False) -> dict:
     """tokenizer: önceki eğitimin tokenizer'ı (Kaggle'da kaldığı yerden devam ederken AYNI olmalı).
     extra_dialogs: ek (ör. çeviri) diyalog jsonl yolu/URL'si; bkz. extra_dialogues. Yoksa davranış değişmez.
     mkqa_src: MKQA Türkçe bilgi soruları ("auto": open_data açıksa sabit commit adresinden indirilir; yol/URL de
@@ -362,6 +376,11 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
     out.mkdir(parents=True, exist_ok=True)
     raw = out / "raw.txt"
     corpus_stats = None
+    if yalniz_kendi:
+        kendi_kapisi(open_data=open_data, mkqa_src=mkqa_src, corpus=corpus, tokenizer=tokenizer,
+                     hazir=(out / LM_MARK).exists())
+        texts = list(texts or [])  # Vikipedi akışı hiç açılmaz; dil modeli metni yalnız çağıranın verdiği (kendi) metin
+        raw.unlink(missing_ok=True)  # önceki hazırlıktan kalan (dış kaynaklı olabilecek) ham akış kullanılmaz
     # Önceden hazırlanmış dil modeli akışı (hazir-veri): tokenizer aynıysa train/val yeniden üretilmez.
     lm = json.loads((out / LM_MARK).read_text(encoding="utf-8")) if (out / LM_MARK).exists() else None
     if lm is not None:
@@ -410,6 +429,8 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
     zl: list[int] | None = [] if mufredat_on() else None
     for i, src in enumerate([extra_dialogs] if isinstance(extra_dialogs, str) else (extra_dialogs or [])):
         t_, s_ = extra_dialogues(src, out / ("extra" if i == 0 else f"extra{i}"), zl, bpe)
+        if yalniz_kendi and not (s_.get("sim_paket") and set(s_["kaynaklar"]) <= {_dialogs.KURGU_KAYNAK}):
+            raise ValueError(f"yalnız kendi verimiz: {src} izli Orion simülasyon paketi değil ({sorted(s_['kaynaklar'])})")
         sim_flags.extend(["zincir" in s_] * len(t_))
         extra_texts += t_
         if extra_stats is None:
@@ -1132,6 +1153,8 @@ def main(argv=None) -> None:
     p.add_argument("--mkqa", default=None, help="MKQA jsonl.gz yolu/URL'si (varsayılan: sabit commit adresi, "
                                                    "sha256 doğrulamalı; --no-open-data ile kapanır)")
     p.add_argument("--no-mkqa", action="store_true", help="MKQA bilgi sorularını ekleme")
+    p.add_argument("--yalniz-kendi", action="store_true",
+                   help="yalnız kendi verimiz: dış girişleri reddet (Vikipedi, açık setler, MKQA, derlem, izsiz ek diyalog)")
     p.add_argument("--extra-dialogs", action="append", help="ek diyalog jsonl(.gz) yolu ya da URL'si (ör. ceviri-* "
                    "ya da derlem-dmmath Release'i); tekrarlanabilir; yalnız training_allowed=true satırlar")
     p.add_argument("--corpus", action="append", help="derlem Release adresi (github.com/.../releases/tag/derlem-x) ya da "
@@ -1171,7 +1194,7 @@ def main(argv=None) -> None:
         print(json.dumps(prepare(Path(a.out), a.max_chars, a.vocab, tokenizer=Path(a.tokenizer) if a.tokenizer else None,
                                  open_data=not a.no_open_data, extra_dialogs=a.extra_dialogs,
                                  mkqa_src=None if a.no_mkqa else a.mkqa, corpus=a.corpus,
-                                 corpus_max_chars=a.corpus_max_chars), ensure_ascii=False, indent=1))
+                                 corpus_max_chars=a.corpus_max_chars, yalniz_kendi=a.yalniz_kendi), ensure_ascii=False, indent=1))
     elif a.cmd == "train":
         train(Path(a.data), Path(a.out), a.steps, a.budget_min, a.batch, a.lr, a.dialog_frac, a.threads,
               config=SIZES[a.size], resume_from=Path(a.resume_from) if a.resume_from else None, grad_accum=a.grad_accum,
