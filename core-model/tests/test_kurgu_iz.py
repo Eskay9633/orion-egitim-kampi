@@ -1,6 +1,42 @@
-import json, random
+import hashlib
+import json
+import random
+
 import pytest
-from orion_core import kurgu, kurgu_gercek
+
+from orion_core import kurgu, kurgu_deney_bag as bag, kurgu_gercek
+from orion_core.sinav_salonu import score
+
+
+def test_sabit_zincir():
+    old = bag.zincir3_sinavi(surum=1)
+    assert hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest() == (
+        "ec8bd8a635f960f4b8a6cd7230d8d2f15308b47083fcaa2b5037d2c6102a4698")
+    items = bag.zincir3_sinavi()
+    assert len({x["no"] for x in items}) == len(items) == 93
+    assert sum(i["sirali"] for i in items) == 18
+    for i, orig in zip(items, old):
+        assert all(i[k] == orig[k] for k in orig if k != "beklenen")
+        a = i["altin"]
+        assert score(i, a) == 1
+        if not i["sirali"]:
+            continue
+        evidence = i["beklenen"][-2]
+        assert score(i, " ".join(i["beklenen"]).replace("kalıyor", "duruyor")) == 1
+        for bad in ("Bu cevap yanlıştır: " + a, a.replace(evidence, ""), i["soru"] + a,
+                    a + " Etki alışverişe ulaşmıyor.", a + " Etki alışverişe ulaşıyor.",
+                    " ".join(reversed(i["beklenen"]))):
+            assert score(i, bad) == 0
+        if "doğrudan" in evidence:
+            assert not score(i, a.replace(evidence, evidence.split(". ")[0] + "."))
+
+
+def test_kapali_gecmis():
+    def answer(b, turns, q):
+        assert all(a == "kendi yanıtım" for _, a in turns)
+        return "kendi yanıtım"
+    results = bag.zincir3_kapali(answer, 3)
+    assert results and all(x["olcum"] == "zincir3-v2-kapali" for x in results)
 
 
 def test_iz(tmp_path, monkeypatch):
@@ -31,6 +67,17 @@ def test_iz(tmp_path, monkeypatch):
         file.write_text(json.dumps(bad))
         with pytest.raises(ValueError):
             kurgu.build(src, tmp_path/"out", rows_in=[file])
+
+
+def test_kural_citi():
+    from orion_core import kurgu_deney_eko as e
+    for seed in [1011, 1012]:
+        o = bag.Ortam(None, False, random.Random(seed))
+        for _ in range(10):
+            for r in bag.zincir3_cift(o):
+                assert tuple(r["deney"].split("/")[1:]) not in e.AYRIK
+                assert "üretim/yük" in r["turns"][1][1]
+                assert "arz/alım" in r["turns"][2][1]
 
 
 def test_katalog_yarisma_ve_dayan_oncesi(tmp_path, monkeypatch):
@@ -77,3 +124,16 @@ def test_nedensel_yol_fiyat_degil():
             ["q", f"Kesinti yok. Ertesi gün. Gün: arz/alım (kg) 1: 20/2. Toplam {p} lira."]])
     assert kurgu._zincir_yolu(trace(101, 10)) == kurgu._zincir_yolu(trace(120, 12))
     assert kurgu._zincir_yolu(trace(90, 10)) != kurgu._zincir_yolu(trace(120, 10))
+
+
+def test_yarisma_tahtasi():
+    from orion_core import kurgu_buyuk
+    g = random.Random(33)
+    seen = 0
+    for _ in range(100):
+        x = kurgu_buyuk.question({}, "kelime", g)
+        if x and x[1].startswith("Tahtadaki kelime "):
+            word = x[1].split()[2].rstrip(".")
+            assert f"tahtada: {word}." in x[0]
+            seen += 1
+    assert seen

@@ -40,6 +40,7 @@ import random
 import zlib
 from itertools import product
 
+from .cesitlilik import ikiz_ekle
 from .dialogs import clean_pair
 from .knowledge_line import MAX_LINE, PREFIX
 from .kurgu_olaylar import _abl, _dat, _loc, _people, _towns
@@ -1204,7 +1205,7 @@ def deney_rows(d: dict, n: int = N_CIFT) -> list[dict]:
             for r in c:
                 for f in ("olcu", "sorgu", "kisi"):
                     r.pop(f, None)
-            out += c
+            ikiz_ekle(out, c, d, "kurgu_deney")
             k += 1
             if k >= 2 * n:
                 break
@@ -1224,7 +1225,7 @@ def deney_rows(d: dict, n: int = N_CIFT) -> list[dict]:
         for _ in range(n * 6):
             c = fn(o)
             if c:
-                out += c
+                ikiz_ekle(out, c, d, "kurgu_deney")
                 k += 1
                 if k >= n:
                     break

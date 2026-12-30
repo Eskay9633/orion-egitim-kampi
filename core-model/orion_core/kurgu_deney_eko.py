@@ -24,6 +24,7 @@ import re
 import zlib
 from itertools import product
 
+from .cesitlilik import ikiz_ekle
 from .dialogs import clean_pair
 from .kurgu_deney import (ILGISIZ, REKLAM, ROOM, SENARYO, Eksik, Ortam, _arama, _numara, _sonuc, gun, is_satiri, slug)
 from .kurgu_yasam import date_of
@@ -127,9 +128,11 @@ NE = {"f": "fiyatın nasıl oluştuğu", "a": "malın nereden ve ne kadar geldi�
       "bayram": "bayramın hangi gün olduğu", "soylenti": "kıtlık söylentisinin çıkıp çıkmadığı", "yagis": "yağış tahmini"}
 
 
-def simulate(w: dict, s: dict) -> dict:
+def simulate(w: dict, s: dict, *, gun_sayisi: int = GUN) -> dict:
     """Gün gün pazar. Dönüş: iz (adım cümleleri), gun (alımın tamamlandığı gün), tutar, gunluk (gözlemler), kayit (gün gün
     arz/talep/fiyat/alınan; dolaylı etki zinciri bundan okunur), kullanilan."""
+    if gun_sayisi < 1:
+        raise ValueError("En az bir pazar günü gerekli")
     iz, gunluk, kayit, kul = [], [], [], set()
 
     def kuralı(k):
@@ -150,7 +153,7 @@ def simulate(w: dict, s: dict) -> dict:
     bv, bp = kuralı("b")
     kalan, odenen, borc, birik = N, 0, 0, 0
     sira = veri("sira") if fv == "tarife" else None
-    for d in range(1, GUN + 1):
+    for d in range(1, gun_sayisi + 1):
         neden = ""
         if av == "hasat":
             y = veri("yagis").get(d - 1)
@@ -970,6 +973,389 @@ URETEN = {"deney-eko-zincir": zincir_cift, "deney-eko-eksik": eksik_cift, "deney
           "deney-eko-dogrula": dogrula_cift}
 
 
+# Aynı pazar motorunun kısmi gözlemleri. Günlük ve gizli durum satıra yazılmaz.
+def _tanik(o, w, s):
+    g = o.g
+    day = g.randint(2, 5)
+    full = w["a"][1]["S"]
+    # İlk turda hem kesintili hem kesintisiz tarihçe mümkün.
+    logs = [simulate(w, dict(s, kesinti=cuts))["kayit"][day-1]
+            for cuts in (set(), {day-1})]
+    amounts = [r["arz"] for r in logs]
+    if len(set(amounts)) != 2:
+        return []
+    child, shop = g.sample(amounts, 2)
+    pack = g.randint(2, full//2)
+    hour = g.randint(6, 9)
+    purpose = g.choice(["kahvaltı", "öğle yemeği", "kermes"])
+    b = (f"{w['ad']}, {s['kasaba']}. Okul için {s['mal']} alınıyor. {day}. gün tek teslimat var. "
+         f"Çocuk {hour:02}.00 saatinde {purpose} için açılan {pack} kg paketi gördü, toplamı {child} kg sandı. "
+         f"Esnaf {hour+1:02}.00 saatinde satış planı için toplamı {shop} kg tahmin etti. "
+         f"Öğretmen {hour+2:02}.00 saatinde yalnız açılan paketi tarttı: {pack} kg.")
+    q = ("Öğretmenin ölçümü hangi kısmı doğrular? Toplamı belirleyebilir miyiz?" if o.sinav else
+         g.choice(["Hangi anlatımlar uyuşuyor, hangileri çatışıyor? Teslimatın tamamı belli mi?",
+                   "Çocuğun gördüğüyle tahminini ayır. Esnafla çelişki var mı?"]))
+    a = (f"Öğretmen {pack} kg paketi doğruluyor. Çocuğun {child} kg ve esnafın {shop} kg "
+         "toplam tahminleri çelişiyor. Kanıt yetersiz, teslim fişi gerekli.")
+    out = []
+    for r in logs:
+        amount = r["arz"]
+        yes, no = ("çocuk", "esnaf") if amount == child else ("esnaf", "çocuk")
+        q2 = (f"Belediye {hour+3:02}.00 saatinde denetim için mühürlü fişi açtı. Net {amount} kg. " +
+              ("Hangi toplam iddiası elenir, hangisi kalır?" if o.sinav else
+               "Fiş kimin toplam tahminini destekler, kiminle çelişir?"))
+        a2 = f"Fişte {amount} kg yazıyor. Desteklenen tahmin: {yes}. Çelişen tahmin: {no}."
+        out.append((b, [(q, a), (q2, a2)]))
+    return out
+
+
+def _vade(o, w, s):
+    g = o.g
+    end = g.choice([28, 35, 42, 56])
+    cut = g.randint(9, end-8)
+    quota, stock = w["f"][1]["Q"], w["a"][1]["S"]
+    s = dict(s, N=end*quota, kesinti=set())
+    target = s["N"]
+    b = (f"{w['ad']}. {s['kasaba']} okuluna {end}. gün sonuna kadar {target} kg {s['mal']} gerekiyor. "
+         f"Her gün izin kadar alınıyor, para yeterli. Arz {stock} kg, kesintinin ertesi günü yarısı. "
+         f"Günlük kota {quota} kg, arz talebin altına inerse yarısı. İlk planda kesinti yok.")
+    out = []
+    for demand in g.sample([g.randint(stock//2+1, stock), g.randint(5, stock//2)], 2):
+        plan = simulate(w, dict(s, D0=demand), gun_sayisi=end)
+        actual = simulate(w, dict(s, D0=demand, kesinti={cut}), gun_sayisi=end)
+        logs = actual["kayit"]
+        first = sum(x["al"] for x in logs[:7])
+        later = sum(x["al"] for x in logs[:cut+1])
+        effect = logs[cut]
+        q = (f"Talep her gün {demand} kg. " +
+             ("İlk haftanın birikimini ve planın bitişini çıkar." if o.sinav else
+              "İlk yedi günde ne birikir, sipariş ne zaman biter?"))
+        a = f"İlk hafta {first} kg birikir. Plana göre {plan['gun']}. gün tamamlanır."
+        q2 = (f"{cut}. gün tek kesinti kayda geçti. " +
+              ("Ertesi günkü arzı, alımı ve birikimi güncelle." if o.sinav else
+               "Ertesi gün depoda ne kalır, kaç kilo alınır ve toplam ne olur?"))
+        a2 = (f"{cut+1}. gün arz {effect['arz']} kg, alım {effect['al']} kg. "
+              f"Biriken miktar {later} kg.")
+        verdict = "değişmez" if actual["tamam"] == plan["tamam"] else "değişir"
+        q3 = ("Sonraki günler olağan. İlk öngörünün geçerliliğini hesapla." if o.sinav else
+              "Başka kesinti olmadı. Son tarihte ilk kararın değişir mi, açık ne kadar?")
+        a3 = (f"Sonraki {end-cut-1} gün boyunca günlük {quota} kg alınır. "
+              f"Toplam {actual['alinan']} kg, açık {actual['eksik']} kg. Karar {verdict}.")
+        out.append((b, [(q, a), (q2, a2), (q3, a3)]))
+    return out
+
+
+def _hipotez(o, w, s):
+    g = o.g
+    stock = w["a"][1]["S"]
+    threshold = g.choice([6, 8, 10, 12])
+    wet = threshold + g.randint(1, 8)
+    low = g.randint(0, threshold)
+    rain = {0: low, 1: wet, 2: wet if g.randrange(2) else 0}
+    cuts = {1} if rain[2] else {1, 2}
+    worlds = [w, dict(w, a=("hasat", {"H": stock, "R": threshold}))]
+    if any((rel(x) in AYRIK) != o.sinav for x in worlds):
+        return []
+    logs = [simulate(x, dict(s, yagis=rain, kesinti=cuts), gun_sayisi=3)["kayit"] for x in worlds]
+    names = ["depo", "hasat"]
+    guess = g.choice(names)
+    b = (f"{w['ad']}, {s['mal']}. İki olası kural var. Normal arz {stock} kg. "
+         f"Depo kuralında yalnız önceki günkü kesinti, hasat kuralında yalnız önceki gün {threshold} mm üstü yağış arzı yarıya indirir. "
+         f"Önceki gün → arz: {low} mm, kesinti yok → {logs[0][0]['arz']} kg. "
+         f"{wet} mm, kesinti var → {logs[0][1]['arz']} kg.")
+    q = ("Bu iki ölçüm tek açıklamayı zorunlu kılıyor mu? Ayırıcı deneyi belirt." if o.sinav else
+         "Hangi kurallar gözlemlere uyuyor? Hangisini sınamak için ne gözlemlemeliyiz?")
+    fits = [name for name, log in zip(names, logs) if log[:2] == logs[0][:2]]
+    if len(fits) != 2 or logs[0][2]["arz"] == logs[1][2]["arz"]:
+        return []
+    a = (f"{fits[0].capitalize()} ve {fits[1]} uyuyor. Kanıt yetersiz. Yağışsız kesintiden sonra "
+         f"depo {stock//2} kg, hasat {stock} kg öngörür.")
+    out = []
+    for log in logs:
+        seen = log[2]["arz"]
+        rule, = [name for name, x in zip(names, logs) if x[2]["arz"] == seen]
+        status = "doğrulandı" if rule == guess else "çürütüldü"
+        q2 = (f"Yeni kayıt: önceki gün {rain[2]} mm yağış, kesinti {'var' if 2 in cuts else 'yok'}. "
+              f"Arz {seen} kg. Varsayımım {guess}. " +
+              ("Öngörüleri karşılaştırıp varsayımı değerlendir." if o.sinav else "Tahminim tuttu mu, hangi kural kaldı?"))
+        a2 = (f"Depo {logs[0][2]['arz']} kg, hasat {logs[1][2]['arz']} kg öngörür. "
+              f"Geçerli kural: {rule}. Varsayım {status}.")
+        out.append((b, [(q, a), (q2, a2)]))
+    return out
+
+
+def _hedef(o, w, s):
+    g = o.g
+    days = g.randint(3, 6)
+    q, price = w["f"][1]["Q"], s["P0"]
+    need = days*q
+    # Nakit + varsa kredi. Maaş girişi bu olayda yok.
+    loan = w["b"][1].get("L", 0)
+    if (need-1)*price < loan:
+        return []
+    case = dict(s, N=need, kesinti=set(), D0=10)
+    short = g.randint(1, min(q, need - (loan + price - 1)//price))
+    funds = [(need-short)*price-loan, need*price-loan + g.randint(0, price)]
+    runs = [simulate(w, dict(case, C=c), gun_sayisi=days) for c in funds]
+    if {r["tamam"] for r in runs} != {True, False}:
+        return []
+    b = (f"{w['ad']}. {s['kasaba']} okulunun {days} günde {need} kg {s['mal']} alması gerekiyor. "
+         f"Kilosu {price} lira, stok bol, kişi başı günlük {q} kg sınırı var. Tek alıcı her gün alabildiği kadar alıyor. "
+         f"Kredi limiti {loan} lira. Masraf alımdan sonra. Yeni gelir yok. Kasa kaydı eksik.")
+    q1 = ("Kesin hüküm için hangi kayıt şart?" if o.sinav else "Hedefe ulaşmak için hangi bilgi eksik?")
+    a1 = f"Bilgi eksik. Kasadaki para bilinmiyor. Ürünlerin peşin bedeli {need*price} lira."
+    lo, hi = g.sample(funds, 2)
+    q2 = (f"Eşit güvenilirlikte iki kayıt var: {lo} ve {hi} lira. " +
+          ("Her iki ihtimali tart. Kesin hüküm çıkar mı?" if o.sinav else "Bu kayıtlarla alım kesin mi?"))
+    a2 = (f"Sonuç belirsiz. {funds[0]} lirayla {runs[0]['alinan']} kg, "
+          f"{funds[1]} lirayla {runs[1]['alinan']} kg alınır. Doğru kayıt ayırt edilmeli.")
+    out = []
+    for c, result in zip(funds, runs):
+        q3 = (f"Denetim kasada {c} lira olduğunu kesinleştirdi. " +
+              ("Süre içinde alımın mümkün olup olmadığını gerekçelendir." if o.sinav else
+               "Bu bütçeyle süre yeter mi, ne kadar alınabilir?"))
+        verdict = "mümkün" if result["tamam"] else "bütçe nedeniyle imkânsız"
+        a3 = f"Kullanılabilir tutar {c+loan} lira. Alım {result['alinan']} kg. Hedef {verdict}."
+        early_days = g.randint(1, days-1)
+        early = simulate(w, dict(case, C=funds[1]), gun_sayisi=early_days)
+        q4 = (f"Son tarih {early_days}. güne çekildi. " +
+              ("Parasal engel kalksa bile sonuç ne olur?" if o.sinav else "Para yeterli olsa da kota izin verir mi?"))
+        a4 = f"Kota en çok {early['alinan']} kg alıma izin verir. Açık {early['eksik']} kg. Süre nedeniyle imkânsız."
+        out.append((b, [(q1, a1), (q2, a2), (q3, a3), (q4, a4)]))
+    return out
+
+
+# Yeni aile yok. Her varyant aynı motorun mevcut türüne ve aynı kombinasyon çitine bağlı.
+BAKIS = {"tanik": ("deney-eko-celiski", _tanik), "vade": ("deney-eko-guncel", _vade),
+         "hipotez": ("deney-eko-eksik", _hipotez), "hedef": ("deney-eko-yetmez", _hedef)}
+
+
+def _gozlemler(d, n, sinav=False, seed=0):
+    for tag, (kind, fn) in BAKIS.items():
+        g = random.Random(f"eko-{tag}-{'sinav' if sinav else 'egitim'}-{seed}")
+        o = Ortam(d, sinav, g)
+        made = 0
+        for _ in range(24*n):
+            budget = "veresiye" if sinav else ("nakit" if tag == "hedef" else g.choice(["nakit", "maas"]))
+            w = dunya(g, sinav, {"f": ("kota", {"Q": g.choice([2, 4])}),
+                                "a": mek(g, "a", "depo"), "b": mek(g, "b", budget), "d": ("sabit", {})})
+            if not w:
+                continue
+            s = dict(olay(o), N=250, C=50000)
+            cases = fn(o, w, s)
+            if not cases:
+                continue
+            # Ana dersin ilk tur ve işaret sözleşmesi korunur (ör. çelişkide
+            # resmî kayıt baştan verilir, tanık varyantında sonradan gelir).
+            rows = [_row(b, turns, f"{kind}-{tag}", [turns[-1][1].split(". ")[-1].rstrip(".")], w=w)
+                    for b, turns in cases]
+            if not all(rows):
+                continue
+            for index, r in enumerate(rows):
+                if tag == "hipotez" and index == 1:
+                    r["deney"] = "eko/" + "/".join(rel(dict(w, a=("hasat", {}))))
+                r["bakis_turu"] = tag
+            yield rows
+            made += 1
+            if made >= n:
+                break
+
+
+# Sınav yönergeleri üreticilerde ayrı. Referans yanıtın söyleyişi de eğitimden ayrılır.
+_SINAV_IFADE = (
+    ("Kanıt yetersiz", "Eldeki kanıt yetmiyor"), ("Fişte", "Teslim belgesinde"),
+    ("İlk hafta", "İlk yedi günde"), ("Biriken miktar", "O güne kadarki toplam"),
+    ("Karar değişir", "İlk karar düzeltilir"), ("Karar değişmez", "İlk karar korunur"),
+    ("Geçerli kural", "Ölçüme uyan kural"), ("Bilgi eksik", "Gerekli veri eksik"),
+    ("Sonuç belirsiz", "İki olasılık var"), ("Kullanılabilir tutar", "Harcama sınırı"),
+    ("Kota en çok", "Günlük sınır toplamda en fazla"),
+)
+
+
+def _sinav_ifade(a):
+    for eski, yeni in _SINAV_IFADE:
+        a = a.replace(eski, yeni)
+    return a
+
+
+def _defter(o):
+    """Sorudan bağımsız ilk gün kayıtları. Başarısız ve eşit yollar da kalır."""
+    from . import kurgu_deney as yol
+
+    g, exam = o.g, o.sinav
+    s = olay(o)
+    S, Q = g.choice([20, 24, 30, 36]), g.choice([2, 4])
+    w = dunya(g, exam, {"a": ("depo", {"S": S}), "f": ("kota", {"Q": Q}),
+                        "b": mek(g, "b", "veresiye" if exam else "nakit"), "d": ("sabit", {})})
+    p = s["P0"]
+    # İki bağımsız şok ve birleşimleri. Fiş tek başına nedeni belirlemez.
+    shocks = {}
+    for cut, high in product([False, True], repeat=2):
+        ev = dict(s, kesinti={0} if cut else set(), D0=S + high * 6, N=Q, C=p*Q)
+        shocks[cut, high] = simulate(w, ev, gun_sayisi=1)["kayit"][0]
+
+    target = g.randint(1, 5)
+    cash = p*g.randint(1, 6)
+    prices = g.sample(range(max(1, p-6), p+7), 4)
+    plans = [simulate(w, dict(s, P0=x, N=target, C=cash), gun_sayisi=1) for x in prices]
+
+    u = yol.mek(g, "u", "dolmus")
+    route = yol.dunya(g, exam, yol.S_DUNYA if exam else yol.DUNYA, {"u": u})
+    trip = dict(yol.olay(g, o.towns, o.rain), cikis=u[1]["ilk"], hedef="varis")
+    ride = yol.simulate(route, trip)
+    a = mek(g, "a", "hasat" if exam else "depo")
+    queue = dunya(g, exam, {"a": a, "f": mek(g, "f", "tarife"), "b": w["b"]})
+    lots = []
+    for size in g.sample([3, 4, 5], 2):
+        ev = dict(s, N=size, C=5*p, sira=trip["sira"])
+        lots.append(simulate(dict(queue, f=("tarife", {"q": size})), ev, gun_sayisi=1))
+    return w, shocks, plans, route, trip, ride, lots
+
+
+def _yollar(left, right, exam):
+    cost = min((x["tutar"] for x in (left, right) if x["tamam"]), default=None)
+    winners = []
+    details = []
+    for name, x in zip("AB", (left, right)):
+        if x["tamam"] and x["tutar"] == cost:
+            winners.append(name)
+        details.append(f"{name} {x['alinan']} kg için {x['tutar']} lira")
+    return ", ".join(details) + (". Uygun seçim " if exam else ". En ucuz tam alım ") + (
+        " ve ".join(winners) or "yok") + "."
+
+
+def _sorular(book, g, exam):
+    w, shocks, plans, route, trip, ride, lots = book
+    S, Q = w["a"][1]["S"], w["f"][1]["Q"]
+    ad = w["ad"]
+    labels = {(True, False): "yalnız kesinti", (False, True): "yalnız ek talep",
+              (True, True): "iki etki birlikte"}
+    pair = g.sample(list(labels), 2)
+    fields = [k for k in ("arz", "talep", "fiyat") if shocks[pair[0]][k] != shocks[pair[1]][k]]
+    test = g.choice(fields)
+    other = g.choice([k for k in ("arz", "talep", "fiyat") if k not in fields])
+    options = g.sample([other, test], 2)
+    names = " veya ".join(labels[x] for x in pair)
+    candidates = g.sample([*pair, (False, False)], 3)
+    choices = ", ".join(labels.get(x, "olağan gün") for x in candidates)
+    b = (f"{ad}. Depo ve normal talep {S} kg. Dünkü kesinti arzı yarılar, ek talep 6 kg artırır. "
+         f"Arz talebin altındaysa {Q} kg kota yarıya iner. Para yeterli, fiyat sabit. "
+         f"Adaylar: {choices}. Fiş {shocks[pair[0]]['al']} kg, kota tamamen kullanıldı.")
+    rows = []
+    if exam:
+        b = (f"{ad} satış belgesi: {Q//2} kg ile sınır doldu, bakiye yeterli. Olasılıklar: {choices}. "
+             f"Normalde stok ve istek {S} kg. Elektrik giderse ertesi gün yarım stok, talep artışı varsa 6 kg ek istek. "
+             f"İstek stoku aşarsa {Q} kg hakkın yarısı geçer. Birim bedel değişmez.")
+    for key in pair:
+        q = "Fiş hangi geçmişlerle bağdaşır?" if exam else "Satışın olası nedenleri neler?"
+        t = [(q, f"Olağan günde kota tamdır. Kıtlık yapan iki olasılık var. Bunlar {names}. Fiş ayırmaz.")]
+        q = ("Hangi kaydı istersin" if exam else "Hangisi ayırır") + f"? Seçenekler {options[0]} ve {options[1]}."
+        t.append((q, f"{other.capitalize()} aynı. {test.capitalize()} sırasıyla {shocks[pair[0]][test]} ve {shocks[pair[1]][test]} olur."))
+        q = f"{test.capitalize()} {shocks[key][test]} kg. " + ("Ne yaşandı?" if exam else "Hangi açıklama kaldı?")
+        t.append((q, f"Ölçümle uyuşan tek seçenek {labels[key]}."))
+        rows.append(_row(b, t, "deney-eko-izsur", [labels[key]], w=w))
+    yield rows
+
+    left, old, *updates = plans
+    s = left["s"]
+    credit = w["b"][1]
+    pay = (f"Ek kredi {credit['L']} lira, borca yüzde {credit['m']} masraf aşağı yuvarlanır."
+           if exam else "Borç yok.")
+    limit = left["kayit"][0]["izin"]
+    b = (f"{ad}. Bugün tek tezgahtan {s['N']} kg {s['mal']} gerekli. Kasa {s['C']} lira. {pay} "
+         f"İki tezgahta da sınır {limit} kg. Tam alım olmazsa alınabilen kadar al. "
+         f"Dünkü ilan B {old['s']['P0']} lira/kg. Bugünkü tablo (tezgah | lira/kg): A | {s['P0']}, B | ?.")
+    rows = []
+    if exam:
+        b = (f"{ad} fiyat çizelgesi (lira/kg): A | {s['P0']}, B | ?. Önceki gün B {old['s']['P0']} liraydı. "
+             f"{s['C']} liran var. {pay} Bugün bir satıcı seç, {s['N']} kg {s['mal']} al. Her satıcı en çok "
+             f"{limit} kg verir. Yetmezse mümkün olanı al.")
+    for new in updates:
+        x = new["s"]["P0"]
+        t = [("Tabloda hangi bedel eksik?" if exam else "Eski ilan bugünkü B fiyatını kanıtlar mı?",
+              "Bugünkü B fiyatı bilinmiyor. Dünkü ilan güncel sayılmaz."),
+             ("İlan sürse tam hedef için en hesaplı yolu bul, iki alımı da dök." if exam else
+              "B aynı kalsaydı en ucuz tam alım hangisiydi? İki miktarı ve gideri ver.", _yollar(left, old, exam)),
+             (f"Satıcı: İlan eski. Günlükte B {x} lira/kg. " + ("İki yolu yeniden değerlendir." if exam else
+              "Tabloyu güncelle, iki alımı ve seçimini yeniden hesapla."),
+              f"B | {x}. " + _yollar(left, new, exam))]
+        cheap = min((left, new), key=lambda result: result["tutar"])
+        q = ("En düşük ödeme hedefi tutturuyor mu?" if exam else
+             "Sadece toplam ödemesi en düşük olanı seçmek bu kez yeterli mi?")
+        if left["tutar"] == new["tutar"]:
+            q += " Eşitlikte A seçilsin." if not exam else " Beraberlikte A önde."
+        verdict = "Evet" if cheap["tamam"] else "Hayır"
+        sonuc_metni = "karşılanır" if cheap["tamam"] else "karşılanmaz"
+        t.append((q, f"{verdict}. {cheap['tutar']} liraya {cheap['alinan']} kg alınır, istenen miktar ise {s['N']} kg. Hedef {sonuc_metni}."))
+        rows.append(_row(b, t, "deney-eko-yolsec", [t[-1][1].split(". ")[-1].rstrip(".")], w=w))
+    yield rows
+
+    u = route["u"][1]
+    first = ride["gunluk"][1][1] == trip["cikis"]
+    rows = []
+    for lot in lots:
+        size, stock = lot["s"]["N"], lot["kayit"][0]["arz"]
+        b = (f"{route['ad']} dolmuşunda {u['C']} koltuk var. {lot['w']['ad']} pazarında {stock} kg var, "
+             f"herkes {size} kg istiyor, para yeterli. İki sırada da {trip['sira']}. kişisin. "
+             "Dolmuş boş, pazar yeni açıldı. Herkes sırayla alabildiğini alır.")
+        if exam:
+            b = (f"Sıra numaran her yerde {trip['sira']}. {lot['w']['ad']}: {stock} kg mal sırayla kişi başı "
+                 f"{size} kg satılıyor, sonda eksik verilebilir. Ödeme sorunu yok. {route['ad']}: "
+                 f"ilk minibüs {u['C']} yolcu alıyor, sıra baştan başlıyor.")
+        q = "Bir koltuğun karşılığı nedir, kaç kişiye yeter?" if exam else "Koltuk sayısıyla hangi pazar kapasitesi eşleşir?"
+        t = [(q, f"Bir koltuk bir tam pakete karşılık gelir. {stock} kg değil, {stock//size} tam paket sayılır."),
+             ("İlk araca binmekle tam paket almak burada örtüşür mü?" if exam else
+              "İlk sefer ve tam alım için sıranın sonucu aynı mı?",
+              f"İlk sefer {'olur' if first else 'olmaz'}. Pazarda {lot['alinan']} kg alınır. "
+              + ("Sonuç aynı." if first == lot["tamam"] else "Sonuç farklı."))]
+        r = _row(b, t, "deney-eko-esle", [t[-1][1].split(". ")[-1].rstrip(".")], w=lot["w"])
+        if r:
+            from .kurgu_deney import rel as yol_rel
+            r["ulasim_kurali"] = list(yol_rel(route))
+        rows.append(r)
+    yield rows
+
+
+def _kayitlar(d, n, sinav=False, seed=0):
+    g = random.Random(f"defter-{sinav}-{seed}")
+    o = Ortam(d, sinav, g)
+    questions = random.Random(f"soru-{sinav}-{seed}")
+    for _ in range(n):
+        for rows in _sorular(_defter(o), questions, sinav):
+            if all(rows):
+                yield rows
+
+
+def kayit_sinavi(cift=2, seed=7):
+    return _puan_kayitlari(_kayitlar(None, cift, True, seed), "kayit")
+
+
+def gozlem_sinavi(cift=2, seed=7):
+    """Yalnız veri/puanlayıcı denetimi. Eski model sınavına kendiliğinden eklenmez."""
+    return _puan_kayitlari(_gozlemler(None, cift, True, seed), "gozlem")
+
+
+def _puan_kayitlari(groups, prefix):
+    out = []
+    for i, rows in enumerate(groups):
+        for j, r in enumerate(rows):
+            turns = [[q, _sinav_ifade(a)] for q, a in r["turns"]]
+            for t, (q, a) in enumerate(turns):
+                # Ortak geçmiş bir kez ölçülür. Aynı kanıta ters karar beklenmez.
+                shared = rows[0]["turns"][:t+1] == rows[1]["turns"][:t+1]
+                if shared and j:
+                    continue
+                pair = {} if shared or rows[0]["turns"][t][1] == rows[1]["turns"][t][1] else {
+                    "cift": f"{prefix}-{i}-{t}"}
+
+                out.append({"no": f"{prefix}-{i}-{j}-{t}", "alan": "akil", "tur": r["kind"],
+                            "bilgi": r["bilgi"], "gecmis": turns[:t], "soru": q, "altin": a,
+                            "beklenen": re.split(r"(?<!\d)\. ", a.rstrip(".")), "biri": [], "yasak": [],
+                            "kanit_zinciri": True, "esdeger": r["turns"][t][1],
+                            "bakis_turu": r.get("bakis_turu", r["kind"]), **pair, "deney": r["deney"]})
+    return out
+
+
 def eko_rows(d: dict, n: int = N_CIFT) -> list[dict]:
     """İlçenin tohumundan (ortak akış tüketilmez): her dersten n ikiz, araştırmadan 2n ikiz"""
     out = []
@@ -978,7 +1364,7 @@ def eko_rows(d: dict, n: int = N_CIFT) -> list[dict]:
     for _ in range(n * 14):
         c = arastir_cift(oa)
         if c:
-            out += c
+            ikiz_ekle(out, c, d, "kurgu_deney_eko")
             k += 1
             if k >= 2 * n:
                 break
@@ -988,10 +1374,14 @@ def eko_rows(d: dict, n: int = N_CIFT) -> list[dict]:
         for _ in range(n * 10):
             c = fn(o)
             if c:
-                out += c
+                ikiz_ekle(out, c, d, "kurgu_deney_eko")
                 k += 1
                 if k >= n:
                     break
+    for c in _gozlemler(d, n, seed=d.get("seed", 0)):
+        ikiz_ekle(out, c, d, "kurgu_deney_eko")
+    for c in _kayitlar(d, n, seed=d.get("seed", 0)):
+        ikiz_ekle(out, c, d, "kurgu_deney_eko")
     return out
 
 

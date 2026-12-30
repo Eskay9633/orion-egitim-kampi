@@ -444,7 +444,11 @@ def acil_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
         amb = f"İlçe hastanesi {center['name']} merkezde; {t['name']} kasabasına ambulans yaklaşık {mins} dakikada gelir."
         w = v["what"]
         if w == "elektrik":
-            ctx = f"{t['name']} kasabasında elektrik kesintisi bildirildi. {amb}"
+            prior = [x["day"] for x in (d.get("yasam") or recs)
+                     if x.get("sys", "acil") == "acil" and x["day"] < r["day"] and x["town"] == r["town"]
+                     and x["v"]["what"] == w]
+            gap = r["day"] - max(prior) if prior else None
+            ctx = f"{t['name']} kesinti bildirim günleri: {sorted(set(prior))[-2:] + [r['day']]}."
             q = rng.choice(["Elektrikler kesildi, ne yapayım?", "Evde elektrik gitti, ne yapmalıyım?"])
             a = pick(["Sakin ol, kesintiler çoğu zaman kısa sürer. 1) Buzdolabının kapağını gereksiz açma. 2) Mum yerine fener "
                       "kullan. 3) Hassas cihazların fişini çek; elektrik gelince ani yükselme zarar verebilir. Uzun sürerse "
@@ -455,15 +459,21 @@ def acil_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
                       "Önce fişleri çek: elektrik geri gelince ani yükselme cihazlara zarar verebilir. Işık için mum değil fener "
                       "kullan, buzdolabının kapağını mümkün olduğunca açma. Uzun sürerse 186'yı arayıp arızayı sorabilirsin."],
                      r["day"], t["name"], w)
+            if gap:
+                q += " Önceki bildirim ne zamandı?"
+                a = f"{t['name']} için bir önceki bildirim {gap} gün önceydi. " + a
+            else:
+                q += " Daha önce de bildirilmiş mi?"
+                a = "Bu kayıtta daha eski bir bildirim yok. " + a
         elif w == "gaz":
-            ctx = amb
+            ctx = f"{t['name']}, {r['day']}. gün. Evde gaz kokusu bildirildi."
             q = rng.choice(["Evde gaz kokusu var!", "Mutfakta gaz kokusu alıyorum, ne yapayım?"])
             a = pick(["Hemen: 1) Elektrik düğmelerine, çakmağa ve telefonu evin içinde kullanmaya dokunma. 2) Pencereleri aç. "
                       "3) Gaz vanasını kapat ve evden çık. Dışarıdan doğal gaz acil hattı 187'yi, biri fenalaştıysa 112'yi ara.",
                       "Işık düğmesine, çakmağa dokunma; telefonla içeride konuşma, kıvılcım tehlikeli. Pencereleri aç, gaz "
                       "vanasını kapat ve dışarı çık. Dışarıdan 187 doğal gaz acil hattını ara; fenalaşan varsa 112'yi.",
                       f"Hiçbir elektrik düğmesine dokunmadan pencereleri aç, vanayı kapat, evden çık. Dışarı çıkınca 187'yi ara. "
-                      f"Baş dönmesi ya da bayılma varsa 112: ambulans {t['name']}'a yaklaşık {mins} dakikada gelir."],
+                      "Baş dönmesi ya da bayılma varsa 112’yi ara."],
                      r["day"], t["name"], w)
         elif w == "yangin":
             ctx = amb

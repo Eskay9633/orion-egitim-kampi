@@ -302,13 +302,7 @@ export class BorsaEngine {
         const i = pickEnd(220); if (i < 0) return null;
         const cl = hist.slice(0, i + 1).map(k => k.c);
         const price = f(cl[i]!); const e20 = f(emaSeries(cl, 20)[i]!); const e50 = f(emaSeries(cl, 50)[i]!); const e200 = f(emaSeries(cl, 200)[i]!);
-        const [trend, power] = emaTrend(price, e20, e50, e200);
-        const answer = `${trend} ${power}`;
-        const explain = power === 'GÜÇLÜ' ? `Fiyat > EMA20 > EMA50 > EMA200 sırası ${trend === 'YÜKSELİŞ' ? 'tam yukarı' : 'tam aşağı (ters)'}: eğilim güçlü.`
-          : power === 'ORTA' ? `Fiyat, EMA20 ve EMA50 aynı yönde sıralı ama EMA200 sırayı tamamlamıyor: eğilim orta.`
-          : 'Ortalamalar bir yönde sıralanmıyor: yatay/karışık.';
-        return { topic, coin: c.sym, data: { price, ema20: e20, ema50: e50, ema200: e200 }, answer, explain,
-          wrong: ['YÜKSELİŞ GÜÇLÜ', 'DÜŞÜŞ GÜÇLÜ', 'YATAY KARIŞIK', 'YÜKSELİŞ ORTA'].filter(x => x !== answer) };
+        return emaQuestion(c.sym, price, e20, e50, e200);
       }
       case 'hacim': {
         const i = pickEnd(30); if (i < 0) return null;
@@ -361,4 +355,15 @@ export class BorsaEngine {
     this.log = [...s.log];
     this.lastDay = s.lastDay ?? -1;
   }
+}
+
+export function emaQuestion(coin: string, price: number, e20: number, e50: number, e200: number): Question {
+  const [trend, power] = emaTrend(price, e20, e50, e200);
+  const answer = `${trend} ${power}`;
+  const op = trend === 'YÜKSELİŞ' ? '>' : '<';
+  const explain = power === 'GÜÇLÜ' ? `Fiyat ${op} EMA20 ${op} EMA50 ${op} EMA200 sırası ${trend === 'YÜKSELİŞ' ? 'tam yukarı' : 'tam aşağı (ters)'}: eğilim güçlü.`
+    : power === 'ORTA' ? `Fiyat, EMA20 ve EMA50 aynı yönde sıralı ama EMA200 sırayı tamamlamıyor: eğilim orta.`
+    : 'Ortalamalar bir yönde sıralanmıyor: yatay/karışık.';
+  return { topic: 'ema', coin, data: { price, ema20: e20, ema50: e50, ema200: e200 }, answer, explain,
+    wrong: ['YÜKSELİŞ GÜÇLÜ', 'DÜŞÜŞ GÜÇLÜ', 'YATAY KARIŞIK', 'YÜKSELİŞ ORTA'].filter(x => x !== answer) };
 }

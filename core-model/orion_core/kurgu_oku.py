@@ -88,9 +88,13 @@ DM = re.compile(r"(\d{1,2}) (" + "|".join(MONTHS) + r")(?: (\d{4}))?")
 def _span(d1: tuple, d2: tuple, n: int) -> str | None:
     """İki tarih arası gün sayısını ay ay gösterir; [n] (cevaptaki sayı) tutmazsa None. Yıl yazılı değilse 2024/2025 denenir."""
     for y in ([d1[2]] if d1[2] else [2024, 2025]):
-        a = date(y, MONTHS.index(d1[1]) + 1, d1[0])
-        y2 = d2[2] or (y if (MONTHS.index(d2[1]), d2[0]) >= (MONTHS.index(d1[1]), d1[0]) else y + 1)
-        b = date(y2, MONTHS.index(d2[1]) + 1, d2[0])
+        try:
+            a = date(y, MONTHS.index(d1[1]) + 1, d1[0])
+            y2 = d2[2] or (y if (MONTHS.index(d2[1]), d2[0]) >= (MONTHS.index(d1[1]), d1[0]) else y + 1)
+            b = date(y2, MONTHS.index(d2[1]) + 1, d2[0])
+        except ValueError:
+            # 29 Şubat, denenmekte olan yılda bulunmayabilir.
+            continue
         if (b - a).days != n or n <= 0:
             continue
         if a.month == b.month and a.year == b.year:

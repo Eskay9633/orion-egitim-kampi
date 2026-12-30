@@ -3,6 +3,27 @@ from . import kurgu_problem as p,orion_sesi,r11
 import random,re
 from collections import Counter
 
+def explain(cap, low, high, unit, strict, reserved, held=False):
+    # Hangi kaynak kısıtı uygulanır ve hangi uç sonuca karar verir?
+    if strict and reserved:
+        rule = 'Başka işe ayrılan pay ve artması gereken birim çıkınca'
+    elif strict:
+        rule = 'Bir birim artması gerektiğinden'
+    elif reserved:
+        rule = 'Diğer işin payını düşersek'
+    else:
+        rule = 'Sınırın tamamı kullanılabildiğinden'
+    if held:
+        rule = 'İade edilen pay da hesaba katılınca'
+    if high <= cap:
+        reason = 'Üst sınır bile karşılanıyor.'
+    elif low > cap:
+        reason = 'En az gereken miktar bile sınırı aşıyor.'
+    else:
+        reason = 'Alt sınır karşılanıyor ama üst sınır karşılanamıyor.'
+    return f'{rule} {cap} {unit} kullanılabilir. İhtiyaç {low}–{high} {unit}. {reason} '
+
+
 def generate(d,problems,held=False):
     seen=Counter()
     for parent in orion_sesi.uygula([dict(r) for r in problems if r['kind'].endswith('-tamamla')]):
@@ -38,7 +59,7 @@ def generate(d,problems,held=False):
             ask='Kesin miktar henüz yok. İki tahmin var: '+', '.join(f'{x}–{y}' for x,y in intervals)+'. '+('İlk' if not side else 'İkinci')+' aralık geçerli. En az ve en çok ne gerekir?'
             ts=[[q,f'{fact.format(a=rate)} Eksik olan: {need}.'],
                 [ask,f'Geçerli aralık {lo}–{hi}. Gereksinim en az {a}, en çok {b} {unit}.'],
-                ['Bu bilgilerle ayrılan payın yeteceği kesin mi?',f'Kullanılabilir miktar {cap} {unit}. İhtiyaç {a}–{b} {unit}. '+verdict]]
+                ['Bu bilgilerle ayrılan payın yeteceği kesin mi?',explain(cap,a,b,unit,strict,reserve,held)+verdict]]
             r=dict(parent,kind=kind,bilgi=ctx,turns=ts,ikiz_id=f"{d['seed']}/aralik/{parent['sim_iz']}",ikiz_adet=2,origin20=parent['sim_iz'],rule20=[op,strict,reserve>0])
             if held:
                 r.update(training_allowed=False,split='test')

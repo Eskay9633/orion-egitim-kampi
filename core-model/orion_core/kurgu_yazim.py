@@ -112,7 +112,8 @@ def uygula(rows: list[dict], seed: str, frac: float | None = None) -> list[dict]
         turns = []
         for q, a in r["turns"]:
             t = yazim(q, g)
-            if t == q or not _protected_ok(q, t) or clean_pair(t, a) is None:
+            # Kavanozda ilk istekten sonraki kullanıcı metni puanlanan yanıttır.
+            if (turns and r.get("kind", "").startswith("kavanoz-")) or t == q or not _protected_ok(q, t) or clean_pair(t, a) is None:
                 t = q
             turns.append([t, a])
         out.append({**r, "turns": turns, "yazim": True} if turns != r["turns"] else r)

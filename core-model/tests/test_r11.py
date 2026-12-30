@@ -84,6 +84,15 @@ def test_equal_width_fixture():
     assert dg.identity(a)!=dg.identity(b)
 
 
+def test_gate_negative_and_unchanged():
+    o={'acik':[1,2]};e={'pazar':[1],'kayit':[dict(kap=7,yuk=8)]}
+    sale={'kayit':[dict(gun=2,al=2)],'tamam':True}
+    path=r11.bag.gecis(o,e,sale)
+    assert path==r11.bag.gecis(o,e,dict(sale,iz=['Başka anlatım']))
+    assert path!=r11.bag.gecis(o,dict(e,pazar=[]),sale)
+    assert path!=r11.bag.gecis(o,e,dict(sale,tamam=False))
+
+
 def test_kd_mask():
     x=torch.zeros(1,3,5);y=x.clone();y[0,2,2]=3
     assert chat.kd_loss(x,y).item()>0

@@ -459,12 +459,17 @@ def kavanoz_rows(recs: list[dict], rng: random.Random) -> list[dict]:
         jar = jars.get((who, lang))
         if jar is None:
             jar = jars[(who, lang)] = Jar(lang, zlib.crc32(f"{who}|{lang}".encode()))
-        ctx = _jar_line(jar, lang)
+        due = set(jar.due(day))
         items = jar.session(day, int(r["v"]["n"]))
         if not items:
             continue
         ws = words()[lang]
 
+        # Sonraki cevapları değil, yalnız çekilişten hemen sonraki durumu göster.
+        plan = ", ".join(f"{ws[i][0]} ({jar.box[i] if i in due else 'yeni'})" for i in items)
+        direction = "İngilizce→Türkçe" if lang == "en" else "Türkçe→İngilizce"
+        ctx = f"Asistan › Kavanoz ({direction}), {day}. gün. Sıra (kutu numarası veya yeni): {plan}."
+        repeats = len(due.intersection(items))
         def prompt(i: int) -> str:
             w = ws[i][0]
             return f"'{w}' ne demek?" if lang == "en" else f"'{w}' İngilizcesi ne?"
@@ -479,7 +484,10 @@ def kavanoz_rows(recs: list[dict], rng: random.Random) -> list[dict]:
             ok = rng.random() < _p_ok(w, b)
             ask = prompt(i)
             if k == 0:
-                turns.append((q, f"Bugün {len(items)} kelime var. İlki: {ask}"))
+                lead = (f"{len(items)} yeni kelimeyle başlayalım." if not repeats else
+                        f"Bugün {repeats} kelimenin tamamı tekrar." if repeats == len(items) else
+                        f"Önce {repeats} tekrar, sonra {len(items) - repeats} yeni kelime var.")
+                turns.append((q, f"{lead} {ask}"))
             if ok:
                 said = means[0] if len(means) == 1 or rng.random() < 0.7 else rng.choice(means[1:])
             else:
@@ -497,12 +505,16 @@ def kavanoz_rows(recs: list[dict], rng: random.Random) -> list[dict]:
             else:
                 wrong += 1
                 head = f"Olmadı: '{w}', '{means[0]}' demek."
-                # 2026-12-29: kural sabiti (hep 1. kutu) sayıyla yazılınca kalite kapısı "ezber" diyordu; sayısız söyleyiş
-                tail = ("Kavanozun başına, ilk kutuya döndü; yarın yine soracağım.",
-                        "İlk kutuya geri koydum; yarın yeniden soracağım.",
-                        "Baştaki kutuya döndü, yarın bir daha soracağım.")[len(w) % 3]
+                # İlk kutu sabit kuraldır; sayı yerine kelime kullan, gün ve karşı-olguyu koru.
+                other = "kavanozdan çıkacaktı" if b == BOXES else f"{b + 1}. kutuya geçecekti"
+                tail = ("Kavanozun başına, ilk kutuya döndü.",
+                        "İlk kutuya geri koydum.",
+                        "Baştaki kutuya döndü.")[len(w) % 3]
+                tail += f" {day + EVERY[1]}. gün tekrara uygun."
+                if wrong == 1:
+                    tail += f" Doğru olsaydı {other}."
             nxt = (f" Sıradaki: {prompt(items[k + 1])}" if k + 1 < len(items)
-                   else " Bugünlük bitti: " + _tally(oks, bads) + (" Yanlışları yarın yeniden soracağım." if wrong else ""))
+                   else " Bugünlük bitti: " + _tally(oks, bads))
             turns.append((said, f"{head} {tail}{nxt}"))
         out.append(_row(ctx, turns, f"kavanoz-{lang}"))
     return [x for x in out if x]

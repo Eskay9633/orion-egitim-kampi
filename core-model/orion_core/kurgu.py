@@ -1000,7 +1000,8 @@ def generate(src: Path, rng: random.Random, texts: dict, ilce: Path | None = Non
     rows += sayi_ikiz_rows(rows, Path(src).name)  # 2026-12-28: aynı soru, Bilgi'de tek sayı farklı → cevap da farklı (ikiz)
     rows += dayanik_rows(rows)  # 2026-12-19 (O8 karnesi): başka ağızdan soru + Bilgi'de ilgisiz cümle (sınava girmez)
     # 2026-12-10: gerçek kullanıcı yazımı (slm, nbr, Türkçe harfsiz klavye, harf kayması); yalnız kullanıcı turları
-    rows = yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")
+    noisy = yazim_uygula(rows, f"{Path(src).name}-{len(rows)}")
+    rows = [r if r["kind"] == "deney-zincir3" else alt for r, alt in zip(rows, noisy, strict=True)]
     rows.extend(evidence)
     rows.extend(clinical)  # Araç sorguları ve imzalar yazım gürültüsünden ayrı.
     from .ek import onar_satir
@@ -1041,7 +1042,7 @@ def _cevaplar(row: dict) -> list[str]:
     return out
 
 
-def _sirala(xs):
+def _sirala(xs, aggregate=False):
     """Karıştırılmış türde önce farklı zincirler, sonra sıklıkla orantılı tekrar."""
     from .cesitlilik import desen
     keys = [desen(r) for r in xs]
@@ -1052,6 +1053,33 @@ def _sirala(xs):
         seen[key] += 1
         return -int(bool(xs[i].get("olaylar"))), n / freq[key], -int(len(key) > 1), freq[key]
     ordered = [xs[i] for i in sorted(range(len(xs)), key=rank)]
+    if aggregate and not any("ikiz_id" in r or r.get("olaylar") for r in xs):
+        # Aynı konuşmanın farklı bilgi satırlarını, yeni soru-cevaplardan sonra dene.
+        # Açılışları karekök sıklığa göre sırala. Tek cümlelik komutları koru.
+        from .cesitlilik import skel, turns
+        def opening(r):
+            a = turns(r)[-1][1]
+            return " ".join(skel(a).split()[:4]) if len(a) >= 20 and not a.startswith("İş:") else ""
+        counts = Counter(opening(r) for r in ordered)
+        used, qa = Counter(), set()
+        def diversity(r):
+            c = opening(r)
+            key = tuple(map(tuple, turns(r)))
+            prior = key in qa
+            qa.add(key)
+            pos = used[c]
+            used[c] += 1
+            return prior, pos / counts[c] ** 0.5
+        ordered.sort(key=diversity)
+    if aggregate and any(r.get("olay11") for r in ordered):
+        ordered.sort(key=lambda r: not r.get("olay11"))
+    if xs and xs[0]["kind"] == "deney-zincir3":
+        # Küçük birleşik seçimde de ilk geçişte her iki eşik etkisini dene.
+        first = {}
+        for r in ordered:
+            if r.get("calendar21") and "ikiz_id" in r:
+                first.setdefault(r["calendar21"], r["ikiz_id"])
+        ordered.sort(key=lambda r: r.get("ikiz_id") not in first.values())
     if any(r.get("origin20") for r in ordered):
         ordered.sort(key=lambda r: not r.get("origin20"))
     if any(r["kind"] in ("deney-saglik","deney-klinik-arac") and r.get("mode") for r in ordered):
@@ -1176,7 +1204,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
         for r in xs:
             if "ikiz_id" in r:
                 pairs.setdefault(unit(r), []).append(r)
-        by_kind[k] = _sirala(xs)
+        by_kind[k] = _sirala(xs, limit >= 50000)
         # Alternatifi az olan olayları aynı tür içinde önce değerlendir.
         if any(r.get("olaylar") for r in xs):
             by_kind[k].sort(key=lambda r: min((destek[e] for e in r.get("olaylar", ())), default=len(uniq)+1))
@@ -1326,7 +1354,7 @@ def _karantina(rows, blocked):
     return [r for i,r in enumerate(rows) if i not in reject and r.get("ikiz_id") not in groups]
 
 
-def build(src: Path, out: Path | None, limit: int = 200000, seed: int = 11, texts_path: Path | None = None,
+def build(src: Path, out: Path | None, limit: int = 300000, seed: int = 11, texts_path: Path | None = None,
           ilce: Path | None = None, rows_in: list[Path] | None = None, rows_out: Path | None = None, rows_max: int = 0,
           weights: dict[str, float] | None = None, kind_weights: dict[str, float] | None = None, tokenizer=None, quarantine=None) -> dict:
     """out=None: seçim yapılmaz (uzun koşuda ilçe ilçe havuza yazmak için rows_out ile kullanılır)."""
@@ -1382,6 +1410,7 @@ def build(src: Path, out: Path | None, limit: int = 200000, seed: int = 11, text
         initial = len(rows)
         rows = _karantina(rows, {x[0] for x in json.loads(Path(quarantine).read_text(encoding="utf8"))})
         stats["karantina"] = initial-len(rows)
+    stats["uygun_turler"] = dict(Counter(r["kind"] for r in rows))
     kept, per, fam, stats["secim"] = _secim(rows, limit, rng, weights, kind_weights, tokenizer)
     out.parent.mkdir(parents=True, exist_ok=True)
     with _open(out, "wt") as f:
@@ -1397,7 +1426,7 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Kurgu kasaba diyalogları")
     ap.add_argument("src")
     ap.add_argument("out", help="seçilmiş eğitim dosyası; '-' ise seçim yapılmaz (yalnız --rows-out)")
-    ap.add_argument("--limit", type=int, default=200000)  # 2026-12-03: 20000 → 26000; 2026-12-04: → 40000; 2026-12-05: → 80000; 2026-12-13 (sahibin onayı): → 200000
+    ap.add_argument("--limit", type=int, default=300000)  # 2026-12-03: 20000 → 26000; 2026-12-04: → 40000; 2026-12-05: → 80000; 2026-12-13 (sahibin onayı): → 200000; 2026-12-30 (sahibin onayı, Codex R21b ölçüsü): → 300000
     ap.add_argument("--kutuphane", help="Eski çağrılarla uyumluluk için kabul edilir, dosya okunmaz")
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--stats")

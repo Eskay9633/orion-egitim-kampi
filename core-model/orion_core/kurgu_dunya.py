@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import random
 
+from .cesitlilik import ikiz_ekle
 from .dialogs import clean_pair
 from .knowledge_line import MAX_LINE, PREFIX
 
@@ -189,7 +190,7 @@ def dunya_rows(d: dict, n: int = N_CIFT) -> list[dict]:
         for _ in range(n):
             c = fn(g, False)
             if all(c):
-                out += c
+                ikiz_ekle(out, c, d, "kurgu_dunya")
     return out
 
 

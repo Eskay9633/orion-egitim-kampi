@@ -179,6 +179,10 @@ export class IlceEngine {
   private moved = new Map<string, { in: number; out: number }>();
   /** Hava ayrı akıştan: eski kayıtların sırası (otobüs, göç, …) hava eklenince kaymasın */
   private readonly wx: () => number;
+  // Dönem başında belirlenir. Günlük hava değişse de haftada/ayda tek fırsat.
+  private migrationDay = 0;
+  private marketDay = 0;
+  private councilDay = 0;
   private closed = new Map<string, string>(); // bugün yolu kapalı kasaba → neden
   private table: TableRow[] = [];
   private fix = fixture(ILCE_TOWNS.length);
@@ -229,6 +233,14 @@ export class IlceEngine {
     const ev: IlceEvent[] = [];
     const T = ILCE_TOWNS;
     this.weather(day, ev);
+    if ((day - 1) % 7 === 0) {
+      const cold = T.filter(t => (this.today.get(t.id)?.min ?? 0) < 0).length;
+      this.migrationDay = day + Math.min(6, this.closed.size + Math.floor(rng() * 7));
+      this.marketDay = day + Math.min(6, Math.floor(cold / 2 + rng() * 4));
+    }
+    if ((day - 1) % 30 === 0) {
+      this.councilDay = day + 9 + this.closed.size + Math.floor(rng() * 10);
+    }
     // Otobüs: her gün iki yolculuk
     for (let k = 0; k < 2; k++) {
       const from = pick(rng, T); const to = pick(rng, T.filter(t => t !== from));
@@ -245,11 +257,14 @@ export class IlceEngine {
         total: L ? L.reduce((s, l) => s + l.fare, 0) : null, next: firstTomorrow, ...(shut ? { closed: shut.name } : {}) });
     }
     // Göç: haftada bir
-    if (day % 7 === 0) {
+    if (day === this.migrationDay) {
       if (rng() < 0.6) { // ilçe içi
-        const from = pick(rng, T); const to = pick(rng, T.filter(t => t !== from));
+        const from = pick(rng, T);
+        const open = T.filter(t => t !== from && !this.closed.has(t.id) && this.port(t.id).living().length < this.maxPop);
+        const jobs = open.filter(t => this.port(t.id).prosperity() > this.port(from.id).prosperity());
+        const to = pick(rng, jobs.length && rng() < 0.5 ? jobs : open.length ? open : T.filter(t => t !== from));
         const cand = this.port(from.id).living().filter(p => (p.age ?? 30) >= 20 && p.job !== 'Çocuk');
-        if (cand.length && this.port(to.id).living().length < this.maxPop) {
+        if (open.length && !this.closed.has(from.id) && cand.length && this.port(to.id).living().length < this.maxPop) {
           const p = pick(rng, cand); const reason = pick(rng, REASONS);
           if (this.port(from.id).depart(p.id, to.name)) {
             this.port(to.id).admit({ name: p.name, template: this.port(from.id).entry(p.id), age: p.age ?? 30, backstory: `${from.name}'tan ${reason} için taşındı.` });
@@ -283,11 +298,17 @@ export class IlceEngine {
       this.push({ type: 'nufus', day, towns, total: towns.reduce((s, x) => s + x.pop, 0) });
     }
     // İlçe meclisi: bütçe
-    if (day % 30 === 15) {
+    if (day === this.councilDay) {
       const pops = T.map(t => this.port(t.id).living().length);
       const totalPop = pops.reduce((a, b) => a + b, 0);
       const proposals = T.map(t => ({ town: t.name, project: pick(rng, PROJECT_KINDS) }));
-      const votes = T.map(t => ({ town: t.name, vote: rng() < 0.5 ? t.name : pick(rng, T.filter(x => x !== t)).name }));
+      const crowded = T.filter((_, i) => pops[i]! * T.length > totalPop);
+      const votes = T.map(t => {
+        const others = T.filter(x => x !== t);
+        const need = crowded.filter(x => x !== t);
+        const allies = need.length && rng() < 0.5 ? need : others;
+        return { town: t.name, vote: rng() < 0.5 ? t.name : pick(rng, allies).name };
+      });
       const tally = new Map<string, number>(); for (const v of votes) tally.set(v.vote, (tally.get(v.vote) ?? 0) + 1);
       const top = Math.max(...tally.values());
       const tied = T.filter(t => tally.get(t.name) === top);
@@ -304,9 +325,9 @@ export class IlceEngine {
       ev.push({ kind: 'ilce-meclis', summary: `İlçe meclisi ${winner.name}'ın ${proj} projesini seçti${tied.length > 1 ? ' (oylar eşitti, kalabalık kasaba kuralı)' : ''}.` });
     }
     // İlçe pazarı
-    if (day % 7 === 3) {
+    if (day === this.marketDay) {
       const g = pick(rng, GOODS);
-      const prices = T.map(t => ({ town: t.name, price: Math.max(1, Math.round(g.base * t.priceFactor * (0.92 + rng() * 0.16))) }));
+      const prices = T.map(t => ({ town: t.name, price: Math.max(1, Math.round(g.base * t.priceFactor * (this.closed.has(t.id) ? 1.12 : 1) * (0.92 + rng() * 0.16))) }));
       this.push({ type: 'pazar', day, item: g.item, unit: g.unit, prices });
       this.prices.set(g.item, prices[0]!.price);
     }

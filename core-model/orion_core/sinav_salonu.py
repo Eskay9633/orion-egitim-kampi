@@ -288,6 +288,47 @@ def _yanki(item: dict, a: str) -> bool:
     return cumle >= 2 and len(bilgi) >= 40 and bilgi in n  # çok cümlelik Bilgi'nin tamamını geri yazıyor
 
 
+def _kanit_dizisi(text):
+    """Kapalı veri denetiminde sayılar, özne ve yargı sırası korunur."""
+    text = text.replace("I", "ı").replace("İ", "i").lower()
+    text = re.sub(r"\bkilogram\b", "kg", text)
+    text = re.sub(r"\btl\b", "lira", text)
+    text = text.replace("kanıt yetersiz", "yeterli kanıt yok").replace("sebebiyle", "nedeniyle")
+    return re.findall(r"[+-]?\d+(?:[.,]\d+)?|[^\W\d_]+", text)
+
+
+def _zincir_ozu(text):
+    """Sıralı kanıtı koruyarak kısa Türkçe karşılıkları eşleştir."""
+    s = _norm(text).removeprefix("zinciri baştan izliyorum. ")
+    for old, new in (("kadar ulaşıyor", "ulaşıyor"), ("duruyor", "kalıyor"),
+                     ("doğrudan etkiliyor", "doğrudan etki ediyor"),
+                     ("değişmedi", "değişmiyor"), ("değişti", "değişiyor"),
+                     ("ulaştı", "ulaşıyor"), ("ulaşmadı", "ulaşmıyor"),
+                     ("okulda kaldı", "okulda kalıyor"), ("kesintisinde kaldı", "kesintisinde kalıyor"),
+                     ("okulda kalıyor, depo kesintisine ulaşmıyor", "okulda kalıyor"),
+                     ("depo kesintisinde kalıyor, alışverişe ulaşmıyor", "depo kesintisinde kalıyor")):
+        s = s.replace(old, new)
+    return re.sub(r"[.,:;!\s]+", " ", s).strip()
+
+
+def _zincir_puan(item, text):
+    # Kısa sonuç veya motorun ek gerekçeli sonucu. Fazladan iddiayı kabul etme.
+    marks = item["beklenen"]
+    short = " ".join(marks)
+    gold = item["altin"]
+    options = set()
+    if item.get("zincir", {}).get("durak")==1:
+        options.add(_zincir_ozu(" ".join(marks[:-1]) + " Fark okulda kalıyor, depoya geçmiyor. " + marks[-1] + "."))
+    for target in (short, gold):
+        # Yalnız beklenen açıklamadaki tekrar atlanabilir. Kullanıcıdan gelen
+        # ek bir "okul aynı kaldı" iddiası asla silinmez.
+        brief = target.replace("Okul aynı kaldı; ", "").replace("Depo kesintisi aynı kaldı; ", "")
+        for phrase in (target, brief):
+            options.add(_zincir_ozu(phrase))
+            options.add(_zincir_ozu(phrase.replace("Sonuç: ", "")))
+    return float(_zincir_ozu(text) in options)
+
+
 def score(item: dict, answer: str) -> float:
     """0..1: beklenenlerin payı (biri listesi tek madde sayılır); yasak geçerse 0"""
     if item.get("is"):
@@ -297,6 +338,12 @@ def score(item: dict, answer: str) -> float:
         return 0.0
     if _geri_alinmis(a):
         return 0.0
+    if item.get("olcum") == "zincir3-v2-altin" and item.get("sirali"):
+        return _zincir_puan(item, a)
+    if item.get("kanit_zinciri"):
+        # Gözlem testinde sonuç kelimesine veya çelişkili ek cümleye puan verme.
+        target = _kanit_dizisi(" ".join(item["beklenen"]))
+        return float(bool(target) and _kanit_dizisi(a) in (target, _kanit_dizisi(item["esdeger"])))
     # iki ayrı sonuç söyleyen cevap ("Sonuç: 1. gün ... Sonuç: 2. gün") ikisinden birini tutturmuş sayılmaz
     if any(x.lower().startswith("sonuç:") for x in item["beklenen"]) and len(_sonuclar(a)) > 1:
         return 0.0

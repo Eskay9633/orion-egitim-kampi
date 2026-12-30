@@ -85,8 +85,14 @@ def question(d: dict, topic: str, g: random.Random) -> tuple[str, str] | None:
         got = (anagram if g.random() < 0.5 else harf)(g)
     if not got:
         return None
-    _, turns = got
-    return turns[0] if len(turns) == 1 else None
+    context, turns = got
+    if len(turns) != 1:
+        return None
+    q, a = turns[0]
+    # Yarışma kendi Bilgi satırını kurar. Harf sorusunun tahtası kaybolmasın.
+    if "tahtada:" in context:
+        q = f"{context} {q}"
+    return q, a
 
 
 def buyuk_rows(d: dict, rng: random.Random | None = None, n: int = 40) -> list[dict]:

@@ -161,6 +161,8 @@ def goc_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
             ghost = rng.choice(["Ali Veli", "Nur Ay", "Cem Kara"])
             out.append(_row(ctx, f"{ghost} hangi kasabaya taşındı?",
                             f"Bu göç kaydında {ghost} adı geçmiyor; bilmiyorum, uydurmam.", "ilce-yok"))
+        if out[-1]:
+            out[-1]["olaylar"] = [f"{d.get('seed', 0)}:goc:{j}" for j in range(i, i + len(chunk))]
     return _keep(out)
 
 
@@ -234,6 +236,8 @@ def butce_rows(d: dict, rng: random.Random, n: int = 12) -> list[dict]:
             else:
                 a_ = f"{m['winner']}, {top} oyla en çok oyu aldı."
             out.append(_row(ctx, "Oylamayı hangi kasaba kazandı?", a_, "ilce-oy"))
+        if out[-1]:
+            out[-1]["olaylar"] = [f"{d.get('seed', 0)}:meclis:{m['day']}"]
     return _keep(out)
 
 
@@ -250,6 +254,8 @@ def pazar_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
             lo = min(x["price"] for x in p["prices"])
             cheap = [x["town"] for x in p["prices"] if x["price"] == lo]
             out.append(_row(price_line, f"{p['item'].capitalize()} en ucuz nerede?", f"{' ve '.join(cheap)}: {lo} TL.", "ilce-pazar"))
+            if out[-1]:
+                out[-1]["olaylar"] = [f"{d.get('seed', 0)}:pazar:{p['day']}"]
             continue
         home, there = rng.sample(p["prices"], 2)
         h, t = _town(d, home["town"]), _town(d, there["town"])
@@ -271,6 +277,8 @@ def pazar_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
               f"yol gidiş-dönüş 2 × {legs_txt} = {_tl(trip)}, toplam {_tl(away)}. {verdict}")
         unit = {"kg": "kg", "adet": "tane", "litre": "litre", "paket": "paket"}.get(p["unit"], p["unit"])
         out.append(_row(ctx, f"{h['name']}'ta oturan biri {qty} {unit} {p['item']} için {t['name']}'a gitse değer mi?", a_, "ilce-yol"))
+        if out[-1]:
+            out[-1]["olaylar"] = [f"{d.get('seed', 0)}:pazar:{p['day']}"]
     return _keep(out)
 
 

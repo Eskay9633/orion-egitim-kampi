@@ -10,10 +10,10 @@ name: kurgu-verisi
 # 4 yıllık tarih, otobüs/göç/meclis/pazar/gazete; ilçe dışından göçle nüfus artar). Her ilçe hemen soru-cevaba
 # çevrilir ve pay kurallarıyla en çok 9000 satırlık bir havuz parçası olur; ham kasaba dosyası (ilçe başına ~200 MB)
 # saklanmaz. Sonra yayın işi bütün parçaları + sabit kasaba-egitim setini birleştirir:
-#   - diyalog-kurgu: eğitime giden seçilmiş set (200 000 satır; 2026-12-13 öncesi 80 000, tür/aile payları; Kaggle bunu indirir)
+#   - diyalog-kurgu: eğitime giden seçilmiş set (300 000 satır, 2026-12-30; önce 200 000, 2026-12-13 öncesi 80 000, tür/aile payları; Kaggle bunu indirir)
 #   - kurgu-havuz: koşunun bütün havuzu (eğitime kendiliğinden girmez; ileride daha büyük set için)
 # GitHub barındırılan işi en çok 6 saat sürer; bu yüzden "9 saat" tek iş değil, iki paralel iş × ~5 saattir.
-# Tohum: ilçe = 1 000 000 + çalıştırma no × 1000 + parça × 500 + sıra (kasaba tohumu = ilçe × 8 + sıra).
+# Tohum: ilçe = 1 000 000 + çalıştırma no × 2000 + parça × 500 + sıra (2026-12-30: dört parça; önce × 1000, iki parça) (kasaba tohumu = ilçe × 8 + sıra).
 on:
   workflow_dispatch:
     inputs:
@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parca: [0, 1]
+        parca: [0, 1, 2, 3]  # 2026-12-30: 300 000'lik set için havuz iki katı (~190 ilçe; Codex R21b 748 000 aday)
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -83,7 +83,7 @@ jobs:
           loop() {
             j=$1; i=0
             while [ $SECONDS -lt $END ]; do
-              D=$((1000000 + ${{ github.run_number }} * 1000 + ${{ matrix.parca }} * 500 + j * 160 + i))
+              D=$((1000000 + ${{ github.run_number }} * 2000 + ${{ matrix.parca }} * 500 + j * 160 + i))
               node --max-old-space-size=4096 /tmp/ilce.mjs /tmp/w/k$j.jsonl /tmp/w/i$j.jsonl $D 1 $FAZ || { echo "::warning::ilçe $D kurulamadı"; i=$((i+1)); continue; }
               python -m orion_core.kurgu /tmp/w/k$j.jsonl - --ilce /tmp/w/i$j.jsonl --rows-out ../havuz/ilce-$D.jsonl.gz --rows-max 9000 --seed $D $K \
                 || echo "::warning::ilçe $D soru-cevaba çevrilemedi"
@@ -106,7 +106,7 @@ jobs:
     needs: uret
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90  # 2026-12-30: dört parçalık havuz (~750 000 satır) seçimi
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
