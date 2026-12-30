@@ -42,7 +42,7 @@ def quantize_rows(w: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
 
 
 def export(ckpt: Path, out: Path) -> dict:
-    ck = torch.load(ckpt, map_location="cpu", weights_only=False)
+    ck = torch.load(ckpt, map_location="cpu", weights_only=True)
     cfg = GptConfig(**ck["config"])
     # Ağırlık ortalaması varsa onu dışa aktar (2026-11-21); manifest'e "ema": true yazılır
     sd = ck.get("ema") or ck["model"]

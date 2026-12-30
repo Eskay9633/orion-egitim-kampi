@@ -20,6 +20,12 @@
     {"in": "Bağdat Caddesi No: 12 Daire 3", "out": "<GIZLI:ADRES>", "secret": true},
     {"in": "2026 yılında 15 kitap okudum", "out": "2026 yılında 15 kitap okudum", "secret": false},
     {"in": "saat 14:30 da 3 kişi", "out": "saat 14:30 da 3 kişi", "secret": false},
-    {"in": "Eskay9633/Jarvis- reposunu denetle", "out": "Eskay9633/Jarvis- reposunu denetle", "secret": false}
+    {"in": "Eskay9633/Jarvis- reposunu denetle", "out": "Eskay9633/Jarvis- reposunu denetle", "secret": false},
+    {"in": "kartım 4111111111111111 bu", "out": "kartım <GIZLI:KART> bu", "secret": true},
+    {"in": "sipariş no 1234567890123", "out": "sipariş no 1234567890123", "secret": false},
+    {"in": "tel 0 532 123 45 67", "out": "tel <GIZLI:TELEFON>", "secret": true},
+    {"in": "ara (0532) 123 45 67", "out": "ara <GIZLI:TELEFON>", "secret": true},
+    {"in": "532 123 45 67 ara", "out": "<GIZLI:TELEFON> ara", "secret": true},
+    {"in": "iban tr33-0006-1005-1978-6457-8413-26", "out": "iban <GIZLI:IBAN>", "secret": true}
   ]
 }

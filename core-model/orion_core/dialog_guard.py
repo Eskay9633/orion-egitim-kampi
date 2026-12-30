@@ -55,6 +55,11 @@ def mark(data, flags):
 
 def sample(src, spans, end, ctx, rng):
     """Simülasyon turunu kesmeden sığan ardışık kayıtları paketle."""
+    return sample_span(src, spans, end, ctx, rng)[0]
+
+
+def sample_span(src, spans, end, ctx, rng):
+    """sample() ile aynı; ayrıca pencerenin kaynaktaki [pos, stop) aralığı (kayıp maskesi için)."""
     starts, ends = spans
     pos = int(rng.integers(end))
     j = int(np.searchsorted(ends, pos, side='right'))
@@ -75,4 +80,4 @@ def sample(src, spans, end, ctx, rng):
         stop = min(stop,pos+ctx+1)
     x = np.full(ctx+1,PAD,dtype=np.int64)
     x[:stop-pos] = src[pos:stop]
-    return x
+    return x, pos, stop

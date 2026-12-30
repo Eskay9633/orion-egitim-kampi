@@ -28,6 +28,7 @@ import torch
 import torch.nn.functional as F
 
 from . import dialog_guard
+from . import cevap_kaybi as _cevap_kaybi
 from .bpe import PAD, BOS, EOS, FIRST_MERGE, BPE
 from .model import GptConfig, TinyGpt
 
@@ -197,24 +198,43 @@ def extra_dialogues(src: str, cache: Path, zorluk_out: list[int] | None = None, 
     return texts, {**audit, "ceviri_cift": len(texts), "kaynaklar": dict(by_src), "atilan": dict(drop), "dosya": src}
 
 
-def encode_to(path: Path, bpe: BPE, texts, marks: dict[int, int] | None = None) -> int:
-    """marks verilirse: anahtar = metin sırası, değer ← o metnin başladığı belirteç konumu (müfredat sınırları)"""
+def encode_to(path: Path, bpe: BPE, texts, marks: dict[int, int] | None = None, loss_path: Path | None = None,
+              say: dict | None = None) -> int:
+    """marks verilirse: anahtar = metin sırası, değer ← o metnin başladığı belirteç konumu (müfredat sınırları).
+    loss_path verilirse: belirteç başına 0/1 kayıp maskesi (yalnız cevaba kayıp, cevap_kaybi.py) aynı sırayla yazılır."""
     n = 0
+    lf = open(loss_path, "wb") if loss_path is not None else None
     with open(path, "wb") as f:
         buf: list[int] = []
+        lbuf: list[int] = []
         for j, t in enumerate(texts):
             if marks is not None and j in marks:
                 marks[j] = n + len(buf)
             buf.append(BOS)
-            buf.extend(bpe.encode(t))
+            if lf is None:
+                buf.extend(bpe.encode(t))
+            else:
+                ids, m = _cevap_kaybi.kodla(bpe, t, say)
+                buf.extend(ids)
+                # BOS hedef olmaz; EOS ancak metin cevapla bitiyorsa kayba girer (durmayı cevap öğrenir)
+                lbuf.append(0)
+                lbuf.extend(m)
+                lbuf.append(m[-1] if m else 1)
             buf.append(EOS)
             if len(buf) > 1_000_000:
                 np.asarray(buf, dtype=np.uint16).tofile(f)
                 n += len(buf)
                 buf = []
+                if lf is not None:
+                    np.asarray(lbuf, dtype=np.uint8).tofile(lf)
+                    lbuf = []
         if buf:
             np.asarray(buf, dtype=np.uint16).tofile(f)
             n += len(buf)
+    if lf is not None:
+        if lbuf:
+            np.asarray(lbuf, dtype=np.uint8).tofile(lf)
+        lf.close()
     return n
 
 
@@ -416,6 +436,11 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
     else:
         lm_stats = {k: lm[k] for k in ("docs", "chars", "train_tokens", "val_tokens")}
         lm_stats["hazir_veri"] = {k: lm.get(k) for k in ("olusturma", "corpus", "tokenizer_sha256")}
+    # Yalnız cevaba kayıp (2026-12-30): dialog-loss.bin belirteç başına 0/1; kapalıysa dosya yok, eski usul
+    loss_path = out / "dialog-loss.bin" if _cevap_kaybi.acik() else None
+    if loss_path is None:
+        (out / "dialog-loss.bin").unlink(missing_ok=True)
+    kayip_say: dict = {}
     if zl is not None and extra_texts:
         # Müfredat (ORION_MUFREDAT=1): ek diyaloglar kolaydan zora dizilir, en sona konur; sınırlar mufredat.json'a.
         # Windows eğitimin ilk üçte birinde yalnız kolay, ikinci üçte birde orta, sonra hepsini örnekler.
@@ -426,18 +451,20 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
         zs = [zl[j] for j in order]
         idx = [len(head_) + next((k for k, z in enumerate(zs) if z > lv), len(zs)) for lv in (1, 2)]
         marks = dict.fromkeys(idx, 0)
-        dialog_tokens = encode_to(out / "dialog.bin", bpe, seq, marks)
+        dialog_tokens = encode_to(out / "dialog.bin", bpe, seq, marks, loss_path=loss_path, say=kayip_say)
         b = [marks[j] if j < len(seq) else dialog_tokens for j in idx]
         (out / "mufredat.json").write_text(json.dumps({"bounds": b + [dialog_tokens],
                                                        "zorluk": {str(z): zs.count(z) for z in (1, 2, 3)}}), encoding="utf-8")
     else:
         (out / "mufredat.json").unlink(missing_ok=True)
-        dialog_tokens = encode_to(out / "dialog.bin", bpe, dialogs + open_texts + open_texts + extra_texts + mkqa_texts)
+        dialog_tokens = encode_to(out / "dialog.bin", bpe, dialogs + open_texts + open_texts + extra_texts + mkqa_texts,
+                                  loss_path=loss_path, say=kayip_say)
         flags = [False]*(len(dialogs)+2*len(open_texts)) + sim_flags + [False]*len(mkqa_texts)
     dialog_guard.mark(out, flags)
     stats = {
         **lm_stats,
         "dialog_tokens": dialog_tokens,
+        "cevap_kaybi": ({**kayip_say, "acik": True} if loss_path is not None else {"acik": False}),
         "persona_dialogs": len(dialogs), "open_dialogs": open_stats,
         "persona_mix": {k: round(v, 4) for k, v in _dialogs.mix_shares(persona_stats).items()},
         "persona_categories": dict(sorted(persona_stats.items())),
@@ -505,6 +532,11 @@ class Windows:
         self.dialog_frac = dialog_frac
         idx = data / "sim-spans.npy"
         self.spans = np.load(idx, allow_pickle=False) if idx.exists() else None
+        # Yalnız cevaba kayıp (cevap_kaybi.py): maske dosyası diyalogla aynı boyda değilse kullanılmaz, hata verir
+        lp = data / "dialog-loss.bin"
+        self.loss = np.memmap(lp, dtype=np.uint8, mode="r") if lp.exists() and _cevap_kaybi.acik() else None
+        if self.loss is not None and len(self.loss) != len(self.dialog):
+            raise ValueError("dialog-loss.bin boyu dialog.bin ile uyuşmuyor")
         if self.spans is not None:
             a, b = self.spans
             if (np.any(a < 0) or np.any(b > len(self.dialog)) or np.any(b-a<2)
@@ -533,21 +565,31 @@ class Windows:
 
     def batch_mask(self, n: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """(x, y, is_dialog): is_dialog[i] = satır diyalog akışından mı (damıtma yalnız bu satırlarda)."""
-        xs, dm = [], []
+        xs, dm, ls = [], [], []
         for _ in range(n):
             is_d = self.rng.random() < self.dialog_frac
             src = self.dialog if is_d else self.train
             if is_d and self.spans is not None:
-                xs.append(dialog_guard.sample(src,self.spans,self._dialog_end(),self.ctx,self.rng))
+                x, pos, stop = dialog_guard.sample_span(src,self.spans,self._dialog_end(),self.ctx,self.rng)
+                xs.append(x)
                 dm.append(True)
+                ls.append((pos, stop))
                 continue
             i = int(self.rng.integers(0, (self._dialog_end() if is_d else len(src)) - self.ctx - 1))
             xs.append(np.asarray(src[i:i + self.ctx + 1], dtype=np.int64))
             dm.append(is_d)
+            ls.append((i, i + self.ctx + 1) if is_d else None)
         t = torch.from_numpy(np.stack(xs))
         y = t[:, 1:]
         if self.spans is not None:
             y = y.masked_fill(torch.tensor(dm)[:,None] & ((y==PAD) | (y==BOS)), -100)
+        if self.loss is not None:
+            keep = np.ones((n, self.ctx + 1), dtype=bool)
+            for r, sp in enumerate(ls):
+                if sp is not None:
+                    keep[r] = False
+                    keep[r, :sp[1]-sp[0]] = self.loss[sp[0]:sp[1]] != 0
+            y = y.masked_fill(~torch.from_numpy(keep[:, 1:]), -100)
         return t[:, :-1], y, torch.tensor(dm, dtype=torch.bool)
 
 
@@ -635,7 +677,7 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
     ckpt = out / "ckpt.pt"
     if not ckpt.exists() and resume_from is not None and Path(resume_from).exists():
         import shutil
-        dialog_guard.check_checkpoint(torch.load(resume_from, map_location="cpu", weights_only=False),
+        dialog_guard.check_checkpoint(torch.load(resume_from, map_location="cpu", weights_only=True),
                                       bpe, Path(resume_from).with_name("tokenizer.json"))
         shutil.copy(resume_from, ckpt)
         if not (out/"tokenizer.json").exists() and Path(resume_from).with_name("tokenizer.json").exists():
@@ -655,7 +697,7 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
     step = 0
     tokens_base = 0
     if ckpt.exists():
-        ck = torch.load(ckpt, map_location="cpu", weights_only=False)
+        ck = torch.load(ckpt, map_location="cpu", weights_only=True)
         dialog_guard.check_checkpoint(ck,bpe,ckpt.with_name("tokenizer.json"))
         old_cfg = GptConfig(**ck["config"])
         sd = ck["model"]
@@ -821,7 +863,9 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
             with autocast_ctx():
                 logits = fwd(x)
                 if tmodel is None:
-                    loss = F.cross_entropy(logits.float().reshape(-1, logits.size(-1)), y.reshape(-1)) / grad_accum
+                    # Toplam / sayı: yalnız cevaba kayıpta bütün satırları maskeli bir küme NaN vermesin
+                    loss = (F.cross_entropy(logits.float().reshape(-1, logits.size(-1)), y.reshape(-1), reduction="sum")
+                            / (y != -100).sum().clamp_min(1)) / grad_accum
                 else:
                     ce = F.cross_entropy(logits.float().reshape(-1, logits.size(-1)), y.reshape(-1),
                                          reduction="none").view(y.shape).sum(-1) / (y!=-100).sum(-1).clamp_min(1)
@@ -992,7 +1036,7 @@ def export_chat(run: Path, data: Path, out: Path, ckpt_name: str = "ckpt.pt", co
     from .export import export, load_quantized
     out.mkdir(parents=True, exist_ok=True)
     bpe = dialog_guard.checked(run / "tokenizer.json")
-    dialog_guard.check_checkpoint(torch.load(run / ckpt_name, map_location="cpu", weights_only=False), bpe, run / "tokenizer.json")
+    dialog_guard.check_checkpoint(torch.load(run / ckpt_name, map_location="cpu", weights_only=True), bpe, run / "tokenizer.json")
     info = export(run / ckpt_name, out / "model.bin")
     bpe.save(out / "tokenizer.json")
     m = load_quantized(out / "model.bin")
@@ -1019,7 +1063,7 @@ def export_chat(run: Path, data: Path, out: Path, ckpt_name: str = "ckpt.pt", co
     (out / "samples.json").write_text(json.dumps(samples, ensure_ascii=False, indent=1), encoding="utf-8")
     status = json.loads((run / "status.json").read_text()) if (run / "status.json").exists() else {}
     if ckpt_name != "ckpt.pt":  # adım, dışa aktarılan checkpoint'ten
-        ck_step = torch.load(run / ckpt_name, map_location="cpu", weights_only=False).get("step")
+        ck_step = torch.load(run / ckpt_name, map_location="cpu", weights_only=True).get("step")
         status = dict(status, step=ck_step, tokens_seen=None)
     vl = val_loss(m, data, m.config.ctx) if (data / "val.bin").exists() else float("nan")
     persona_ok = "Orion" in cases[0]["greedy_text"]
