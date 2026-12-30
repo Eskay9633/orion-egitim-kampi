@@ -222,6 +222,13 @@ def fetch_ckpt(dst):
 try:
     fetch_ckpt(prev)
     print("ORION: önceki checkpoint indirildi, devam edilecek", flush=True)
+    # 2026-12-30 (O11 ilk denemesi düştü): tokenizer özeti olmayan eski checkpoint'i dialog_guard ancak YANINDAKİ özgün
+    # tokenizer'la kabul eder (yeni sözlüğün ilk parçalarıyla birebir mi diye bakar). Devam sürümündeki tokenizer'ı yanına koy.
+    try:
+        urllib.request.urlretrieve(CKPT_URL.rsplit("/", 1)[0] + "/tokenizer.json", os.path.join(os.path.dirname(prev), "tokenizer.json"))
+        print("ORION: devam noktasının özgün tokenizer'ı indirildi", flush=True)
+    except Exception as e:
+        print("ORION: devam noktasının özgün tokenizer'ı inmedi:", repr(e), flush=True)
 except Exception as e:
     # Devam noktası varken (tokenizer adresi verilmiş) checkpoint inemezse sıfırdan eğitmek beyni bozar: dur.
     if TOK_URL.startswith("http"):
