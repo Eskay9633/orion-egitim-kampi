@@ -64,3 +64,14 @@ def test_lesson_rows_are_own_licensed_and_traceable():
         assert not any(a in r["q"] + r["a"] for a in DIS_YAZAR)
         r2 = dict(r, uretim="orion-simulasyon-r7")
         assert kurgu._sim_satiri(r2)
+
+
+def test_muhatapsiz_soz_none_yazmaz():
+    """Sahneye katılan kişinin sözünde muhatap yok: "None ile konuşuyor" yazılmaz (2026-12-30 kalite kapısı bulgusu)"""
+    t = _town()
+    for s in t["scenes"]:
+        s["acts"][0] = {"who": s["people"][0], "to": None, "act": "sahneye katılıyor", "kind": "Join",
+                        "said": "Ben de buradayım; neyi konuşuyoruz?"}
+    from orion_core.kalite_kapisi import BOZUK
+    metin = " ".join(x for c in range(1, 4) for xs in kitaplik.bolum(t, "ky-carsi-sozu", c)["parts"].values() for x in xs)
+    assert "Ben de buradayım" in metin and not BOZUK.search(metin)

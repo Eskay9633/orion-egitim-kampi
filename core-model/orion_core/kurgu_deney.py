@@ -1220,6 +1220,12 @@ def deney_rows(d: dict, n: int = N_CIFT) -> list[dict]:
     out += saglik_rows(d)
     from .kurgu_deney_hata import hata_rows  # hedefi olan ve hata yapan kasabalılar (2026-12-28)
     out += hata_rows(d)
+    from .kurgu_deney_etki import etki_rows  # G07 birleşik etkiler: iki olay, dört kol, yedi etkileşim (2026-12-30)
+    out += etki_rows(d)
+    from .kurgu_deney_temsil import temsil_rows  # G04 eşdeğer temsil: tek kayıt, dört biçim, aynı cevap (2026-12-30)
+    out += temsil_rows(d)
+    from .kurgu_deney_oncelik import oncelik_rows  # G03 kullanıcı önceliği: kesin şart, öncelik, dayatmama (2026-12-30)
+    out += oncelik_rows(d)
     for fn in URETEN.values():
         k = 0
         for _ in range(n * 6):

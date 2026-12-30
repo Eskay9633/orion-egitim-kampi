@@ -1097,7 +1097,7 @@ def _hazir(rows, bpe):
     return good, size, {**say, "tur_kayip_orani": kayip_orani(say)}
 
 
-KARSI_OLGU = ("damar-karsiolgu", "dunya-dal", "deney-eko-dolayli", "deney-zincir3")
+KARSI_OLGU = ("damar-karsiolgu", "dunya-dal", "deney-eko-dolayli", "deney-zincir3", "deney-etki-")
 
 
 def _zincir_yolu(r):

@@ -13,6 +13,9 @@ def test_ek_okunusa_uyar():
         ["Ağustos'ta", "Ekim'de", "Eylül'de", "Aralık'ta"]
     assert [ek("06:21", "DA"), ek("09:15", "DA"), ek("10:00", "DA"), ek("%10", "(s)I")] == \
         ["06:21'de", "09:15'te", "10:00'da", "%10'u"]
+    # "14.00" noktalı saattir (on dört → te); binlik ayraç hep üç hanedir (15.000 → bin → den)
+    assert [ek("14.00", "DA"), ek("11.00", "DAki"), ek("14.30", "DA"), ek("15.000", "DAn")] == \
+        ["14.00'te", "11.00'deki", "14.30'da", "15.000'den"]
     assert [ek("1.000", "(y)A"), ek(300, "(y)A"), ek("2.000.000", "DA")] == ["1.000'e", "300'e", "2.000.000'da"]
 
 

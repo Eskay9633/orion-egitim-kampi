@@ -22,6 +22,8 @@ def _soz(act: dict) -> str:
     said = (act.get("said") or "").strip().strip("«»\"").replace("«", "").replace("»", "")
     if said and said[-1] not in ".!?":
         said += "."
+    if not act.get("to"):  # sahneye katılan ya da herkese konuşan: muhatap yok ("None ile" yazılmaz)
+        return f"{act['who']} ({act['act']}): {said}"
     return f"{act['who']}, {act['to']} ile konuşuyor ({act['act']}): {said}"
 
 

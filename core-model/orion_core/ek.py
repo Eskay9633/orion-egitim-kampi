@@ -44,8 +44,8 @@ def okunus_son(tok: str) -> str:
         return tok.replace("İ", "i").replace("I", "ı").lower()
     if "," in t:
         return _tam_son(int(t.split(",")[-1]))
-    if ":" in t:
-        saat, dk = t.split(":")[:2]
+    if ":" in t or re.fullmatch(r"\d{1,2}\.\d{2}", t):  # "14.00" saattir (binlik ayraç hep üç hane: "15.000")
+        saat, dk = re.split(r"[:.]", t)[:2]
         return _tam_son(int(dk)) if int(dk) else _tam_son(int(saat))
     return _tam_son(int(t.replace(".", "")))
 
