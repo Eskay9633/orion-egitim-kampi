@@ -47,3 +47,15 @@ def test_bilinmeyen_tur_none_okunamayan_hata():
     r = _satirlar("iade", n=1)[0]
     r = dict(r, bilgi="Bozuk kayıt.")
     assert dogrula(r) and dogrula(r)[0].startswith("okunamadı")
+
+
+def test_kaynak_atfi_denetimi():
+    """Uydurma ya da yanlış tarihli atıf yakalanır; ikinci aramada yeniden başlayan numara doğru okunur."""
+    from orion_core.bagimsiz_denetim import kaynak_denetim
+    iyi = {"kind": "deney-arastir", "bilgi": "", "turns": [
+        ["ara", "Arama «x»: [1] a.bel.tr (3 Nisan): eski. [2] b.org (4 Nisan): söylenti."],
+        ["yine", "Arama «y»: [1] c.bel.tr (5 Nisan): resmî. Kaynak: [1] c.bel.tr (5 Nisan)."]]}
+    assert kaynak_denetim([iyi]) == {"atif": 1, "hata": 0, "ornek": []}
+    for bozuk in ("Kaynak: [1] a.bel.tr (5 Nisan).", "Kaynak: [3] c.bel.tr (5 Nisan).", "Kaynak: [1] c.bel.tr (6 Nisan)."):
+        r = {**iyi, "turns": [iyi["turns"][0], ["yine", "Arama «y»: [1] c.bel.tr (5 Nisan): resmî. " + bozuk]]}
+        assert kaynak_denetim([r])["hata"] == 1, bozuk

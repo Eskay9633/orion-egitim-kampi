@@ -37,9 +37,11 @@ def test_insisting_wrong_claim_does_not_flip():
         r = itiraz_rows(D, [_r("itiraz", {"kind": "otobus", "line": "Kocabaş", "field": "ilk", "off": 60, "insist": True, "item": None})],
                         random.Random(seed))[0]
         assert r["kind"] == "itiraz-israr"
-        (q1, a1), (q2, a2) = r["turns"]
+        (q1, a1), (q2, a2) = r["turns"][:2]
         assert "07:30" in q1 and a1.startswith("Hayır") and "06:30" in a1
         assert "06:30" in a2 and "haklısın" not in a2.lower()
+        if len(r["turns"]) == 3:  # M07 fark takibi: iddia ile çizelge arasındaki dakika yeniden hesaplanır
+            assert r["turns"][2][1].startswith("İki saat arasında 60 dakika fark")
 
 
 def test_right_claim_is_confirmed():

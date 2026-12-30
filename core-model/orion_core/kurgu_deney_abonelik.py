@@ -10,7 +10,9 @@ import random
 
 from .kurgu_deney_alan import satirlar, sinav, yer
 
-KOSUL = ("normal", "korur", "siler", "tavan")
+# Y01 (2026-12-30): "kural_yok" dondurma kuralının devreden hakla ilgili yarısı silinir → Mart kesin söylenmez;
+# "normal_kuralsiz" kontrol ikizi: aynı yarı silinir ama dondurma yok, "normal" ile aynı kullanım → cevap birebir aynı.
+KOSUL = ("normal", "korur", "siler", "tavan", "kural_yok", "normal_kuralsiz")
 AY = ("Ocak", "Şubat", "Mart")
 
 
@@ -32,15 +34,22 @@ def _kur(o, g: random.Random) -> dict:
     w = yer(o, g)
     hak = g.choice([8, 10, 12])
     tavan = g.choice([3, 4, 5])
-    out = {}
+    out, kul_normal = {}, None
     for k in KOSUL:
-        u1 = hak - g.randrange(1, tavan + 1) if k != "tavan" else hak - tavan - g.randrange(2, 4)
-        kul = {"Ocak": u1}
-        dondur = "Şubat" if k in ("korur", "siler") else None
-        if not dondur:
-            kul["Şubat"] = hak + min(hak - u1, tavan) - g.randrange(1, tavan + 1)
+        dondur = "Şubat" if k in ("korur", "siler", "kural_yok") else None
+        if k == "normal_kuralsiz":
+            kul = dict(kul_normal)
+        else:
+            u1 = hak - g.randrange(1, tavan + 1) if k != "tavan" else hak - tavan - g.randrange(2, 4)
+            kul = {"Ocak": u1}
+            if not dondur:
+                kul["Şubat"] = hak + min(hak - u1, tavan) - g.randrange(1, tavan + 1)
+        if k == "normal":
+            kul_normal = dict(kul)
+        u1 = kul["Ocak"]
         korur = k != "siler"
-        kural = ("dondurulan ayda yeni hak doğmaz, devreden hak korunur" if korur else
+        kural = ("dondurulan ayda yeni hak doğmaz" if k in ("kural_yok", "normal_kuralsiz") else
+                 "dondurulan ayda yeni hak doğmaz, devreden hak korunur" if korur else
                  "dondurulan ayda yeni hak doğmaz, devreden hak silinir")
         dz = "Şubat dondurulmuş" if dondur else f"Şubat'ta {kul['Şubat']} ders kullanılmış"
         b = (f"{w}. Spor salonu üyeliği: her ay {hak} ders; kullanılmayan hak sonraki aya en çok {tavan} geçer; {kural}. "
@@ -63,6 +72,12 @@ def _konusma(hak, tavan, kul, dondur, korur, k) -> list[tuple[str, str]]:
                   f"Kural en çok {tavan} hak geçiyor diyor; {kalan} hakkın {kalan - tavan} tanesi bu yüzden düştü."))
         return t
     mdv, mtop = s["Mart"]
+    if k == "kural_yok":
+        t.append(("Şubat'ı dondurdum. Mart'ta kaç dersim var?",
+                  f"Kesin söyleyemem: kural, dondurmada devreden hakkın korunup korunmadığını yazmıyor. Korunursa "
+                  f"{hak} + {dv} = {hak + dv} ders, silinirse {hak} ders. Salona sormak gerekir."))
+        t.append(("Şubat'ta kaç ders hakkım vardı?", "Hiç: dondurulan ayda ders kullanılamaz, yeni hak da doğmaz."))
+        return t
     if dondur:
         t.append(("Şubat'ı dondurdum. Mart'ta kaç dersim var?",
                   (f"{hak} yeni hak + Ocak'tan korunan {mdv} = {mtop} ders. Şubat'ta yeni hak doğmadı ama devreden hak "

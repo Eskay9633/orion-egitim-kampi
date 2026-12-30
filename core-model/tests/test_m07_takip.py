@@ -37,3 +37,30 @@ def test_zoe_yarin_turu_takvimden():
     busy = {"0": [{"hm": "19:00", "what": "doktor"}], "1": [{"hm": "19:00", "what": "toplantı"}]}
     assert Z.availability("Yarın", "19:00", busy["1"]).startswith("Yarın 19:00 gibi doluyum")
     assert Z.availability("Yarın", "12:00", busy["1"]) == "Yarın 12:00 gibi uygunum."
+
+
+def test_itiraz_ve_kutuphane_takip_bagimsiz():
+    """Yeni takip turları Bilgi'den bağımsız yeniden hesaplanır (üretici çağrılmaz)."""
+    import random as _r
+    from orion_core import kurgu_yasam as Y
+    from orion_core.kurgu_yasam import date_of
+    ay = {a: i for i, a in enumerate(["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül",
+                                      "Ekim", "Kasım", "Aralık"], 1)}
+    gordu = 0
+    for day in range(30, 330, 3):
+        for due in (day - 3, day, day + 2, day + 6):
+            v = {"op": "iade", "due": due, "title": "Eski Köprü"}
+            for r in Y.kutuphane_rows({}, [{"v": v, "day": day}], _r.Random(day)):
+                if len(r["turns"]) < 2:
+                    continue
+                gordu += 1
+                q, a = r["turns"][1]
+                x = int(q.split()[0])
+                assert a.startswith(date_of(day + x) + " olur")
+                if day + x > due:
+                    assert a.endswith(f"{day + x - due} gün gecikir.") or "gecikir" in a
+                elif day + x == due:
+                    assert "gecikme olmaz" in a
+                else:
+                    assert "erken" in a
+    assert gordu > 100

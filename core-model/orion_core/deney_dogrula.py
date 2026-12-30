@@ -97,7 +97,9 @@ def toplanti(r: dict) -> list[str]:
         if "Çekimserler de sayılıyor" in q and not a.startswith("Yeter sayıya sayılıyor" if "çekimser buna sayılır" in b else "Hayır"):
             e.append("takip: çekimser")
         m = re.match(r"(\w+) ve (\w+) erken çıkmamış", q)
-        if m and not a.startswith("Çıktılar ama" if all(cikis.get(x, 0) > oy for x in m.groups()) else "Evet"):
+        # yazım gürültüsü adı küçük harfe çevirebilir: Türkçe büyütmeyle eşle
+        ck = {_tr_kucuk(k): v for k, v in cikis.items()}
+        if m and not a.startswith("Çıktılar ama" if all(ck.get(_tr_kucuk(x), 0) > oy for x in m.groups()) else "Evet"):
             e.append("takip: çıkış saati")
     return e
 
@@ -198,6 +200,12 @@ def abonelik(r: dict) -> list[str]:
     e = []
     if f"{d1} hak devretti" not in t[0][1] and f"{d1} hakkın hepsi devretti" not in t[0][1]:
         e.append("Ocak devri")
+    if "Şubat dondurulmuş" in b and "devreden hak" not in b:
+        # Y01: kural yarım → iki dal, kesin hüküm yok
+        if not (t[1][1].startswith("Kesin söyleyemem") and f"= {hak + d1} ders" in t[1][1]
+                and f"silinirse {hak} ders" in t[1][1]):
+            e.append("kural yok: Mart")
+        return e + _islem(r)
     if "Şubat dondurulmuş" in b:
         hedef = f"{hak + (d1 if 'hak korunur' in b else 0)} ders"
     else:
@@ -346,6 +354,16 @@ def belge(r: dict) -> list[str]:
     uz = int(re.search(r"için (\d+) Mart'a uzatıldı", b).group(1))
     bugun = int(re.search(r"Bugün (\d+) Mart", b).group(1))
     ogr = b.rstrip(".").endswith("öğrenci")
+    grup_var = bool(re.search(r"Mart\. \w+ (öğrenci|çalışan)\.$", b))
+    if not grup_var and "yalnız öğrenciler" in b and "geri alındı" not in b:
+        # Y01: kritik kanıt (kişinin grubu) yok → iki dal birlikte söylenir, kesin hüküm yok
+        _h(taban, uz, bugun)
+        e = []
+        if not (t[0][1].startswith("Kesin söyleyemem") and f"Öğrenciyse {uz} Mart, değilse {taban} Mart" in t[0][1]):
+            e.append("grup yok: son gün")
+        if not t[1][1].startswith("Öğrenciyse evet" if bugun <= uz else "Hayır"):
+            e.append("grup yok: başvuru")
+        return e
     sg = taban if "geri alındı" in b else (uz if ("herkes için" in b or ogr) else taban)
     _h(sg - bugun, bugun - sg)
     e = []
@@ -410,6 +428,10 @@ def altyazi(r: dict) -> list[str]:
 DOGRULA = {"toplanti": toplanti, "erisim": erisim, "iade": iade, "ariza": ariza, "bakim": bakim, "emanet": emanet,
            "abonelik": abonelik, "vardiya": vardiya, "bina": bina, "gozlem": gozlem, "dil": dil, "belge": belge,
            "afis": afis, "altyazi": altyazi}
+
+
+def _tr_kucuk(x: str) -> str:
+    return x.replace("I", "ı").replace("İ", "i").lower()
 
 
 def dogrula(r: dict) -> list[str] | None:

@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import random
 
+from .ek import ek
 from .kurgu_deney_alan import adlar, satirlar, sinav, yer
 
 KURS = ("seramik", "bilgisayar", "dikiş", "arıcılık", "fotoğraf")
-KOSUL = ("ogrenci", "calisan", "herkes", "geri_alindi")
+# Y01 (2026-12-30): kritik kanıt kaldırma ikizi. "grup_yok": uzatma yalnız öğrencilere, kişinin grubu yazmıyor → kesin söylenmez;
+# "herkes_grupsuz" kontrol ikizi: aynı cümle silinir ama uzatma herkese olduğu için cevap değişmez.
+KOSUL = ("ogrenci", "calisan", "herkes", "geri_alindi", "grup_yok", "herkes_grupsuz")
 
 
 def son_gun(taban: int, notlar: list[tuple[str, int | None]], grup: str) -> int:
@@ -34,20 +37,30 @@ def _kur(o, g: random.Random) -> dict:
     bugun = g.randrange(taban + 1, uz)
     out = {}
     for k in KOSUL:
-        grup = "çalışan" if k == "calisan" else "öğrenci"
-        notlar = [("herkes" if k == "herkes" else "öğrenci", uz)]
+        grup = "çalışan" if k == "calisan" else (None if k in ("grup_yok", "herkes_grupsuz") else "öğrenci")
+        hepsi = k in ("herkes", "herkes_grupsuz")
+        notlar = [("herkes" if hepsi else "öğrenci", uz)]
         if k == "geri_alindi":
             notlar.append(("öğrenci", None))
-        ntxt = (f"Değişiklik: son gün {'herkes' if k == 'herkes' else 'yalnız öğrenciler'} için {uz} Mart'a uzatıldı."
+        ntxt = (f"Değişiklik: son gün {'herkes' if hepsi else 'yalnız öğrenciler'} için {uz} Mart'a uzatıldı."
                 + (" Sonraki not: bu uzatma geri alındı." if k == "geri_alindi" else ""))
-        b = (f"{w}. {kurs.capitalize()} kursu duyurusu: başvuru son günü {taban} Mart. {ntxt} Bugün {bugun} Mart. "
-             f"{a} {grup}.")
+        b = (f"{w}. {kurs.capitalize()} kursu duyurusu: başvuru son günü {taban} Mart. {ntxt} Bugün {bugun} Mart."
+             + (f" {a} {grup}." if grup else ""))
         out[k] = (b, _konusma(a, grup, taban, notlar, bugun))
     return out
 
 
 def _konusma(a, grup, taban, notlar, bugun) -> list[tuple[str, str]]:
-    sg = son_gun(taban, notlar, grup)
+    if grup is None and notlar[0][0] != "herkes":
+        uz = notlar[0][1]
+        gen = ek(a, "(n)In")
+        return [(f"{a} için son gün ne?",
+                 f"Kesin söyleyemem: uzatma yalnız öğrenciler için, kayıtta {gen} öğrenci olup olmadığı yazmıyor. "
+                 f"Öğrenciyse {uz} Mart, değilse {taban} Mart."),
+                ("Bugün başvurabilir mi?",
+                 f"Öğrenciyse evet, {uz} Mart'a kadar süresi var; değilse hayır, {taban} Mart geçti. Önce {ek(a, '(y)A')} "
+                 "öğrenci olup olmadığını sormak gerekir.")]
+    sg = son_gun(taban, notlar, grup or "öğrenci")
     t = [(f"{a} için son gün ne?",
           f"{sg} Mart. " + ("Uzatma yalnız öğrenciler için; " + a + " çalışan olduğu için eski tarih geçerli."
                             if sg == taban and grup == "çalışan" else

@@ -260,6 +260,29 @@ def satir_dogrula(rows: list[dict], ornek: int = 3) -> dict:
     return out
 
 
+_ATIF = re.compile(r"Kaynak: \[(\d+)\] (\S+) \(([^)]+)\)")
+
+
+def kaynak_denetim(rows: list[dict], ornek: int = 3) -> dict:
+    """Kaynak atfı (4. adım, 2026-12-30): cevaptaki "Kaynak: [n] site (tarih)" o ana kadar görülen son [n] sonucuyla aynı site
+    ve tarihi taşımalı (ikinci aramada numaralar yeniden başlar). Görülmemiş kaynak = uydurma atıf. Yalnız rapor."""
+    out = {"atif": 0, "hata": 0, "ornek": []}
+    for r in rows:
+        seen = r.get("bilgi") or ""
+        for q, a in r.get("turns") or []:
+            seen += " " + q
+            for m in _ATIF.finditer(a):
+                n, site, tarih = m.groups()
+                out["atif"] += 1
+                bl = re.findall(r"\[" + n + r"\] (\S+) \(([^)]+)\):", seen + " " + a[:m.start()])
+                if not (bl and bl[-1] == (site, tarih)):
+                    out["hata"] += 1
+                    if len(out["ornek"]) < ornek:
+                        out["ornek"].append({"kind": r["kind"], "atif": m.group(0)})
+            seen += " " + a
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Bağımsız denetim (M08)")
     ap.add_argument("set", nargs="?", help="seçilmiş kurgu seti (.jsonl[.gz])")
@@ -272,6 +295,7 @@ def main() -> None:
             rows = [json.loads(x) for x in f if x.strip()]
         rapor["ayni_gorunur"] = ayni_gorunur(rows)
         rapor["satir_dogrula"] = satir_dogrula(rows)
+        rapor["kaynak"] = kaynak_denetim(rows)
         rapor["satir"] = len(rows)
     if a.rapor:
         with open(a.rapor, "w", encoding="utf-8") as f:
@@ -287,6 +311,9 @@ def main() -> None:
         for k, v in sd.items():
             if v["hata"]:
                 print(f"    {k}: {v['hata']}/{v['n']} {v['ornek'][:1]}")
+    kd = rapor.get("kaynak")
+    if kd:
+        print(f"  kaynak atfı: {kd['atif']} atıf, {kd['hata']} görülmemiş" + (f" {kd['ornek'][:1]}" if kd["hata"] else ""))
     for k, v in list(rapor.get("ayni_gorunur", {}).items())[:15]:
         print(f"  {k}: {v['sayi']}")
     sys.exit(0)

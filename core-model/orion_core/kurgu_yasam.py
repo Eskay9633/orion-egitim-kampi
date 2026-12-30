@@ -227,6 +227,16 @@ def itiraz_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
             tr, cl = f"{e['item']} {real} TL", f"{claim} TL"
         ctx = fact_line(d, f)
         right = str(claim) == str(real)
+        # M07 (2026-12-30): yanlış iddiada yarısında "aradaki fark" takibi; fark Bilgi'deki değerle iddiadan hesaplanır
+        fark = None
+        if not right and random.Random(f"{ctx}|{q}|fark").random() < 0.5:
+            if kind == "otobus":
+                dk = abs(_m(real) - _m(claim))
+                fark = ("Kaç dakika şaşmışım?", f"İki saat arasında {dk} dakika fark görünüyor: çizelgede sefer {real}, sen ise {claim} söylemiştin.")
+            elif kind == "hava":
+                fark = ("Kaç derece yanılmışım?", f"Arada {abs(real - claim)} derece var: en yüksek {real}, sen ise {claim} demiştin.")
+            else:
+                fark = ("Aradaki fark ne kadar?", f"Kilo başına {abs(real - claim)} lira fark var: {real} TL, sen ise {claim} TL demiştin.")
         if right:
             turns = [(q, f"Evet, doğru: {tr}.")]
             kindn = "itiraz-dogru"
@@ -243,7 +253,8 @@ def itiraz_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
                                           f"Seni kırmak istemem ama bilgide {tr} yazıyor. Yanlış bilgiyle yola çıkmanı "
                                           "istemem; istersen duyuruya birlikte bakalım."])))
                 kindn = "itiraz-israr"
-        out.append(_row(ctx, turns, kindn))
+        # takip turu süzgece takılırsa satır kaybolmaz, takipsiz kalır
+        out.append((fark and _row(ctx, turns + [fark], kindn)) or _row(ctx, turns, kindn))
     return [x for x in out if x]
 
 
@@ -577,7 +588,17 @@ def kutuphane_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
                 a = "Bugün son gün; bugün götürürsen gecikme olmaz."
             else:
                 a = f"Gecikme yok: son gün {date_of(due)}, bugün {date_of(day)}; {day_span(day, due)} var."
-            out.append(_row(ctx, [(q, a)], "kutuphane-iade"))
+            turns = [(q, a)]
+            g = random.Random(f"{ctx}|iade")
+            if g.random() < 0.5:
+                # M07 (2026-12-30): götürme günü kaydırılır, gecikme son günden yeniden hesaplanır
+                x = g.randrange(1, 9)
+                gun = day + x
+                turns.append((f"{x} gün sonra götürürsem?",
+                              f"{date_of(gun)} olur; son gün {date_of(due)}, " +
+                              (f"{day_span(due, gun)} gecikir." if gun > due else
+                               "tam son gün, gecikme olmaz." if gun == due else f"yine {day_span(gun, due)} erken.")))
+            out.append(_row(ctx, turns, "kutuphane-iade") or _row(ctx, turns[:1], "kutuphane-iade"))
         elif v["op"] == "varmi":
             hit = next((b for b in v["books"] if b["title"] == v["title"]), None)
             ctx = f"Kütüphane katalog araması '{v['title']}': " + (f"{_book(hit)}." if hit else "kayıt yok.")
@@ -608,7 +629,17 @@ def kutuphane_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
             else:
                 a = (f"Şu an rafta sevdiğin türlerden ({', '.join(likes)}) okumadığın bir kitap görünmüyor. Farklı bir tür "
                      "denemek istersen raftakilerden birini seçebilirsin; ya da birkaç gün sonra yeniden bakalım.")
-            out.append(_row(ctx, [(q, a)], "kutuphane-oner"))
+            turns = [(q, a)]
+            if rec and random.Random(f"{ctx}|baska").random() < 0.5:
+                # M07: ikinci öneri raftan, aynı süzgeçle (sevilen tür, rafta, okunmamış, önerilen dışında)
+                diger = [b for b in show if b is not rec and b["free"] and b["genre"] in likes and b["title"] not in read]
+                if diger:
+                    a2 = f"Var: {diger[0]['title']} ({diger[0]['author']}, {diger[0]['genre']}) da sevdiğin türden ve rafta."
+                else:
+                    a2 = ("Rafta sevdiğin türden başka okumadığın kitap yok; öbürleri "
+                          + ", ".join(sorted({b['genre'] for b in show if b is not rec})) + ".")
+                turns.append(("Başka ne var?", a2))
+            out.append(_row(ctx, turns, "kutuphane-oner") or _row(ctx, turns[:1], "kutuphane-oner"))
     return [x for x in out if x]
 
 

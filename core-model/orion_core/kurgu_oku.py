@@ -125,7 +125,7 @@ def _kutuphane(r: dict, g: random.Random) -> dict | None:
     q1 = g.choice(["Son iade günü ne, bugün ayın kaçı?", "Önce tarihleri oku: son gün ve bugün?"])
     a1 = f"Son iade günü {m.group(1)}, bugün {m.group(2)}."
     # 2026-12-08: Oturum 2'de tarihi doğru okuyup farkı yanlış verdi ("13 gün" yerine 7): farkı ay ay göster
-    a2 = r["turns"][-1][1] if "turns" in r else r["a"]
+    a2 = r["turns"][0][1] if "turns" in r else r["a"]  # ilk tur: ikinci tur takip (M07)
     n = re.search(r"(\d+) gün var|(\d+) gün gecikmiş", a2)
     if n:
         due, today = _dm(DM.match(m.group(1))), _dm(DM.match(m.group(2)))
@@ -138,7 +138,7 @@ def _kutuphane(r: dict, g: random.Random) -> dict | None:
 
 def _kutuphane_oner(r: dict, g: random.Random) -> dict | None:
     m = re.search(r"Sevdiği türler: (.+?)\. ", r["bilgi"])
-    a2 = r["turns"][-1][1] if "turns" in r else r["a"]
+    a2 = r["turns"][0][1] if "turns" in r else r["a"]  # ilk tur: ikinci tur takip (M07)
     rec = re.search(r"Sevdiğin türden (.+?) \((.+?), (.+?)\) rafta", a2)
     if not m or not rec:
         return None

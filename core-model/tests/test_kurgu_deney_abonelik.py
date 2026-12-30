@@ -17,6 +17,10 @@ def test_bagimsiz_devir():
             u1 = int(re.search(r"Ocak'ta (\d+) ders", b).group(1))
             d1 = min(hak - u1, tav)
             assert f"{d1} hak devretti" in r["turns"][0][1] or f"{d1} hakkın hepsi devretti" in r["turns"][0][1]
+            if "Şubat dondurulmuş" in b and "devreden hak" not in b:  # Y01: kural yarım
+                assert r["turns"][1][1].startswith("Kesin söyleyemem")
+                assert f"= {hak + d1} ders" in r["turns"][1][1] and f"silinirse {hak} ders" in r["turns"][1][1]
+                continue
             if "Şubat dondurulmuş" in b:
                 mart = hak + (d1 if "hak korunur" in b else 0)
             else:
@@ -28,5 +32,15 @@ def test_bagimsiz_devir():
             assert f"{mart} ders" in r["turns"][1][1]
 
 
+def test_kanit_kaldirma_ikizleri():
+    """Y01: dondurulan dünyada kural yarısı silinince hüküm belirsizleşir; dondurma yoksa aynı silme cevabı değiştirmez."""
+    o = Ortam({"seed": 2, "people": []}, False, random.Random(9))
+    for _ in range(40):
+        rows = {r["deney"]: r for r in ikiz(o, "abonelik", m._kur)}
+        assert rows["abonelik/kural_yok"]["turns"][1][1].startswith("Kesin söyleyemem")
+        assert rows["abonelik/normal_kuralsiz"]["turns"] == rows["abonelik/normal"]["turns"]
+        assert rows["abonelik/normal_kuralsiz"]["bilgi"] != rows["abonelik/normal"]["bilgi"]
+
+
 def test_satir_sinav():
-    assert len(m.abonelik_rows({"seed": 3, "people": []}, 2)) == 8 and m.abonelik_sinavi(2)
+    assert len(m.abonelik_rows({"seed": 3, "people": []}, 2)) == 12 and m.abonelik_sinavi(2)
