@@ -99,7 +99,7 @@ def test_diger_kaynak_eski_davranis(tmp_path, monkeypatch):
     expected = dialogs.format_dialog(*pair)
     assert texts == [knowledge_line(bilgi) + "\n" + expected, "\n".join([expected]*120)]
     assert levels == [chat.zorluk(r) for r in rows[:2]]
-    assert st == {"ceviri_cift": 2, "kaynaklar": {"yerel-deneme": 2}, "dosya": str(path),
+    assert st == {"ceviri_cift": 2, "kaynaklar": {"yerel-deneme": 2}, "dosya": str(path), "sim_paket": False,
                   "atilan": {"suzgec_ya_da_sinav": 1, "egitim_izni_yok": 1, "lisans": 1}}
 
 

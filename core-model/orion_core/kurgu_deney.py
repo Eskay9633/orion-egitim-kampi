@@ -1226,6 +1226,8 @@ def deney_rows(d: dict, n: int = N_CIFT) -> list[dict]:
     out += temsil_rows(d)
     from .kurgu_deney_oncelik import oncelik_rows  # G03 kullanıcı önceliği: kesin şart, öncelik, dayatmama (2026-12-30)
     out += oncelik_rows(d)
+    from .kurgu_deney_donus import donus_rows  # G01 geri besleme: iki pazar, fiyat → tercih → stok → fiyat (2026-12-30)
+    out += donus_rows(d)
     for fn in URETEN.values():
         k = 0
         for _ in range(n * 6):
