@@ -1234,6 +1234,18 @@ def deney_rows(d: dict, n: int = N_CIFT) -> list[dict]:
     out += olcum_rows(d)
     from .kurgu_deney_olasilik import olasilik_rows  # G06 olasılıklı dünya: dağılım önce, gerçekleşme bağımsız (2026-12-30)
     out += olasilik_rows(d)
+    from .kurgu_deney_sira import sira_rows  # M01 sırası bozulmuş mesajlar: geçerli durum sürüm numarasından (2026-12-30)
+    out += sira_rows(d)
+    from .kurgu_deney_ortak import ortak_rows  # M02 habersiz kararlar, ortak kaynak; kural yoksa kazanan yok (2026-12-30)
+    out += ortak_rows(d)
+    from .kurgu_deney_takip import takip_rows  # M03 yarım takip soruları: hangi alan değişti, hangisi kaldı (2026-12-30)
+    out += takip_rows(d)
+    from .kurgu_deney_nesne import nesne_rows  # M04 iç içe nesneler, son kesin bilgi ve belirsizlik (2026-12-30)
+    out += nesne_rows(d)
+    from .kurgu_deney_arama import arama_rows  # M05 eksik arama sonucu: bakmadım / yok / kapalı / açılmadı (2026-12-30)
+    out += arama_rows(d)
+    from .kurgu_deney_bilinen import bilinen_rows  # M06 geçmişteki gerçek / o an bilinen (2026-12-30)
+    out += bilinen_rows(d)
     for fn in URETEN.values():
         k = 0
         for _ in range(n * 6):

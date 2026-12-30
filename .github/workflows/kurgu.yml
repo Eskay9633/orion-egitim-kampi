@@ -163,6 +163,12 @@ jobs:
         working-directory: core-model
         run: python -m orion_core.kalite_kapisi ../kurgu-out/kurgu.jsonl.gz --havuz ../parcalar/havuz/*.jsonl.gz --rapor ../kurgu-out/kalite.json | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
+      # 2026-12-30 (ETKİN DEVİR M08): bağımsız denetim yalnız RAPOR verir, yayını durdurmaz. Küçük dünyalarda motor kuralı
+      # ayrı hesapla taranır; aynı görünür metinde anlamca farklı cevap sayılır. Rapor bagimsiz.json'da.
+      - name: Bağımsız denetim (rapor)
+        working-directory: core-model
+        run: python -m orion_core.bagimsiz_denetim ../kurgu-out/kurgu.jsonl.gz --rapor ../kurgu-out/bagimsiz.json | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
       - name: Sınama özeti (push)
         if: github.event_name == 'push'
         run: |
@@ -177,7 +183,7 @@ jobs:
           NOTES="Kurgu kasaba diyalogları (sahne, kişi, ilişki, mahalle, olay; pazar/matematik, adliye/kural-çelişki, çok turlu bağlam, okul+kütüphane dersleri — kasabanın kendi kitaplığı: kurmaca yazarlar, bölüm metni kasabanın olay kaydından, lisans orion-kendi; proje ekipleri/yönetim, kasaba borsası — kurgu coin, yatırım tavsiyesi değildir; Kasaba 2.0: okul+bilgi yarışması, Kasaba TV, gazete arşivi, bölgeler ve turist rehberi, postane/sipariş; 2026-12-04 İlçe: merkez + 5 kasaba, otobüs, göç, nüfus, meclis bütçesi, ilçe pazarı, gazete, nöbetçi eczane). Bu koşu (çalıştırma ${{ github.run_number }}): ${OZET}. Kaynak: Orion kasaba simülasyonu (sahibin kendi projesi, lisans orion-kendi; kişisel veri yok; Orion adı kasabada Arin olarak değiştirildi)."
           gh release view diyalog-kurgu >/dev/null 2>&1 || gh release create diyalog-kurgu --prerelease --title "Diyalog: kurgu kasaba" --notes "$NOTES"
           gh release edit diyalog-kurgu --notes "$NOTES"
-          gh release upload diyalog-kurgu kurgu-out/kurgu.jsonl.gz kurgu-out/kurgu.json kurgu-out/kalite.json --clobber
+          gh release upload diyalog-kurgu kurgu-out/kurgu.jsonl.gz kurgu-out/kurgu.json kurgu-out/kalite.json kurgu-out/bagimsiz.json --clobber
           NOTES3="Uzun koşu havuzu (eğitime kendiliğinden girmez): son koşunun bütün ilçelerinden pay kurallarıyla seçilmiş soru-cevap parçaları (ilçe başına en çok 9000) ve ham ilçe kayıtları. ${OZET}. Lisans orion-kendi, kişisel veri yok."
           gh release view kurgu-havuz >/dev/null 2>&1 || gh release create kurgu-havuz --prerelease --title "Kurgu: uzun koşu havuzu" --notes "$NOTES3"
           gh release edit kurgu-havuz --notes "$NOTES3"
