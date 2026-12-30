@@ -1246,6 +1246,16 @@ def deney_rows(d: dict, n: int = N_CIFT) -> list[dict]:
     out += arama_rows(d)
     from .kurgu_deney_bilinen import bilinen_rows  # M06 geçmişteki gerçek / o an bilinen (2026-12-30)
     out += bilinen_rows(d)
+    from .kurgu_deney_dosya import dosya_rows  # İ12 çok cihazlı dosya: üç yollu birleştirme, gerçek çakışma (2026-12-30)
+    out += dosya_rows(d)
+    from .kurgu_deney_seyahat import seyahat_rows  # İ01 seyahat: iki bacak, aktarma, dolu sefer, bilet hakkı (2026-12-30)
+    out += seyahat_rows(d)
+    from .kurgu_deney_odeme import odeme_rows  # İ15 bekleyen ödeme: ayrılan, kesin, serbest, gelmemiş iade (2026-12-30)
+    out += odeme_rows(d)
+    from .kurgu_deney_basvuru import basvuru_rows  # İ04 başvuru: bekleme sırası, eksik/geçici belge, ek kontenjan (2026-12-30)
+    out += basvuru_rows(d)
+    from .kurgu_deney_tasarim import tasarim_rows  # İ17 deney tasarımı: karıştırıcı kişi, çapraz düzen, sınır (2026-12-30)
+    out += tasarim_rows(d)
     for fn in URETEN.values():
         k = 0
         for _ in range(n * 6):

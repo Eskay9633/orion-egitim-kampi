@@ -248,9 +248,14 @@ def pazar_rows(d: dict, rng: random.Random, n: int = 15) -> list[dict]:
     ps = [x for x in d["log"] if x["type"] == "pazar"]
     center = next(t for t in d["towns"] if t["center"])
     per = {"kg": "kilosu", "adet": "tanesi", "litre": "litresi", "paket": "paketi"}
+    # en ucuz fiyatı ilçe boyunca hiç değişmeyen ürün (yumurta 4 TL gibi) "en ucuz" sorusuna girmez: cevap ezberlenirdi
+    # (2026-12-30, uzun koşu kalite kapısı: "Yumurta en ucuz nerede?" 65 satırda hep 4)
+    dip = {}
+    for x in ps:
+        dip.setdefault(x["item"], set()).add(min(y["price"] for y in x["prices"]))
     for p in rng.sample(ps, min(n, len(ps))):
         price_line = f"{p['day']}. gün pazarında {p['item']} {per.get(p['unit'], 'birimi')}: " + ", ".join(f"{x['town']} {x['price']} TL" for x in p["prices"]) + "."
-        if rng.random() < 0.5:
+        if rng.random() < 0.5 and len(dip[p["item"]]) > 1:
             lo = min(x["price"] for x in p["prices"])
             cheap = [x["town"] for x in p["prices"] if x["price"] == lo]
             out.append(_row(price_line, f"{p['item'].capitalize()} en ucuz nerede?", f"{' ve '.join(cheap)}: {lo} TL.", "ilce-pazar"))

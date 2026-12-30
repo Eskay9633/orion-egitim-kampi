@@ -221,7 +221,22 @@ def _takip() -> list[str]:
     return hata
 
 
-KUCUK = {"nesne": _nesne, "bilinen": _bilinen, "sira": _sira, "arama": _arama, "ortak": _ortak, "takip": _takip}
+def _dosya() -> list[str]:
+    """İ12: tek alanda başlangıç/telefon/bilgisayar için yok, d1, d2 değerlerinin bütün birleşimleri. Bağımsız kural:
+    değişmeyen taraf değişene uyar; ikisi aynı değere geldiyse çakışma yok; ikisi farklı değiştiyse çakışma"""
+    from .kurgu_deney_dosya import birlestir
+    hata, deg = [], (None, "d1", "d2")
+    for t, x, y in itertools.product(deg, repeat=3):
+        son, cak = birlestir({} if t is None else {"k": t}, {} if x is None else {"k": x}, {} if y is None else {"k": y})
+        degisti_a, degisti_b = x != t, y != t
+        beklenen_cak = degisti_a and degisti_b and x != y
+        beklenen = None if beklenen_cak else (x if degisti_a else y)
+        if (cak == ["k"]) != beklenen_cak or (not beklenen_cak and son.get("k") != beklenen):
+            hata.append(f"dosya: taban {t} tel {x} pc {y}: motor {son}/{cak}")
+    return hata
+
+
+KUCUK = {"dosya": _dosya, "nesne": _nesne, "bilinen": _bilinen, "sira": _sira, "arama": _arama, "ortak": _ortak, "takip": _takip}
 
 
 def kucuk_dunyalar() -> dict[str, list[str]]:
