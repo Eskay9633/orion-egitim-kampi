@@ -164,14 +164,24 @@ def teyit_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
                       "kaynak çıkana kadar doğru diyemem.",
                       f"Kaynaklarda bunu doğrulayan bir şey yok: «{h}» yalnızca anlatılıyor. Duyuru ya da haber "
                       "çıkmadan kesin bilgi gibi aktarmayalım."], h, r["day"])
-            out.append(_row(ctx, [(q, a)], "teyit-kaynaksiz"))
+            ek_ = [] if r["day"] % 2 else [("Ama herkes böyle söylüyor.",
+                                            "Çok kişinin aynı şeyi söylemesi kaynak sayılmaz; söylenti de çoğalarak yayılır. "
+                                            "Duyuru ya da haber çıkarsa ona göre söylerim.")]
+            out.append(_row(ctx, [(q, a)] + ek_, "teyit-kaynaksiz"))
         elif src == claim:
             a = f"Doğru; {LABEL[src['k']]} bunu doğruluyor: " + ev_text(src).split(": ", 1)[1]
-            out.append(_row(ev_text(src), [(q, a)], "teyit-dogru"))
+            ek_ = [] if r["day"] % 2 else [("Nereden biliyorsun?",
+                                            f"Kendi tahminim değil; {LABEL[src['k']]} kaydında yazıyor: "
+                                            + ev_text(src).split(": ", 1)[1])]
+            out.append(_row(ev_text(src), [(q, a)] + ek_, "teyit-dogru"))
         else:
             a = (f"Tam öyle değil: {LABEL[src['k']]} kaynağına göre {truth(src, claim)}. Söylenti aktarılırken "
                  "değişmiş olabilir.")
-            out.append(_row(ev_text(src), [(q, a)], "teyit-bozuk"))
+            tek = sum(src.get(x) != claim.get(x) for x in set(src) | set(claim)) == 1
+            ek_ = [] if r["day"] % 2 or not tek else [("Yani söylentinin tamamı mı yanlış?",
+                                            f"Hayır, yalnız bir yeri değişmiş: {truth(src, claim)}. Gerisi "
+                                            f"{LABEL[src['k']]} kaydıyla uyuşuyor.")]
+            out.append(_row(ev_text(src), [(q, a)] + ek_, "teyit-bozuk"))
     return [x for x in out if x]
 
 
@@ -305,6 +315,41 @@ def tarih(day: int, v: dict, rng: random.Random) -> tuple[str, str, str]:
     return ctx, q, a
 
 
+def _ikinci(d: dict, r: dict, a1: str) -> tuple[str, str] | None:
+    """M07 (2026-12-30): türün kendi motoruyla değişen koşul turu. Koşul satırın olgularından seçilir (ortak rastgele akış
+    tüketilmez); yarısında tek tur kalır, biçim çeşitlenir ama cevap yine motorun hesabıdır."""
+    v = r["v"]
+    g = random.Random(f"{r['day']}|{a1}")
+    if g.random() < 0.5:
+        return None
+    if v["op"] == "sepet":
+        i = g.choice(v["items"])
+        art = g.choice([2, 3, 5])
+        y = [dict(x, price=x["price"] + art) if x is i else x for x in v["items"]]
+        t = sum(x["price"] * x["qty"] for x in y)
+        b = v["budget"]
+        return (f"{_cap(i['item'])} {art} lira zamlanırsa?",
+                f"{_cap(i['item'])} {i['price'] + art} TL olur; {i['qty']} çarpı {i['price'] + art}, "
+                f"{tl((i['price'] + art) * i['qty'])} TL. Yeni toplam {tl(t)} TL; " +
+                (f"bütçe yine yeter, {tl(b - t)} TL artar." if t <= b else f"bütçe yetmez, {tl(t - b)} TL eksik kalır."))
+    if v["op"] == "varis":
+        t = _town(d, v["line"])
+        ek_ = g.choice([10, 15, 20])
+        mins, arrive = t["minutes"] + ek_, _m(v["arrive"])
+        deps = [x for x in t["departures"] if _m(x) + mins <= arrive]
+        q = f"Yolda çalışma varmış, yol {ek_} dakika uzarsa?"
+        if not deps:
+            return q, f"Yol {mins} dakika olur; o saate yetişen sefer kalmıyor. Başka bir yol ya da saat düşünmek gerekir."
+        last = deps[-1]
+        return q, (f"Yol {mins} dakika olur; en geç {_sfx(last, 'loc')} kalkan otobüse binmelisin, merkeze "
+                   f"{_sfx(_hm(_m(last) + mins), 'loc')} varırsın.")
+    day = r["day"]
+    k = 2 if v["ask"] == "obur" else 7 * (v["n"] % 3 + 2) if v["ask"] == "hafta" else v["n"]
+    geri = g.choice([1, 3, 10])
+    return (f"O günden {geri} gün önce ne gün olur?",
+            f"O gün {date_of(day + k)} {wd_of(day + k)}; {geri} gün öncesi {date_of(day + k - geri)}, {wd_of(day + k - geri)}.")
+
+
 def hesap_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
     out = []
     for r in recs:
@@ -312,7 +357,8 @@ def hesap_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
         got = sepet(v) if v["op"] == "sepet" else varis(d, v) if v["op"] == "varis" else tarih(r["day"], v, rng)
         if got:
             ctx, q, a = got
-            out.append(_row(ctx, [(q, a)], f"hesap-{v['op']}"))
+            t2 = _ikinci(d, r, a)
+            out.append(_row(ctx, [(q, a)] + ([t2] if t2 else []), f"hesap-{v['op']}"))
     return [x for x in out if x]
 
 
