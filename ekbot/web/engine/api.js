@@ -1816,6 +1816,13 @@
                 ? root.SBPaper.ledger(entries || journal.entries())
                 : null,
 
+        /* Üç vadenin gölge hesabı: aynı defter, aynı maliyet; ayardaki
+           vade değişmez, Trader'a aday gitmez. signals/paper.py -> compare_horizons */
+        paperCompare: (entries) =>
+            journal && root.SBPaper && root.SBPaper.compareHorizons
+                ? root.SBPaper.compareHorizons(entries || journal.entries())
+                : null,
+
         // Kayıt satırı da karneyle aynı mantığı okusun.
         wasEnterable: (entry) =>
             journal ? journal.wasEnterable(entry) : !!entry.entered,

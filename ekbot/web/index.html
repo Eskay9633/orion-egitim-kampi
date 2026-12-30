@@ -219,7 +219,20 @@
 
             <!-- Ölçüm anlatımı: ilk ekranı kaplamayan tek satır,
                  ayrıntı dokununca açılır. -->
-            <nav class="m-tabs" id="ledger"><button class="chosen" data-ledger="records">Kayıtlar</button><button data-ledger="stats">Karne</button><button class="view-link" data-view="paper">Kağıt hesap</button></nav>
+            <nav class="m-tabs" id="ledger"><button class="chosen" data-ledger="records">Kayıtlar</button><button data-ledger="stats">Karne</button></nav>
+            <nav class="m-tabs orion-only" id="report-tabs" hidden>
+                <button class="chosen" data-account="signals">Sinyaller</button>
+                <button data-account="virtual">Sanal Trader</button>
+                <button data-account="main">Gerçek</button>
+            </nav>
+            <section id="account-report" hidden>
+                <select id="report-term" aria-label="Sanal hesap vadesi"></select>
+                <div id="account-numbers"></div>
+                <details id="legacy-account" hidden>
+                    <summary>Eski kağıt hesap arşivi</summary>
+                    <div id="paper-panel"></div>
+                </details>
+            </section>
             <details class="card score-head score-more">
                 <summary>
                     <span>Bu oranlar nasıl çıkıyor?</span>
@@ -239,20 +252,29 @@
         </section>
 
         <!-- ---------------- ayar ---------------- -->
-        <!-- ---------------- kağıt al-sat ---------------- -->
-        <section class="view" id="view-paper" hidden>
-            <div class="screen-title"><h1>Kağıt hesap</h1><button class="view-link pill neutral" data-view="score">Deftere dön</button></div>
-            <div id="paper-panel"></div>
-        </section>
-
         <section class="view" id="view-settings" hidden>
             <div class="screen-title"><h1>Ayarlar</h1></div>
             <h2 class="mobile-group">Görünüm</h2>
             <div class="m-tabs" id="palette"><button data-color="light">Açık</button><button data-color="dark">Koyu</button><button data-color="system">Sistem</button></div>
             <h2 class="mobile-group orion-only">Trader</h2>
-            <a class="m-route orion-only" href="/__controls">Trader ve Binance API <span>›</span></a>
-            <p class="faint m-hint orion-only">İzleme, performans, deneme ağı, işlem sınırları ve ayrı gerçek işlem onayı Android ekranında.</p>
-            <button class="view-link m-route" data-view="paper">Kağıt hesap <span>›</span></button>
+            <section class="orion-only execution-box" id="simulation-control">
+                <div class="execution-title">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg>
+                    <strong>Sanal Trader</strong>
+                    <small id="simulation-state" role="status">Kontrol ediliyor</small>
+                </div>
+                <p id="simulation-help">Piyasa fiyatlarıyla sanal alım satım yapar. Borsaya emir göndermez.</p>
+                <div id="simulation-command"></div>
+                <a id="simulation-options" href="/__controls" hidden>İzleme sıklığı ve sonuçlar ›</a>
+            </section>
+            <section class="orion-only execution-box" id="exchange-control">
+                <div class="execution-title">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg>
+                    <strong>Gerçek işlemler</strong>
+                </div>
+                <p id="exchange-state" role="status">Hizmet durumu kontrol ediliyor.</p>
+                <a class="m-route orion-only" href="/__controls" id="exchange-settings" hidden>Binance API ve işlem izinleri <span>›</span></a>
+            </section>
             <h2 class="mobile-group orion-only">Varlıklar</h2>
             <button id="catalog-retry" class="m-route orion-only">Coin kataloğunu yenile <span>↻</span></button>
             <p class="faint m-hint orion-only" id="catalog-info"></p>
@@ -300,11 +322,12 @@
 
 <!-- ---------------- alt gezinme ---------------- -->
 <nav class="tabbar" id="tabbar">
-<button class="active" data-view="market"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="#eda900" stroke-width="3" d="M4 20v-5m5 5V9m5 11V12m5 8V4"/></svg></span><span>Piyasa</span></button>
-<button data-view="focus"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="#00955a" d="M2 18l7-9m6 6 7-12"/><path stroke="#ec4650" d="M9 9l6 6"/><g fill="#ffae00" stroke="none"><circle cx="2.5" cy="18" r="2.3"/><circle cx="9" cy="9" r="2.3"/><circle cx="15" cy="15" r="2.3"/><circle cx="21.5" cy="3" r="2.3"/></g></svg></span><span>Analiz</span></button>
-<button class="orion-only" data-view="trader"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g fill="#f23943" stroke="#f23943"><path stroke-width="1.4" d="M4 11v12"/><rect x="2" y="14" width="4" height="6"/></g><g fill="#00ab59" stroke="#00ab59"><path stroke-width="1.4" d="M12 6v12"/><rect x="10" y="9" width="4" height="6"/></g><g fill="#f23943" stroke="#f23943"><path stroke-width="1.4" d="M20 1v12"/><rect x="18" y="4" width="4" height="6"/></g></svg></span><span>Trader</span></button>
-<button data-view="score"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path fill="#ffcd27" stroke="#956000" d="M2 5Q7 2 12 6Q17 2 22 5V20Q17 17 12 21Q7 17 2 20ZM12 6V21"/><path stroke="#ad7400" stroke-width="1.4" d="M5 9h4m6 0h4M5 13h4m6 0h4"/></svg></span><span>Defter</span></button>
-<button data-view="alerts"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path fill="#ffc620" stroke="#a26600" d="M3 18Q6 16 6 10Q6 5 10 4Q12 0 14 4Q18 5 18 10Q18 16 21 18ZM10 20Q12 24 14 20"/></svg></span><span id="alerts-badge-holder">Uyarılar</span></button>
+<button class="active" data-view="market"><span class="glyph"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="3.2" d="M4 20v-3m5 3v-7m5 7V9m5 11V4"/></svg></span><span>Piyasa</span></button>
+<button data-view="focus"><span class="glyph"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m4.6 16.6 3.8-5.2m3.2-.3 2.6 1.8m2.5-.6 3.2-6.4"/><g fill="var(--surface)"><circle cx="3.5" cy="18" r="2"/><circle cx="9.5" cy="10" r="2"/><circle cx="15.5" cy="14" r="2"/><circle cx="20.5" cy="4.5" r="2"/></g></svg></span><span>Analiz</span></button>
+<button class="orion-only" data-view="trader"><span class="glyph"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><g stroke="none"><path fill="var(--candle-red)" d="M3.3 11h1.4v3H6.5v6H4.7v3H3.3v-3H1.5v-6h1.8Z"/><path fill="var(--candle-green)" d="M11.3 6h1.4v3h1.8v6h-1.8v3h-1.4v-3H9.5V9h1.8Z"/><path fill="var(--candle-red)" d="M19.3 1h1.4v3h1.8v6h-1.8v3h-1.4v-3h-1.8V4h1.8Z"/></g></svg></span><span>Trader</span></button>
+<button data-view="score"><span class="glyph"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5Q7 2.5 12 5.5Q17 2.5 22 5V20Q17 17 12 20.5Q7 17 2 20ZM12 5.5v15"/></svg></span><span>Defter</span></button>
+<a class="tab-link orion-only" href="/__video"><span class="glyph"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="m10 8.8 5 3.2-5 3.2Z"/></svg></span><span>Video</span></a>
+<button data-view="alerts"><span class="glyph"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c1.8-2.2 2-4.5 2-8a6 6 0 0 1 12 0c0 3.5.2 5.8 2 8H4ZM12 2v2m-2 17q2 2 4 0"/></svg></span><span id="alerts-badge-holder">Uyarılar</span></button>
 </nav>
 
 <!-- ---------------- odak ekranı ---------------- -->
@@ -331,7 +354,8 @@
     </header>
 
     <div class="focus-body" id="focus-body">
-        <div class="loading"><div class="spinner"></div>Analiz hazırlanıyor…</div>
+        <div id="trade-summary" class="orion-only"></div>
+        <div id="focus-content"><div class="loading"><div class="spinner"></div>Analiz hazırlanıyor…</div></div>
     </div>
 </section>
 

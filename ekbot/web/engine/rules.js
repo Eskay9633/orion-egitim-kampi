@@ -656,6 +656,52 @@
         return rule("K14", "Zaman dilimi uyumu", INFO, detail);
     }
 
+    // Alım kararının özet cümlesi yalnız gerçekten sağlanan onayları
+    // söyler (Python: confirmation_summary).
+    const CONFIRMATION_PARTS = [
+        ["K4", "trend"],
+        ["K5", "hacim"],
+        ["K6", "emir defteri"],
+    ];
+
+    function joinTr(words) {
+        if (words.length <= 1) return words.join("");
+        return words.slice(0, -1).join(", ") + " ve " + words[words.length - 1];
+    }
+
+    function confirmationSummary(checks) {
+        const status = {};
+        checks.forEach((check) => {
+            status[check.code] = check.status;
+        });
+
+        const passed = CONFIRMATION_PARTS
+            .filter(([code]) => status[code] === PASS)
+            .map(([, name]) => name);
+        const failed = CONFIRMATION_PARTS
+            .filter(([code]) => status[code] === FAIL)
+            .map(([, name]) => name);
+        const unknown = CONFIRMATION_PARTS
+            .filter(([code]) => status[code] !== PASS && status[code] !== FAIL)
+            .map(([, name]) => name);
+
+        const tail = "giriş bölgesi ve senaryo sınırı takip edilmeli.";
+
+        if (passed.length === CONFIRMATION_PARTS.length) {
+            return "Trend, hacim ve emir defteri aynı yönde; " + tail;
+        }
+
+        const parts = [];
+        if (passed.length) parts.push("onaylayan: " + joinTr(passed));
+        if (failed.length) parts.push("onaylamayan: " + joinTr(failed));
+        if (unknown.length) parts.push("ölçülemeyen: " + joinTr(unknown));
+
+        return (
+            "Kural notu eşiği geçti; " + parts.join("; ") + ". " +
+            tail.charAt(0).toUpperCase() + tail.slice(1)
+        );
+    }
+
     function summarize(checks, direction, limits) {
         const blockers = checks.filter(
             (check) => check.status === BLOCK
@@ -690,9 +736,7 @@
                 action: "ALIM İZLENEBİLİR",
                 label: "KURALLAR SAĞLANDI",
                 tone: "positive",
-                summary:
-                    "Trend, hacim ve emir defteri aynı yönde; " +
-                    "giriş bölgesi ve senaryo sınırı takip edilmeli.",
+                summary: confirmationSummary(checks),
             };
         } else if (score >= limits.signalScore && direction === "down") {
             verdict = {
@@ -874,5 +918,6 @@
         ruleTimeframeAgreement: ruleTimeframeAgreement,
         ruleOrderBook: ruleOrderBook,
         ruleRiskReward: ruleRiskReward,
+        confirmationSummary: confirmationSummary,
     };
 })(typeof globalThis !== "undefined" ? globalThis : this);

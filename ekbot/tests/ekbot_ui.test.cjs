@@ -137,3 +137,96 @@ test("Grafik başlığı analiz vadesini ve Trader hesabını birbirinden ayır�
     render();
     assert.match(cell.textContent,/2 dk mum\s+·\s+Deneme$/);
 });
+
+test("Sanalı başlat ve durdur yalnız sanal hizmeti yönetir", () => {
+    const app = require("node:fs").readFileSync(require.resolve("../web/app.js"), "utf8");
+    const action = require("node:vm").runInNewContext(
+        "(" + app.slice(app.indexOf("function simulationAction("), app.indexOf("function paintTrades(")) + ")");
+    const off = {running:false, simulationOnly:false, needsControls:false, approved:false};
+    const on = {...off, running:true, simulationOnly:true};
+    assert.match(action(off), /href="\/__simulation\/start"[^>]*>Sanal Trader’ı başlat/);
+    assert.match(action(on), /href="\/__simulation\/stop"[^>]*>Sanal Trader’ı durdur/);
+    assert.doesNotMatch(action(null), /__simulation/);
+    assert.doesNotMatch(action({}), /__simulation/);
+    assert.match(app, /\$\("simulation-command"\).innerHTML = simulationAction\(snapshot\)/);
+    assert.doesNotMatch(app.slice(app.indexOf("function paintTrades(")), /simulationAction\(/);
+    for (const state of [{running:true}, {approved:true}, {needsControls:true}, {simulationOnly:true},
+        {approved:null}, {needsControls:undefined}, {running:0}]) {
+        assert.doesNotMatch(action({...off,...state}), /__simulation|__controls/);
+    }
+    assert.match(action({...on,approved:true}), /__simulation\/stop/);
+});
+
+test("Trader kumandası Ayarlar içinde, Karne sekmeleri ve geçmiş arşivi ayrı", () => {
+    const fs = require("node:fs");
+    const html = fs.readFileSync(require.resolve("../web/index.html"), "utf8");
+    const app = fs.readFileSync(require.resolve("../web/app.js"), "utf8");
+    assert.doesNotMatch(html, /data-ledger="paper"/);
+    assert.match(html, /data-account="signals"[^]*data-account="virtual"[^]*data-account="main"/);
+    assert.equal((app.match(/SBApi\.paperLedger\(/g) || []).length, 1);
+    assert.doesNotMatch(app, /class="stats-only">.*paperCard/);
+    assert.match(html, /id="view-settings"[^]*id="simulation-control"[^]*id="simulation-command"[^]*Binance API ve işlem izinleri/);
+    assert.match(html, /id="trade-summary"[^>]*><\/div>\s*<div id="focus-content"/);
+    const paper = app.slice(app.indexOf("function archivePaper("), app.indexOf("function expectancyCard("));
+    assert.match(paper, /SBApi.journalEntries/);
+    assert.match(paper, /SBApi.paperLedger/);
+    assert.doesNotMatch(paper, /nativeView|__simulation|__controls|refreshTrades/);
+});
+
+test("Eski kağıt hesabın arşiv özeti geçmiş Defter verisiyle hesaplanabilir", () => {
+    for (const name of ["config", "format", "journal", "paper"]) require("../web/engine/" + name + ".js");
+    const ledger = globalThis.SBPaper.ledger;
+    const entry = {symbol:"SOLUSDT", horizon:"short", direction:"up", rule_action:"ALIM İZLENEBİLİR",
+        created_at:100, entered:true, entry_low:99, entry_high:101, status:"open", rule_version:2};
+    const start = ledger([]).equity;
+    const open = ledger([entry]);
+    assert.equal(open.open.length, 1);
+    assert.equal(open.equity, start);
+    const closed = ledger([{...entry, status:"hit", outcome_price:103, resolved_at:200}]);
+    assert.equal(closed.open.length, 0);
+    assert.equal(closed.closed_count, 1);
+    assert.ok(closed.fees_paid > 0 && closed.equity > start);
+    assert.equal(ledger([entry]).open.length, 1);
+});
+
+test("Alt menüde seçili sekme ince renkli çizgiyle ayrılır, Trader mumları korunur", () => {
+    const fs = require("node:fs");
+    const css = fs.readFileSync(require.resolve("../web/mobile.css"), "utf8");
+    const html = fs.readFileSync(require.resolve("../web/index.html"), "utf8");
+    const nav = html.split('<nav class="tabbar"')[1].split("</nav>")[0];
+    assert.match(css, /\.tabbar button\{[^}]*font-weight:400/);
+    assert.match(css, /\.tabbar button\.active\{[^}]*font-weight:500/);
+    assert.match(css, /\.tabbar button\.active:after\{[^}]*background:var\(--tab-color\)/);
+    assert.deepEqual(nav.match(/--candle-\w+/g), ["--candle-red","--candle-green","--candle-red"]);
+    assert.equal((nav.match(/stroke="currentColor"/g) || []).length, 6);
+});
+
+test("Sanal Trader arşivi tek seferliktir, yeni sinyaller eski hesabı değiştirmez", () => {
+    const app = require("node:fs").readFileSync(require.resolve("../web/app.js"), "utf8");
+    const source = app.slice(app.indexOf("function archivePaper("), app.indexOf("function archiveCard("));
+    let raw, count = 0;
+    const panel = {}, api = {journalEntries:()=>[{}], paperLedger:()=>({id:++count})};
+    const archive = require("node:vm").runInNewContext("("+ source +")", {
+        window:{SBApi:api}, SBApi:api, IN_ORION:true, $:()=>panel,
+        archiveCard:book=>String(book.id),
+        localStorage:{getItem:()=>raw, setItem:(k,v)=>{raw=v;}}
+    });
+    archive();
+    archive();
+    assert.equal(count,1);
+    assert.equal(panel.innerHTML,"1");
+});
+
+test("Görüntülenen hesap seçimi çalışan Trader etiketini değiştirmez", () => {
+    const app = require("node:fs").readFileSync(require.resolve("../web/app.js"), "utf8");
+    const status = app.slice(app.indexOf("function traderStatus("), app.indexOf("function simulationAction("));
+    const context = {tradeBook:"test"};
+    require("node:vm").runInNewContext(status, context);
+    const data = {running:true, serviceLabel:"Binance Global · Yalnız elle alım"};
+    for (const selected of ["test","medium","main"]) {
+        context.tradeBook = selected;
+        assert.equal(context.traderStatus(data), data.serviceLabel);
+    }
+    assert.equal(context.traderStatus({running:true}), "Oturum doğrulanamadı");
+    assert.match(app, /escapeHtml\(traderStatus\(snapshot\)\)/);
+});

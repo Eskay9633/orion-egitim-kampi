@@ -288,7 +288,7 @@ class HeroCardTest(unittest.TestCase):
             "<span>Vade</span>",                # Vade seçimi
             "${recordListCard(",                # Tahmin listesi
             "${expectancyCard(",                # Getiri (katlı)
-            "Güven kalibrasyonu",               # Kalibrasyon (katlı)
+            "Olasılık kalibrasyonu",            # Kalibrasyon (katlı)
         ]
 
         seen = -1
@@ -494,8 +494,19 @@ class BrandTest(unittest.TestCase):
         self.assertIn("BOT", INDEX)
 
     def test_the_other_screens_keep_their_tabs(self) -> None:
-        for view in ("market", "alerts", "score", "paper", "settings"):
+        for view in ("market", "focus", "alerts", "score", "settings"):
             self.assertIn(f'data-view="{view}"', INDEX)
+
+    def test_paper_account_lives_in_the_ledger_not_a_tab(self) -> None:
+        """Kağıt hesap ayrı sekme değil (2135ff9, 2026-12-24).
+
+        Sanal hesap Trader'ın üstüne, geçmiş hesap Karne'deki
+        arşiv kartına taşındı. Sekme geri eklenmemeli; hesabın
+        gösterildiği yer kalmalı."""
+        self.assertNotIn('data-view="paper"', INDEX)
+        self.assertNotIn('id="view-paper"', INDEX)
+        self.assertIn('id="paper-panel"', INDEX)
+        self.assertIn("SBApi.paperLedger", APP_JS)
 
     def test_news_is_not_on_the_screen(self) -> None:
         """Haber ekrandan kalktı (sahibin kararı 2026-12-22).
@@ -687,7 +698,7 @@ class CollapsedDetailTest(unittest.TestCase):
     def test_calibration_is_collapsible(self) -> None:
         self.assertIn(
             '<details class="card score-more">\n'
-            "                <summary>Güven kalibrasyonu</summary>",
+            "                <summary>Olasılık kalibrasyonu</summary>",
             APP_JS,
         )
 
@@ -721,6 +732,20 @@ class CollapsedDetailTest(unittest.TestCase):
         self.assertIn('class="score-scope"', score)
         self.assertIn("<b>Kapsam.</b>", APP_JS)
 
+
+
+class ConfidenceIsAScoreTest(unittest.TestCase):
+    """Güven bir olasılık değil, puandır (2026-12-30)."""
+
+    def test_gauge_says_score(self) -> None:
+        self.assertIn('"güven puanı"', APP_JS)
+        self.assertIn("güven puanı ${Math.round(signal.confidence", APP_JS)
+        self.assertIn("güven puanı ${Math.round(entry.confidence", APP_JS)
+        self.assertNotIn("güven %", APP_JS)
+
+    def test_calibration_names_what_it_measures(self) -> None:
+        self.assertIn("<summary>Olasılık kalibrasyonu</summary>", APP_JS)
+        self.assertNotIn("<summary>Güven kalibrasyonu</summary>", APP_JS)
 
 
 if __name__ == "__main__":

@@ -824,6 +824,49 @@ def evaluate(
     return summarize(checks, direction=direction, consensus=consensus)
 
 
+# Alım kararının özet cümlesi yalnız gerçekten sağlanan onayları
+# söyler. Not eşiği ağırlıklı toplamdır: hacim ya da emir defteri
+# tutmadan da geçilebilir; o zaman "aynı yönde" demek yanlış olur.
+CONFIRMATION_PARTS = (("K4", "trend"), ("K5", "hacim"), ("K6", "emir defteri"))
+
+
+def join_tr(words: list[str]) -> str:
+    if len(words) <= 1:
+        return "".join(words)
+
+    return ", ".join(words[:-1]) + " ve " + words[-1]
+
+
+def confirmation_summary(checks: list[dict]) -> str:
+    status = {check["code"]: check["status"] for check in checks}
+
+    passed = [name for code, name in CONFIRMATION_PARTS if status.get(code) == PASS]
+    failed = [name for code, name in CONFIRMATION_PARTS if status.get(code) == FAIL]
+    unknown = [
+        name
+        for code, name in CONFIRMATION_PARTS
+        if status.get(code) not in (PASS, FAIL)
+    ]
+
+    tail = "giriş bölgesi ve senaryo sınırı takip edilmeli."
+
+    if len(passed) == len(CONFIRMATION_PARTS):
+        return "Trend, hacim ve emir defteri aynı yönde; " + tail
+
+    parts = []
+
+    if passed:
+        parts.append(f"onaylayan: {join_tr(passed)}")
+
+    if failed:
+        parts.append(f"onaylamayan: {join_tr(failed)}")
+
+    if unknown:
+        parts.append(f"ölçülemeyen: {join_tr(unknown)}")
+
+    return "Kural notu eşiği geçti; " + "; ".join(parts) + ". " + tail[0].upper() + tail[1:]
+
+
 def summarize(
     checks: list[dict],
     direction: str,
@@ -863,10 +906,7 @@ def summarize(
             "action": "ALIM İZLENEBİLİR",
             "label": "KURALLAR SAĞLANDI",
             "tone": "positive",
-            "summary": (
-                "Trend, hacim ve emir defteri aynı yönde; "
-                "giriş bölgesi ve senaryo sınırı takip edilmeli."
-            ),
+            "summary": confirmation_summary(checks),
         }
 
     elif score >= RULE_SIGNAL_SCORE and direction == "down":

@@ -569,6 +569,8 @@ if (request.mode === "indicators") {
         dataConfidence: request.data_confidence || null,
         config: request.config,
     });
+} else if (request.mode === "confirmation") {
+    output = { summary: context.SBRules.confirmationSummary(request.checks) };
 } else if (request.mode === "stream") {
     output = runStream(request);
 } else if (request.mode === "risk_reward") {
@@ -682,6 +684,8 @@ if (request.mode === "indicators") {
     output = context.SBScorecard.scorecard(request.entries, request.now);
 } else if (request.mode === "paper") {
     output = context.SBPaper.ledger(request.entries, request.options || null);
+} else if (request.mode === "paper_compare") {
+    output = context.SBPaper.compareHorizons(request.entries, request.options || null);
 } else if (request.mode === "tape") {
     output = runTape(request);
 } else {

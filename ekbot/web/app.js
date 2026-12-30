@@ -719,7 +719,7 @@
         if (state.view === "alerts" && view !== "alerts") unread.clear();
         state.view = view;
 
-        ["market", "alerts", "score", "paper", "settings"].forEach((name) => {
+        ["market", "alerts", "score", "settings"].forEach((name) => {
             $(`view-${name}`).hidden = name !== view;
         });
 
@@ -730,7 +730,7 @@
             );
         });
 
-        selectNav(view === "paper" ? "score" : view);
+        selectNav(view);
         if (view === "alerts") {
             state.unseenAlerts = 0;
             renderAlerts();
@@ -742,10 +742,6 @@
 
         if (view === "settings") {
             renderSettings();
-        }
-
-        if (view === "paper") {
-            renderPaper();
         }
 
         syncBackState();
@@ -1561,7 +1557,7 @@
                 <h4>
                     ${escapeHtml(signal.horizon_title || "")}
                     · tahmin %${Math.round(signal.probability || 0)}
-                    · güven ${Math.round(signal.confidence || 0)}
+                    · güven puanı ${Math.round(signal.confidence || 0)}
                 </h4>
 
                 <div class="peek-level">
@@ -1776,6 +1772,7 @@
         selectNav(trader ? "trader" : "focus");
         document.body.classList.add("coin-open");
         $("focus-body").scrollTop = 0;
+        $("trade-summary").textContent = "";
         if (trader) setTimeout(refreshTrades,0);
         state.focus.symbol = symbol;
         state.lastFocus = symbol;
@@ -1815,7 +1812,7 @@
             ? coinName(seed.base_asset)
             : "yükleniyor…";
 
-        $("focus-body").innerHTML = `
+        $("focus-content").innerHTML = `
             <div class="price-hero">
                 ${coinLogo(seed?.base_asset || symbol.replace(/USDT$/, ""), 32)}
                 <div>
@@ -1947,7 +1944,7 @@
     function closeFocus() {
         traderMode = false;
         document.body.classList.remove("coin-open");
-        selectNav(state.view === "paper" ? "score" : state.view);
+        selectNav(state.view);
         const panel = $("focus");
         panel.classList.remove("open");
         panel.setAttribute("aria-hidden", "true");
@@ -2058,9 +2055,9 @@
             if (request !== focusRequest || state.focus.symbol !== symbol || key !== state.focus.interval) return;
 
             if (!state.focus.data) {
-                $("focus-body").innerHTML =
+                $("focus-content").innerHTML =
                     `<div class="error">${escapeHtml(error.message)} <button id="focus-retry">Tekrar dene</button></div>` +
-                    (traderMode ? '<div id="trade-summary"></div><div id="trades"></div>' : "");
+                    (traderMode ? '<div id="trades"></div>' : "");
                 $("focus-retry").onclick = loadFocus;
                 if (traderMode) { paintTrades(); refreshTrades(); }
             } else {
@@ -2238,8 +2235,8 @@
     }
 
     let traderMode = false, tradeGroup = "open", tradeBook = "medium", snapshot = null;
-    let refreshing = false;
-    const tradeLabels = {...spanName, main:"Gerçek", test:"Deneme"};
+    let refreshing = false, refreshAgain = false;
+    const tradeLabels = {...spanName, main:"Binance Global", test:"Deneme ağı"};
     function selectNav(name) {
         document.querySelectorAll("#tabbar button").forEach(el => {
             const selected = name === el.dataset.view;
@@ -2250,31 +2247,82 @@
     }
 
     async function refreshTrades() {
-        if (refreshing || !traderMode || !state.focus.symbol || document.hidden) return;
+        if (!IN_ORION || document.hidden) return;
+        const inReport = state.view === "score" && !$("account-report").hidden;
+        if (!inReport && state.view !== "settings" && !(traderMode && state.focus.symbol)) return;
+        if (refreshing) { refreshAgain = true; return; }
         refreshing = true;
         try { snapshot = await nativeView("trader"); }
         catch (_) { snapshot = null; }
         finally { refreshing = false; }
+        if (refreshAgain) { refreshAgain = false; return refreshTrades(); }
+        if (state.view === "score" && !$("account-report").hidden) paintAccount();
+        if (state.view === "settings") {
+            const shadow = snapshot?.running === true && snapshot.simulationOnly === true;
+            const ready = ["running","simulationOnly","needsControls","approved"].every(k => typeof snapshot?.[k] === "boolean");
+            const blocked = !ready || snapshot.running || snapshot.needsControls || snapshot.approved;
+            $("simulation-state").textContent = shadow ? "Çalışıyor" : !ready ? "Bilinmiyor" : blocked ? "Kilitli" : "Kapalı";
+            $("simulation-control").dataset.mode = shadow ? "on" : blocked ? "locked" : "off";
+            $("simulation-help").textContent = shadow ? "Sanal bakiye kullanılıyor. Durdurmak geçmişi silmez."
+                : !ready ? "Hesap durumu doğrulanamadı. Başlatma kilitli."
+                : snapshot.needsControls ? "Açık pozisyon veya sonuçlanmamış emir var. Önce borsa işlemlerini kontrol et."
+                : snapshot.running ? "Borsa hizmeti açıkken sanal oturum başlatılamaz."
+                : snapshot.approved ? "Önce Binance işlem izinlerinden kayıtlı işlem onayını geri al."
+                : "Sanal bakiye ile canlı fiyatları izler. Borsaya emir göndermez.";
+            $("simulation-options").hidden = !shadow;
+            $("exchange-state").textContent = shadow ? "Sanal Trader çalışırken gerçek işlem kontrolleri kilitli."
+                : !ready ? "Durumu Android ayarlarından kontrol et."
+                : traderStatus(snapshot);
+            const settings = $("exchange-settings");
+            settings.hidden = shadow;
+            if (shadow) settings.removeAttribute("href");
+            else settings.setAttribute("href", "/__controls");
+            $("simulation-command").innerHTML = simulationAction(snapshot);
+            if ($("trade-retry")) $("trade-retry").onclick = refreshTrades;
+        }
         paintTrades();
+    }
+
+    window.addEventListener("ek-trader-state", refreshTrades);
+
+    function traderStatus(data) {
+        if (typeof data?.serviceLabel === "string" && data.serviceLabel) return data.serviceLabel;
+        return data?.running === false ? "Trader kapalı" : "Oturum doğrulanamadı";
+    }
+
+    function simulationAction(status) {
+        if (status?.running === true && status.simulationOnly === true)
+            return '<a class="sim-action stop" href="/__simulation/stop">Sanal Trader’ı durdur</a>';
+        if (!["running","simulationOnly","needsControls","approved"].every(k => typeof status?.[k] === "boolean"))
+            return '<button type="button" id="trade-retry">Tekrar dene</button>';
+        if (status.running || status.simulationOnly || status.needsControls || status.approved)
+            return '<button type="button" disabled>Başlatma kilitli</button>';
+        return '<a class="sim-action" href="/__simulation/start">Sanal Trader’ı başlat</a>';
     }
 
     function paintTrades() {
         const holder = $("trades"), header = $("trade-summary");
-        if (!holder || !header || !traderMode) return;
+        if (!header || !traderMode) return;
         const books = snapshot?.books || {};
         const book = books[tradeBook];
         const live = tradeBook === "main" || tradeBook === "test";
-        const keys = Object.keys(tradeLabels).filter(k => spanName[k] || books[k] || k === tradeBook);
+        const keys = Object.keys(tradeLabels).filter(k => spanName[k] || k === "main" || books[k] || k === tradeBook);
         header.innerHTML = `
-            <div class="trade-head"><select aria-label="Hesap ve vade" id="trade-account">
+            <div class="trade-head"><select aria-label="Görüntülenen hesap ve vade" id="trade-account">
                 ${keys.map(k=>`<option value="${k}" ${tradeBook===k?"selected":""}>${spanName[k]?"Sanal · ":""}${tradeLabels[k]}</option>`).join("")}
-            </select><a href="/__controls">Trader ayarları ›</a></div>
+            </select></div>
+            <small>Hizmet · ${escapeHtml(traderStatus(snapshot))}</small>
             <div class="trade-head">
-                <span>${live?"Kalan bütçe":"Sanal nakit"} <b>${displayMoney(book?.cash)} USDT</b></span>
-                <span>Günlük K/Z <b class="${book ? changeClass(book.day):""}">${displayMoney(book?.day)}</b></span>
+                <span>${live?"Kalan bütçe":"Sanal nakit"} <b>${displayMoney(book?.cash ?? (live ? null : snapshot?.startBalance))} USDT</b></span>
             </div>
-            <small>${!snapshot?"Durum okunamadı":snapshot.running?"İzleme açık":"Trader kapalı"}${snapshot?.lastTick?" · Son güncelleme "+timeAgo(snapshot.lastTick):""}${snapshot?.approved?" · Gerçek mod onayı var":""}</small>`;
+            <div class="trade-head">
+                <span>Bugün kapanan <b class="${book ? changeClass(book.day):""}">${displayMoney(book?.day)}</b></span>
+                <span>Açık K/Z <b class="${Number.isFinite(book?.openPnl) ? changeClass(book.openPnl):""}">${displayMoney(book?.openPnl)}</b></span>
+            </div>
+            ${snapshot?.lastTick ? "<small>Son tur "+timeAgo(snapshot.lastTick)+"</small>" : ""}
+            ${live ? '<small>Hesap görünümü · İşlem onayı Android ayarlarında</small>' : ""}`;
         $("trade-account").onchange = e => { tradeBook = e.target.value; paintTrades(); renderChartCaption(); };
+        if (!holder) return;
         const rows = book?.rows || [];
         const groups = {open:"Pozisyonlar", pending:"Bekleyen", past:"Geçmiş"};
         holder.innerHTML = `<div class="m-tabs">${Object.keys(groups).map(k =>
@@ -2284,14 +2332,12 @@
                 return `<button class="trade-line" data-pair="${symbol}">
                     <strong class="trade-pair">${coinLogo(t.symbol.replace(/USDT$/, ""),24)}${symbol}</strong>
                     ${t.uncertain?"Durum belirsiz":t.time?escapeHtml(timeAgo(t.time))+" · "+displayMoney(t.pnl)+" USDT":""}
-                    <span>Giriş ${t.entry ? displayMoney(t.entry,8):"—"} · Hedef ${displayMoney(t.target,8)} · Stop ${displayMoney(t.stop,8)}</span>
+                    <span>${spanName[t.horizon] || "—"} · Giriş ${t.entry ? displayMoney(t.entry,8):"—"} · Hedef ${displayMoney(t.target,8)} · Stop ${displayMoney(t.stop,8)}</span>
                 </button>`;
             }).join("") || '<p class="m-hint">Bu bölümde kayıt yok.</p>'}
-            <button class="m-route" id="go-paper">Kağıt hesap <span>›</span></button>
-            <a class="m-route" href="/__controls">Performans, sınırlar ve elle alım <span>›</span></a>`;
+            <a class="m-route" href="/__controls">${snapshot?.simulationOnly ? "İzleme sıklığı ve sonuçlar" : "Performans, sınırlar ve elle alım"} <span>›</span></a>`;
         holder.querySelectorAll("[data-group]").forEach(el=>el.onclick=()=>{tradeGroup=el.dataset.group;paintTrades();});
         holder.querySelectorAll("[data-pair]").forEach(el=>el.onclick=()=>openFocus(el.dataset.pair,true));
-        $("go-paper").onclick=()=>{closeFocus();showView("paper");};
     }
 
     function indicatorLines(data) {
@@ -2336,7 +2382,14 @@
             if(!e.target.dataset.ledger)return;
             $("view-score").classList.toggle("stats",e.target.dataset.ledger==="stats");
             $("ledger").querySelectorAll("button").forEach(b=>b.classList.toggle("chosen",b===e.target));
+            switchReport("signals");
         };
+        $("report-tabs").onclick=e=>{
+            if (e.target.dataset.account) switchReport(e.target.dataset.account);
+        };
+        $("report-term").innerHTML=Object.keys(spanName).map(k=>`<option value="${k}">${spanName[k]}</option>`).join("");
+        $("report-term").value="medium";
+        $("report-term").onchange=paintAccount;
         $("alert-filter").onclick=e=>{
             if(!e.target.dataset.alert)return;
             onlyNew=e.target.dataset.alert==="new";
@@ -2720,7 +2773,7 @@
         const forecast = data.forecast;
         const consensus = forecast.consensus;
 
-        $("focus-body").innerHTML = `
+        $("focus-content").innerHTML = `
             <div class="price-hero">
                 ${coinLogo(data.base_asset, 32)}
                 <div>
@@ -2915,7 +2968,7 @@
         toggle.setAttribute("aria-expanded", "false");
         book.classList.add("order-panel");
         if (traderMode) {
-            book.insertAdjacentHTML("afterend",'<div id="trades"></div><div id="trade-summary"></div>');
+            book.insertAdjacentHTML("afterend",'<div id="trades"></div>');
         } else {
             book.before($("deep-panel"));
         }
@@ -3716,7 +3769,10 @@
 
         const precision = data.price_precision;
 
-        /* Kadran tek bir şeyi gösterir: **güven**.
+        /* Kadran tek bir şeyi gösterir: **güven puanı**. Bu bir
+           olasılık değildir, ölçülmez ve kalibrasyona girmez; o yüzden
+           yüzde işareti taşımaz ve adı "puan"dır (sahibin onayı
+           2026-12-30). K9 eşiği aynen kalır.
 
            Eskiden halkanın dolgusu `probability_up`, ortasındaki
            sayı ise `confidence`'tı — aynı kadranda birbiriyle
@@ -3764,7 +3820,7 @@
                 </div>
 
                 <div class="verdict">
-                    <div class="gauge" style="background: conic-gradient(
+                    <div class="gauge" title="Güven puanı: 0–100 arası bir puan; ölçülmüş bir olasılık değildir." style="background: conic-gradient(
                         ${dialColor} 0deg ${arc}deg,
                         var(--line) ${arc}deg 360deg
                     )">
@@ -3773,8 +3829,8 @@
                             <span>${
                                 horizon.raw_confidence >
                                 horizon.confidence
-                                    ? "güven ⓘ"
-                                    : "güven"
+                                    ? "güven puanı ⓘ"
+                                    : "güven puanı"
                             }</span>
                         </div>
                     </div>
@@ -3784,7 +3840,7 @@
                             horizon.raw_confidence > horizon.confidence
                                 ? `<div class="faint" style="margin-bottom:6px">
                                        Veri güveni %${horizon.data_trust};
-                                       güven ${Math.round(
+                                       güven puanı ${Math.round(
                                            horizon.raw_confidence
                                        )} yerine ${Math.round(
                                       horizon.confidence
@@ -4003,9 +4059,47 @@
                         `;
                     })
                     .join("")}
+                ${renderFactorList(horizon)}
             </div>
 
             ${renderPatterns(horizon)}
+        `;
+    }
+
+    /* Kararın bütün gerekçeleri: ilk beşin dışında kalan etkenler de
+       gerçek katkılarıyla açılır. Katkısı sıfır olan "etkisiz" yazılır;
+       hesaplanan hiçbir etken gizli kalmaz. */
+    function renderFactorList(horizon) {
+        const list = horizon.factor_list || [];
+        const rest = list.slice((horizon.drivers || []).length);
+
+        if (!rest.length) return "";
+
+        return `
+            <details class="factor-list">
+                <summary>Bütün etkenler (${list.length})</summary>
+                ${rest
+                    .map((factor) => {
+                        const value = Number(factor.impact) || 0;
+                        const mark = Math.abs(value) < 0.005
+                            ? "etkisiz"
+                            : (value > 0 ? "+" : "−") +
+                              Math.abs(value).toFixed(2);
+
+                        return `
+                            <div class="driver">
+                                <span class="faint">${mark}</span>
+                                <span>
+                                    <strong>${escapeHtml(factor.name)}</strong>
+                                    <span class="faint"> — ${escapeHtml(
+                                        factor.note
+                                    )}</span>
+                                </span>
+                            </div>
+                        `;
+                    })
+                    .join("")}
+            </details>
         `;
     }
 
@@ -7327,6 +7421,7 @@
     }
 
     async function loadScore() {
+        if (!$("account-report").hidden) refreshTrades();
         const panel = $("score-panel");
 
         if (!panel) return;
@@ -7953,23 +8048,82 @@
 
        Ayrıntılar açılır bölümde: ilk ekranı uzun açıklama değil,
        sayı ve kapsamı kaplamalı. */
-    /* Kağıt al-sat kartı (sahibin kararı 2026-12-18).
+    let reportAccount = "signals";
+    function switchReport(name) {
+        reportAccount = name;
+        const show = name !== "signals";
+        $("report-tabs").hidden = !$("view-score").classList.contains("stats");
+        $("report-tabs").querySelectorAll("button").forEach(b=>b.classList.toggle("chosen", b.dataset.account === name));
+        $("account-report").hidden = !show;
+        $("score-panel").hidden = show;
+        document.querySelector("#view-score .score-head").hidden = show;
+        $("report-term").hidden = name !== "virtual";
+        $("legacy-account").hidden = name !== "virtual" || !$("paper-panel").textContent;
+        if (show) { paintAccount(); refreshTrades(); }
+    }
 
-       Karnedeki beklenen değer maliyetsiz bir varsayımdır; bu kart
-       aynı sinyallere sanal bir hesapla girer: komisyon, kayma,
-       sınırlı nakit, coin başına tek işlem. Emir gönderilmez.
-       Ölçü defterin tamamıdır, ekrandaki süzgeç değil: hesap
-       kendi vadesini (config paper.horizon) seçer. */
-    function paperCard(all) {
-        const book =
-            SBApi && SBApi.paperLedger ? SBApi.paperLedger(all) : null;
+    function paintAccount() {
+        const sim = reportAccount === "virtual";
+        const key = sim ? $("report-term").value : "main";
+        const book = snapshot?.books?.[key];
+        const panel = $("account-numbers");
+        const title = sim ? "Sanal Trader" : "Gerçek hesap";
+        const heading = `<h2>${title}</h2>`;
+        if (!book || !Number.isFinite(book.closed)) {
+            panel.innerHTML = heading + '<p class="m-hint">' + (!snapshot ? "İşlem verisi alınamadı." :
+                sim ? "Bu vadede henüz kayıt yok. Ayarlar → Trader bölümünden başlatabilirsin." :
+                "Gerçek hesap kaydı yok. Deneme ağı bu karneye dahil edilmez.") + "</p>";
+            return;
+        }
+        const amount = n => displayMoney(n) + " USDT";
+        const pct = (part,total) => total ? "%" + displayMoney(part*100/total) : "—";
+        const line = (label,value) => `<div class="report-line"><span>${escapeHtml(label)}</span><b>${escapeHtml(String(value))}</b></div>`;
+        const history = (book.rows || []).filter(t => t.group === "past");
+        const outcomes = Object.entries(book.coins || {}).sort((a,b)=>b[1]-a[1]);
+        panel.innerHTML = heading +
+            `<p class="m-hint">${sim ? escapeHtml(spanName[book.horizon] || "") : "Tüm vadeler"} · Kayıtlı işlemler · ${sim?"Sanal bakiye":"Trader bütçesi"}</p>
+            <div class="report-net">Kapanan işlemler · Net K/Z<strong class="${changeClass(book.net)}">${amount(book.net)}</strong></div>` +
+            line("Bugün kapanan K/Z", amount(book.day)) +
+            line("Açık K/Z (tahmini)", Number.isFinite(book.openPnl) ? amount(book.openPnl) : "Güncel fiyat yok") +
+            line("Kullanılabilir nakit",amount(book.cash)) + line("Bütçe tavanı",amount(book.budget)) +
+            line("İşlem başı sınır", amount(book.perTrade)) +
+            line("Kapanan işlem",book.closed) + line("Kazandıran işlem",pct(book.wins,book.closed)) +
+            line("Tahmini komisyon",amount(book.fees)) + line("En yüksek düşüş","%"+displayMoney(book.drawdown)) +
+            (!sim && book.closed ? '<h3>Vadeye göre sonuç</h3>' + Object.keys(spanName).filter(h => book.terms?.[h])
+                .map(h => line(spanName[h] + " · " + book.terms[h].count + " işlem", amount(book.terms[h].net))).join("") : "") +
+            (history.length ? '<details><summary>Son kapanan işlemler (' + history.length + ')</summary>' +
+                history.map(t => line(t.symbol + " · " + (spanName[t.horizon] || "—"), amount(t.pnl))).join("") + "</details>" : "") +
+            '<h3>Bakiye kontrolü</h3>' + line("Nakit yetersizliği yaşayan aday",book.cashBlocks) +
+            (book.lastBlock ? line("Son engel",new Date(book.lastBlock).toLocaleString("tr-TR")) : "") +
+            (book.cash < book.perTrade ? '<p class="m-hint">Standart alım için nakit yetersiz. Açık emir ve pozisyonlarda ayrılan tutarı kontrol et.</p>' : "") +
+            '<h3>Zarar sonrası yeniden giriş</h3><p class="m-hint">Aynı paritede zarar kapanışından sonraki 30 dakikada açılıp kapanan işlemler.</p>' +
+            line("İşlem",book.retries) + line("Kazandıran işlem",pct(book.retryWins,book.retries)) +
+            line("Net sonuç",amount(book.retryNet)) +
+            (outcomes.length ? '<h3>Parite bazında net sonuç</h3>' + outcomes.map(([k,v])=>line(k,amount(v))).join("") : "");
+    }
 
-        if (!book) return "";
+    // Eski hesabın geçiş anındaki sonuçlarını yalnız bir kez sakla. Yeni sinyalleri burada yürütme.
+    function archivePaper() {
+        if (!IN_ORION || !window.SBApi || !SBApi.paperLedger) return;
+        const key = "ek.paper.archive.v1";
+        try {
+            let saved = JSON.parse(localStorage.getItem(key) || "null");
+            if (!saved) {
+                const all = SBApi.journalEntries() || [];
+                saved = {at: Date.now(), book: all.length ? SBApi.paperLedger(all) : null};
+                localStorage.setItem(key, JSON.stringify(saved));
+            }
+            if (saved.book) $("paper-panel").innerHTML = archiveCard(saved.book);
+        } catch (_) {
+            $("paper-panel").textContent = "Arşiv okunamadı. Sinyal kayıtları korunuyor.";
+        }
+    }
 
+    function archiveCard(book) {
         const signed = (number, unit) =>
-            (number >= 0 ? "+" : "") + number.toFixed(2) + (unit || "");
+            (number >= 0 ? "+" : "−") + unit + displayMoney(Math.abs(number));
 
-        const money = (number) => number.toFixed(2) + " $";
+        const money = (number) => displayMoney(number) + " $";
 
         const tone =
             book.expectancy && book.expectancy.sign_clear
@@ -8018,16 +8172,16 @@
                 ? "—"
                 : "%" +
                   Math.round(book.win_rate) +
-                  " (gerçek oran %" +
+                  " (güven aralığı %" +
                   Math.round(book.win_low) +
                   "–" +
                   Math.round(book.win_high) +
                   ")";
 
         return `
-            <details class="card score-more paper-card">
+            <details class="card score-more paper-card" open>
                 <summary>
-                    <span>Kağıt al-sat</span>
+                    <span>Geçmiş sonuç</span>
                     <em class="sum-value ${book.closed_count ? tone : ""}">${
             book.closed_count
                 ? escapeHtml(signed(book.return_percent, "%"))
@@ -8035,15 +8189,7 @@
         }</em>
                 </summary>
                 <div class="score-more-body">
-                    <p class="faint">
-                        Benzetimdir: <b>hiçbir emir gönderilmez</b>.
-                        ${escapeHtml(money(book.start_balance))} sanal
-                        bakiyeyle kısa vadeli, kural onaylı yükseliş
-                        sinyallerine giriş bölgesinin ortasından girilip
-                        hedefte ya da geçersizlemede çıkılsaydı.
-                        Komisyon ve kayma dahil. Yatırım tavsiyesi
-                        değildir.
-                    </p>
+                    <p class="faint">Geçiş anındaki kayıtlar. Bu hesap artık güncellenmez. Sanal Trader bakiyesine eklenmez.</p>
                     <div class="ev-hero ${tone}">
                         <div class="ev-big">${escapeHtml(
                             money(book.equity)
@@ -8053,11 +8199,16 @@
                             ${book.open.length} açık · ödenen maliyet
                             ${escapeHtml(money(book.fees_paid))} ·
                             en derin düşüş
-                            %${book.max_drawdown_percent.toFixed(1)}
+                            %${book.max_drawdown_percent.toFixed(1).replace(".", ",")}
                         </div>
                     </div>
                     <p class="faint">Kazandıran işlem: ${escapeHtml(rate)}</p>
-                    ${last ? `<ul class="paper-trades">${last}</ul>` : ""}
+                    ${book.open.length ? `<h3>Açık işlemler</h3><ul class="paper-trades">${book.open.map(t =>
+                        `<li><b>${escapeHtml(t.symbol.replace(/USDT$/, ""))}</b> · Giriş ${escapeHtml(SBFormat.signalPrice(t.entry_price))} · ${money(t.cost)}</li>`
+                    ).join("")}</ul>` : ""}
+                    ${last ? `<h3>Son kapanan işlemler</h3><ul class="paper-trades">${last}</ul>` : ""}
+                    ${!book.open.length && !last ? '<p class="faint">Henüz uygun sinyal yok.</p>' : ""}
+                    <p class="faint">Başlangıç ${money(book.start_balance)}. Tüm Defterdeki kısa vadeli, kural onaylı yükseliş sinyalleri kullanılır. Giriş bölgesinin ortasından alım varsayılır. Komisyon ve kayma hesaba katılır. Açık işlemler maliyetleriyle gösterilir.</p>
                     ${
                         skipped
                             ? `<p class="faint">İşleme dönüşmeyen sinyaller:</p>
@@ -8067,26 +8218,6 @@
                 </div>
             </details>
         `;
-    }
-
-    /* Kağıt sekmesi: kağıt hesabı açık durur (sahibin kararı
-       2026-12-20: kilit paneli ve anahtar alanları kaldırıldı). EK BOT
-       kuralı: emir göndermez, API anahtarına erişmez. */
-    function renderPaper() {
-        const panel = $("paper-panel");
-
-        if (!panel || !SBApi) return;
-
-        const all = SBApi.journalEntries() || [];
-        const card = paperCard(all).replace(
-            '<details class="card score-more paper-card">',
-            '<details class="card score-more paper-card" open>'
-        );
-
-        panel.innerHTML =
-            (card ||
-                '<div class="empty">Henüz kayıt yok. Bir coin açın; ' +
-                    "kağıt hesabı defterdeki sinyallerden kurulur.</div>");
     }
 
     function expectancyCard(stats, signals) {
@@ -8752,7 +8883,7 @@
                 Kural kararı:
                 <b>${escapeHtml(entry.rule_action || "—")}</b> ·
                 tahmin %${Math.round(entry.probability || 0)} ·
-                güven ${Math.round(entry.confidence || 0)}
+                güven puanı ${Math.round(entry.confidence || 0)}
             </div>
 
             <button type="button" class="jd-open"
@@ -8833,6 +8964,83 @@
         `;
     }
 
+    /* Üç vade gölge hesapta yan yana (sahibin onayı 2026-12-30).
+       Aynı defter, aynı başlangıç parası, aynı komisyon ve kayma; tek
+       fark vadedir. Bu yalnız karşılaştırmadır: kağıt hesabın vadesi
+       (PAPER_HORIZON) ve Trader ayarları değişmez, Trader'a aday gitmez. */
+    function horizonCompareCard() {
+        if (!SBApi.paperCompare) return "";
+
+        let cmp = null;
+        try {
+            cmp = SBApi.paperCompare(SBApi.journalEntries() || []);
+        } catch (_) {
+            cmp = null;
+        }
+        if (!cmp) return "";
+
+        const names = {short: "Kısa", medium: "Orta", long: "Uzun"};
+        const signedPct = (value) =>
+            (value >= 0 ? "+" : "−") + "%" + Math.abs(value).toFixed(2);
+
+        const rows = cmp.order
+            .map((key) => {
+                const r = cmp.horizons[key];
+                const rate =
+                    r.win_rate === null || r.win_rate === undefined
+                        ? "—"
+                        : "%" + Math.round(r.win_rate) +
+                          " (%" + Math.round(r.win_low) + "–" +
+                          Math.round(r.win_high) + ")";
+                const tone =
+                    r.expectancy && r.expectancy.sign_clear
+                        ? r.expectancy.average > 0 ? "up" : "down"
+                        : "";
+
+                return `
+                    <tr>
+                        <th>${names[key] || escapeHtml(key)}${
+                            key === cmp.current ? " ·" : ""
+                        }</th>
+                        <td>${r.closed_count}</td>
+                        <td>${rate}</td>
+                        <td class="${tone}">${
+                            r.closed_count ? signedPct(r.return_percent) : "—"
+                        }</td>
+                        <td>${
+                            r.closed_count
+                                ? "%" + r.max_drawdown_percent.toFixed(1)
+                                : "—"
+                        }</td>
+                    </tr>`;
+            })
+            .join("");
+
+        return `
+            <details class="card score-more" id="horizon-compare">
+                <summary>Üç vade gölge hesapta</summary>
+                <div class="score-more-body">
+                    <p class="faint">
+                        Aynı sinyaller, aynı başlangıç parası, komisyon
+                        %${(cmp.fee_rate * 100).toFixed(2)} ve kayma
+                        %${(cmp.slippage * 100).toFixed(2)}; tek fark vadedir.
+                        Yalnız karşılaştırmadır: hesap ayarı ve Trader
+                        değişmez. Nokta (·) şu anki ayardır.
+                    </p>
+                    <table class="cmp-table">
+                        <tr><th>Vade</th><th>İşlem</th><th>Kazandıran</th>
+                            <th>Getiri</th><th>En derin düşüş</th></tr>
+                        ${rows}
+                    </table>
+                    <p class="faint">
+                        Kazandıranın yanındaki aralık Wilson %95 aralığıdır;
+                        işlem az ise geniş çıkar. Yatırım tavsiyesi değildir.
+                    </p>
+                </div>
+            </details>
+        `;
+    }
+
     function renderScore() {
         const panel = $("score-panel");
 
@@ -8858,6 +9066,7 @@
            listeler bu tek anlık görüntüden ve aynı süzgeçten
            çıkar; ekranda iki farklı cevap olamaz. */
         const all = SBApi.journalEntries() || [];
+
 
         if (!all.length) {
             panel.innerHTML =
@@ -8952,7 +9161,7 @@
 
         const buckets = Object.keys(stats.buckets || {}).sort();
 
-        /* Güven kalibrasyonu: bot "%76" dediğinde gerçekten
+        /* Olasılık kalibrasyonu: bot "%76" dediğinde gerçekten
            76'sı mı tutuyor? Nokta botun dediği çubuğun
            sağındaysa mütevazı, solundaysa fazla iddialı. */
         const bucketRows = buckets.length
@@ -9113,7 +9322,7 @@
             </details>
 
             <details class="card score-more">
-                <summary>Güven kalibrasyonu</summary>
+                <summary>Olasılık kalibrasyonu</summary>
                 <div class="score-more-body">
                     <p class="faint">
                         Bot “%76” dediğinde gerçekten 76'sı mı
@@ -9123,6 +9332,8 @@
                     ${bucketRows}
                 </div>
             </details>
+
+            ${horizonCompareCard()}
 
             ${methodNote(stats, signals, entries)}</div>
 
@@ -9228,7 +9439,7 @@
         if (clear) {
             clear.addEventListener("click", () => {
                 const ok = window.confirm(
-                    "Sinyal defteri tamamen silinecek.\n\n" +
+                    "Sinyal defteri ve eski kağıt hesap arşivi silinecek.\n\n" +
                         "Ölçülmüş bütün tahmin geçmişi gider ve " +
                         "isabet oranı sıfırdan başlar. Bu işlem " +
                         "geri alınamaz.\n\nSilinsin mi?"
@@ -9237,6 +9448,8 @@
                 if (!ok) return;
 
                 SBApi.clearJournal();
+                try { localStorage.removeItem("ek.paper.archive.v1"); } catch (_) {}
+                $("paper-panel").textContent = "";
                 renderScore();
                 toast("Sinyal defteri silindi");
             });
@@ -9366,6 +9579,7 @@
     // ----------------------------------------------------------
 
     async function renderSettings() {
+        refreshTrades();
         try {
             state.health = await api("/api/health");
         } catch (error) {
@@ -9995,6 +10209,7 @@
         await detectMode();
 
         if (state.mode === "local") {
+            archivePaper();
             SBApi.setWatchlist([...state.favorites]);
             SBApi.startMarketStream();
             SBApi.startScanner();

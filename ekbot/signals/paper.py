@@ -237,3 +237,44 @@ def ledger(entries: list[dict], options: dict | None = None) -> dict:
         "skipped": skipped,
         "settings": o,
     }
+
+
+COMPARE_HORIZONS = ("short", "medium", "long")
+
+
+def compare_horizons(entries: list[dict], options: dict | None = None) -> dict:
+    """Üç vadenin gölge hesabı yan yana (sahibin onayı 2026-12-30).
+
+    Aynı defter, aynı başlangıç parası, aynı komisyon ve kayma; tek
+    fark vadedir. Ayarlardaki vade (`PAPER_HORIZON`) değişmez, Trader'a
+    hiçbir şey gitmez: bu yalnız karşılaştırmadır, karar sahibindir.
+    """
+
+    rows = {}
+
+    for horizon in COMPARE_HORIZONS:
+        book = ledger(entries, {**(options or {}), "horizon": horizon})
+        rows[horizon] = {
+            "closed_count": book["closed_count"],
+            "open_count": len(book["open"]),
+            "wins": book["wins"],
+            "win_rate": book["win_rate"],
+            "win_low": book["win_low"],
+            "win_high": book["win_high"],
+            "return_percent": book["return_percent"],
+            "realized_pnl": book["realized_pnl"],
+            "fees_paid": book["fees_paid"],
+            "max_drawdown_percent": book["max_drawdown_percent"],
+            "expectancy": book["expectancy"],
+        }
+
+    base = {**settings(), **(options or {})}
+
+    return {
+        "horizons": rows,
+        "order": list(COMPARE_HORIZONS),
+        "current": base["horizon"],
+        "fee_rate": base["fee_rate"],
+        "slippage": base["slippage"],
+        "start_balance": base["start_balance"],
+    }

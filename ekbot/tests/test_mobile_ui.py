@@ -49,6 +49,7 @@ class OrionOnlyTest(unittest.TestCase):
         for marker in (
             'class="crow orion-only" id="orion-home"',
             '<button class="orion-only" data-view="trader">',
+            '<a class="tab-link orion-only" href="/__video">',
             'class="m-route orion-only" href="/__controls"',
             'id="catalog-retry" class="m-route orion-only"',
         ):

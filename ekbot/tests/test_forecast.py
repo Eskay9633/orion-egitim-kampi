@@ -322,5 +322,36 @@ class ForecastAllTest(unittest.TestCase):
         self.assertEqual(consensus["direction"], "up")
 
 
+class FactorListTest(unittest.TestCase):
+    """Ekrandaki gerekçe listesi hesaplanan etkenlerin tamamıdır."""
+
+    def test_drivers_are_the_head_of_the_full_list(self) -> None:
+        from config import HORIZONS
+        from signals.forecast import forecast_horizon
+        from tests.synthetic import make_candles
+
+        horizon = forecast_horizon(
+            symbol="TESTUSDT",
+            horizon_config=HORIZONS["medium"],
+            candles=make_candles(drift=0.002, seed=31),
+        )
+
+        full = horizon["factor_list"]
+        self.assertGreater(len(full), len(horizon["drivers"]))
+        self.assertEqual(
+            [item["name"] for item in horizon["drivers"]],
+            [item["name"] for item in full[: len(horizon["drivers"])]],
+        )
+        impacts = [abs(item["impact"]) for item in full]
+        self.assertEqual(impacts, sorted(impacts, reverse=True))
+
+    def test_screen_renders_the_full_list(self) -> None:
+        from pathlib import Path
+
+        app = (Path(__file__).resolve().parents[1] / "web" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("function renderFactorList(horizon)", app)
+        self.assertIn("horizon.factor_list", app)
+
+
 if __name__ == "__main__":
     unittest.main()

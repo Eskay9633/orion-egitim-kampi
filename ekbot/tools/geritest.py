@@ -395,11 +395,8 @@ def run_one(data: Path, symbols: list[str], step_hours: float, split: float) -> 
             "beklenen_deger": journal.stats(flagged).get("expectancy") if flagged else None,
             "kagit": {k: book.get(k) for k in ("closed_count", "balance", "return_percent", "max_drawdown_percent", "expectancy")},
             # Kağıt hesabı aynı kurallarla ama başka vadede işleseydi (varsayılan yalnız kısa vade)
-            "kagit_vade": {
-                h: {k: other.get(k) for k in ("closed_count", "return_percent", "max_drawdown_percent", "expectancy")}
-                for h in HORIZON_ORDER
-                for other in [paper.ledger(part, {**paper.settings(), "horizon": h})]
-            },
+            # Uygulamadaki "Üç vade gölge hesapta" kartıyla aynı hesap.
+            "kagit_vade": paper.compare_horizons(part)["horizons"],
         }
 
     learn = [e for e in entries if e["donem"] == "ogrenme"]

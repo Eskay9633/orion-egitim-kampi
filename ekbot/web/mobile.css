@@ -55,9 +55,22 @@ main{padding:10px 15px 20px}
 .row-right{min-width:0;overflow-wrap:anywhere}.row-right .row-change{font-size:14px;padding:0;background:none}
 #search-results .row{grid-template-columns:34px 1fr auto}
 .tabbar{z-index:63;height:var(--foot);padding:2px 4px var(--safe-bottom);gap:0}
-.tabbar button{font-weight:500;font-size:13px;border-radius:0;color:var(--muted);padding:2px 0 5px;gap:4px;position:relative}
-.tabbar button.active{font-weight:700;color:var(--text);background:transparent}
-.tabbar button.active:after{content:"";position:absolute;bottom:2px;width:62%;height:3px;border-radius:3px;background:var(--accent)}
+.tabbar button{--tab-color:#00965b;font-weight:400;font-size:clamp(12px,3.4vw,13px);border-radius:0;color:var(--muted);padding:2px 0 5px;gap:4px;position:relative}
+/* Video (Siena) Orion'un ekranıdır: sekme değil bağlantı, görünüşü sekmeyle aynı. */
+.tabbar .tab-link{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:52px;padding:2px 0 5px;font-size:clamp(12px,3.4vw,13px);font-weight:400;color:var(--muted);text-decoration:none}
+.tabbar .tab-link .glyph,.tabbar .tab-link .glyph svg{display:block;width:24px;height:24px;line-height:0}
+html.in-orion .tabbar{grid-template-columns:repeat(6,1fr)}
+.tabbar [data-view=focus]{--tab-color:#286bc9}
+.tabbar [data-view=trader]{--tab-color:#008859;--candle-red:#de5460;--candle-green:#36a776}
+.tabbar [data-view=score]{--tab-color:#b17a00}
+.tabbar [data-view=alerts]{--tab-color:#dc690c}
+:root[data-theme=dark] .tabbar button{--tab-color:#42d39c}
+:root[data-theme=dark] .tabbar [data-view=focus]{--tab-color:#7eb3ff}
+:root[data-theme=dark] .tabbar [data-view=score]{--tab-color:#ffd05d}
+:root[data-theme=dark] .tabbar [data-view=alerts]{--tab-color:#ffa258}
+.tabbar button.active{font-weight:500;color:var(--text);background:transparent}
+.tabbar button.active .glyph{color:var(--tab-color);--candle-red:#f23943;--candle-green:#00ab59}
+.tabbar button.active:after{content:"";position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:min(50%,38px);height:2.5px;border-radius:3px;background:var(--tab-color)}
 .tabbar button .glyph,.tabbar button .glyph svg{width:24px;height:24px}
 #alerts-badge-holder .badge{right:4px;top:2px;transform:none}
 body.coin-open{overflow:hidden}
@@ -92,6 +105,11 @@ body.coin-open .topbar{position:fixed;left:0;right:0;max-width:620px;margin:auto
 #best-levels .down{background:linear-gradient(to right,var(--red-soft) var(--depth),transparent var(--depth))}
 .order-panel:not(.expanded) :is(.book-head,.book-stack,.book-foot,#book-walls,#tape-reading),.order-panel.expanded #best-levels{display:none}
 .book-toggle{border:0;background:var(--bg-soft);color:var(--text);border-radius:7px;min-height:38px;width:100%}
+#view-score [hidden]{display:none!important}
+#paper-panel h3{font-size:15px;margin:18px 0 4px}
+#paper-panel .ev-big{font-size:clamp(28px,8vw,38px);font-variant-numeric:tabular-nums}
+#paper-panel .paper-trades li{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#ledger button{white-space:nowrap;font-size:clamp(13px,3.6vw,15px)}
 #view-score:not(.stats) .stats-only,#view-score.stats .records-only,#theme-toggle{display:none}
 @media(max-width:370px){
  .conn #conn-text{display:none}
@@ -206,3 +224,37 @@ html:not(.in-orion) .tabbar { grid-template-columns: repeat(4, 1fr); }
  #trades .m-tabs button{font-size:12px}
  .pick-card .section-title .faint{font-size:12px}
 }
+
+.focus:not(.trade-mode) #trade-summary,#trade-summary:empty{display:none}
+#trade-summary{margin-bottom:8px}
+#trade-summary .trade-head{padding:2px 0;min-height:32px}
+#trade-summary select{min-height:44px}
+#trade-summary small{display:block;padding:2px 0}
+.execution-box{border:1px solid var(--line);border-radius:16px;padding:15px;margin:10px 0;background:var(--surface)}
+.execution-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:16px}
+.execution-title svg{width:32px;height:32px;padding:6px;border-radius:10px;stroke:var(--text);background:var(--bg-soft);fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.execution-box p{font-size:14px;line-height:1.45;color:var(--muted);margin:10px 0 12px}
+#simulation-control{background:var(--bg-soft)}
+#simulation-control svg{background:#ffdc78;stroke:#282011}
+#simulation-state{margin-left:auto;font-size:12px;font-weight:600;background:var(--surface);border-radius:20px;padding:5px 9px}
+[data-mode=on] #simulation-state{color:var(--green)}
+[data-mode=locked] #simulation-state{color:var(--amber)}
+#simulation-command>*{display:grid;place-items:center;min-height:46px;width:100%;background:#ffca32;color:#191a1d;padding:8px;border-radius:11px;text-decoration:none;font-weight:700;font-size:15px;border:0}
+#simulation-command .stop,#simulation-command button:disabled{background:var(--surface);color:var(--text);border:1px solid var(--line)}
+#simulation-command button:disabled{color:var(--muted)}
+#simulation-options{display:block;text-align:center;color:var(--text);padding:14px 0 2px;font-size:14px}
+#exchange-settings{font-weight:600;font-size:14px;border-bottom:none;border-top:1px solid var(--line);padding:10px 0 0}
+.execution-box [hidden]{display:none!important}
+
+#report-tabs{background:var(--bg-soft);padding:3px;border-radius:10px;border:0}
+#report-tabs button{font-size:13px}
+#report-tabs .chosen{box-shadow:none;background:var(--surface);border-radius:8px;font-weight:600}
+#account-report{padding:10px 4px 22px}
+#account-report h2{font-size:19px;margin:6px 0}
+#report-term{float:right;background:var(--bg-soft);color:var(--text);border:0;padding:9px;border-radius:8px}
+#account-report h3{font-size:16px;margin:18px 0 6px}
+.report-line{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--muted)}
+.report-line b{font-weight:550;text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+.report-net{background:var(--bg-soft);border-radius:12px;padding:14px;color:var(--muted);font-size:14px}
+.report-net strong{display:block;font-weight:600;font-size:24px;margin-top:6px}
+#legacy-account{margin-top:18px;font-size:14px}

@@ -405,6 +405,12 @@ göndermez, cüzdana ve API anahtarına erişmez. Bu kapsamın dışına
   EK BOT kendisi yine emir göndermez.
 - Şu an yalnız gölge mod; gerçek emir yetkisi sahibin ayrı onayına bağlıdır. Ayrıntı `Jarvis-/docs/TRADER.md`.
 
+## Siena, video (sahibin onayı 2026-12-27)
+
+- Siena EK BOT'un içerik üreticisidir ama kodu Orion'dadır (`Jarvis-/orion-core/video/`, `app/exec/Siena*.kt`).
+  Buradaki tek parça alt çubuktaki "Video" bağlantısıdır (`/__video`, `.orion-only`); tek başına EK BOT'ta görünmez.
+- Defteri yalnız okur; analiz, kural ve eşikler Siena için değişmez. Hiçbir şeyi kendiliğinden paylaşmaz.
+
 ## Bildirim
 
 - **Kapatılan bildirim, hiç olmayan bildirimdir.** Sürekli izleme

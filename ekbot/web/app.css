@@ -4540,3 +4540,13 @@ body.chart-open {
 .paper-trades .down { color: var(--red); }
 
 .view-link svg { display: block; }
+
+/* Üç vade gölge hesap tablosu (Karne) */
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0 10px; }
+.cmp-table th, .cmp-table td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+.cmp-table th:first-child { text-align: left; }
+.cmp-table tr:first-child th { color: var(--muted); font-weight: 500; }
+.cmp-table .up { color: var(--green); }
+.cmp-table .down { color: var(--red); }
+.factor-list { margin-top: 8px; }
+.factor-list summary { color: var(--muted); cursor: pointer; padding: 4px 0; }

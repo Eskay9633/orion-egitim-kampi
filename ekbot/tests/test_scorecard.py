@@ -41,7 +41,7 @@ class ScorecardTest(unittest.TestCase):
         self.assertEqual(card["predictions"]["hits"], 12)
         self.assertEqual(card["overdue"], 1)  # açık kaydın vadesi geçti
         self.assertEqual(scorecard.scorecard(rows, T0)["overdue"], 0)
-        self.assertGreater(card["paper"]["closed_count"], 0)
+        self.assertNotIn("paper", card)
         self.assertIsNotNone(card["expectancy"]["average"])
 
     def test_overclaiming_bucket_found(self) -> None:

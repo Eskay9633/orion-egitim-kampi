@@ -1404,6 +1404,14 @@
             impact: roundTo(factor.score, 2),
         }));
 
+        // Ekranda kararın bütün gerekçeleri gösterilir (Python: factor_list).
+        // Katkı yuvarlanmaz; yuvarlama yalnız ekranda.
+        const factorList = orderedFactors.map((factor) => ({
+            name: factor.name,
+            note: factor.note,
+            impact: factor.score,
+        }));
+
         const risks = [];
 
         if (indicatorValues.adx < 15) {
@@ -1522,6 +1530,7 @@
             volume_profile: structure.profile.bins,
             indicators: indicatorValues,
             drivers: drivers,
+            factor_list: factorList,
             risks: risks,
             summary: buildSummary({
                 title: horizonConfig.title,

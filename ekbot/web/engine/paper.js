@@ -233,8 +233,48 @@
         };
     }
 
+    const COMPARE_HORIZONS = ["short", "medium", "long"];
+
+    // Üç vadenin gölge hesabı yan yana (Python: compare_horizons).
+    // Aynı defter, aynı para, aynı komisyon ve kayma; ayardaki vade değişmez.
+    function compareHorizons(entries, options) {
+        const rows = {};
+
+        COMPARE_HORIZONS.forEach((horizon) => {
+            const book = ledger(
+                entries,
+                Object.assign({}, options || {}, { horizon: horizon })
+            );
+            rows[horizon] = {
+                closed_count: book.closed_count,
+                open_count: book.open.length,
+                wins: book.wins,
+                win_rate: book.win_rate,
+                win_low: book.win_low,
+                win_high: book.win_high,
+                return_percent: book.return_percent,
+                realized_pnl: book.realized_pnl,
+                fees_paid: book.fees_paid,
+                max_drawdown_percent: book.max_drawdown_percent,
+                expectancy: book.expectancy,
+            };
+        });
+
+        const base = Object.assign({}, settings(), options || {});
+
+        return {
+            horizons: rows,
+            order: COMPARE_HORIZONS.slice(),
+            current: base.horizon,
+            fee_rate: base.fee_rate,
+            slippage: base.slippage,
+            start_balance: base.start_balance,
+        };
+    }
+
     root.SBPaper = {
         ledger: ledger,
+        compareHorizons: compareHorizons,
         entryPrice: entryPrice,
         settings: settings,
     };

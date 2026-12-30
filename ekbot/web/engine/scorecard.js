@@ -1,11 +1,4 @@
-/* Karne özeti: botun kendi ölçüsü tek bakışta (sahibin kararı
-   2026-12-19). Orion'un denetim masası (Mike › Lyra) bunu cihazdan
-   okur; hesap Orion'da üçüncü kez yazılmaz. Yeni ölçü yoktur:
-   isabet, beklenen değer, kağıt hesabı, kalibrasyon ve ölçülmeyi
-   bekleyen kayıt sayısı karnenin kendi sayılarıdır.
-
-   signals/scorecard.py ile aynı hesap; tests/test_scorecard.py
-   karşılaştırır. */
+/* Sinyal özeti. Eski kağıt hesap yalnız arşiv geçişinde hesaplanır. */
 (function (root) {
     "use strict";
 
@@ -52,7 +45,6 @@
         const summary = root.SBJournal.stats(list);
         const signals = summary.signals;
         const exp = summary.expectancy;
-        const book = root.SBPaper.ledger(list);
 
         return {
             v: VERSION,
@@ -73,16 +65,6 @@
                 low: exp.low,
                 high: exp.high,
                 sign_clear: exp.sign_clear,
-            },
-            paper: {
-                start_balance: book.start_balance,
-                equity: book.equity,
-                return_percent: book.return_percent,
-                closed_count: book.closed_count,
-                win_rate: book.win_rate,
-                max_drawdown_percent: book.max_drawdown_percent,
-                fees_paid: book.fees_paid,
-                open_count: book.open.length,
             },
             calibration: worstCalibration(summary.buckets),
             overdue: overdue(list, now),

@@ -246,5 +246,71 @@ class PaperParityTest(unittest.TestCase):
             self.assert_close(py, js)
 
 
+class HorizonCompareTest(unittest.TestCase):
+    assert_close = PaperParityTest.assert_close
+
+    """Üç vade aynı defter ve maliyetle; ayar değişmez (2026-12-30)."""
+
+    def book(self) -> list[dict]:
+        rows = []
+        for i, horizon in enumerate(("short", "medium", "long") * 4):
+            win = i % 3 != 1
+            rows.append(
+                rec(
+                    symbol=f"H{i}USDT",
+                    t=i * 30,
+                    horizon=horizon,
+                    status="hit" if win else "miss",
+                    exit_price=108.0 if win else 96.0,
+                )
+            )
+        return rows
+
+    def test_each_horizon_is_its_own_ledger(self) -> None:
+        rows = self.book()
+        cmp = paper.compare_horizons(rows)
+        for horizon in ("short", "medium", "long"):
+            alone = paper.ledger(rows, {"horizon": horizon})
+            got = cmp["horizons"][horizon]
+            self.assertEqual(got["closed_count"], alone["closed_count"])
+            self.assertAlmostEqual(got["return_percent"], alone["return_percent"])
+
+    def test_same_costs_and_setting_untouched(self) -> None:
+        cmp = paper.compare_horizons(self.book())
+        self.assertEqual(cmp["current"], config.PAPER_HORIZON)
+        self.assertEqual(cmp["fee_rate"], config.PAPER_FEE_RATE)
+        self.assertEqual(cmp["slippage"], config.PAPER_SLIPPAGE)
+        self.assertEqual(paper.settings()["horizon"], config.PAPER_HORIZON)
+
+    @unittest.skipUnless(NODE, "node yok")
+    def test_engines_agree(self) -> None:
+        rows = self.book()
+        result = subprocess.run(
+            [NODE, str(RUNNER)],
+            input=json.dumps({"mode": "paper_compare", "entries": rows, "options": None}),
+            capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr[:1500])
+        js = json.loads(result.stdout)
+        py = json.loads(json.dumps(paper.compare_horizons(rows)))
+        self.assert_close(py, js)
+
+
+class HorizonCompareScreenTest(unittest.TestCase):
+    def test_karne_shows_the_three_horizons(self) -> None:
+        app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+        api = (ROOT / "web" / "engine" / "api.js").read_text(encoding="utf-8")
+        self.assertIn("function horizonCompareCard()", app)
+        self.assertIn("${horizonCompareCard()}", app)
+        self.assertIn("paperCompare:", api)
+        self.assertIn("Yatırım tavsiyesi değildir", app)
+
+    def test_compare_never_feeds_trader(self) -> None:
+        app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+        body = app.split("function horizonCompareCard()", 1)[1].split("function renderScore()", 1)[0]
+        for word in ("SignalBotNative", "trader", "Trader."):
+            self.assertNotIn(word, body)
+
+
 if __name__ == "__main__":
     unittest.main()

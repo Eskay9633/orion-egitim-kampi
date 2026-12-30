@@ -5,7 +5,7 @@ EK BOT'un ne kadar iyi gittiğini bilmek ister. Hesabı Orion'da üçüncü
 kez yazmak iki motoru tutarlı tutmayı imkânsız kılardı; bu yüzden özet
 burada, defterin kendi fonksiyonlarıyla kurulur ve Orion yalnızca
 okur. Yeni bir ölçü icat edilmez: tahmin isabeti (Wilson aralığıyla),
-beklenen değer, kağıt hesabı, kalibrasyon ve ölçülmeyi bekleyen
+beklenen değer, kalibrasyon ve ölçülmeyi bekleyen
 kayıt sayısı zaten karnede olan sayılardır.
 
 Sayılar burada yuvarlanmaz. `web/engine/scorecard.js` aynı hesaptır;
@@ -14,7 +14,7 @@ Sayılar burada yuvarlanmaz. `web/engine/scorecard.js` aynı hesaptır;
 
 from __future__ import annotations
 
-from signals import journal, paper
+from signals import journal
 
 VERSION = 1
 
@@ -65,7 +65,6 @@ def scorecard(entries: list[dict], now: int) -> dict:
     summary = journal.stats(entries)
     signals = summary["signals"]
     exp = summary["expectancy"]
-    book = paper.ledger(entries)
 
     return {
         "v": VERSION,
@@ -86,16 +85,6 @@ def scorecard(entries: list[dict], now: int) -> dict:
             "low": exp["low"],
             "high": exp["high"],
             "sign_clear": exp["sign_clear"],
-        },
-        "paper": {
-            "start_balance": book["start_balance"],
-            "equity": book["equity"],
-            "return_percent": book["return_percent"],
-            "closed_count": book["closed_count"],
-            "win_rate": book["win_rate"],
-            "max_drawdown_percent": book["max_drawdown_percent"],
-            "fees_paid": book["fees_paid"],
-            "open_count": len(book["open"]),
         },
         "calibration": worst_calibration(summary["buckets"]),
         "overdue": overdue(entries, now),

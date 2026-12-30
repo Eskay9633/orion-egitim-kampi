@@ -1400,6 +1400,18 @@ def forecast_horizon(
         for factor in ordered_factors[:5]
     ]
 
+    # Ekranda kararın bütün gerekçeleri gösterilir; ilk beşi
+    # "drivers", tamamı aynı sırayla "factor_list". Katkı yuvarlanmaz:
+    # yuvarlama yalnız ekranda, iki motor ham değerde karşılaştırılır.
+    factor_list = [
+        {
+            "name": factor["name"],
+            "note": factor["note"],
+            "impact": factor["score"],
+        }
+        for factor in ordered_factors
+    ]
+
     risks: list[str] = []
 
     if indicators["adx"] < 15:
@@ -1519,6 +1531,7 @@ def forecast_horizon(
         "volume_profile": structure["profile"]["bins"],
         "indicators": indicators,
         "drivers": drivers,
+        "factor_list": factor_list,
         "risks": risks,
         "summary": build_summary(
             title=horizon_config["title"],

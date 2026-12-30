@@ -113,8 +113,8 @@ class BottomNavTest(unittest.TestCase):
         nav = HTML[HTML.index('<nav class="tabbar"') :]
         nav = nav[: nav.index("</nav>")]
 
-        self.assertEqual(nav.count("<svg"), 5)
-        self.assertEqual(nav.count("stroke-linecap"), 5)
+        self.assertEqual(nav.count("<svg"), 6)
+        self.assertEqual(nav.count("stroke-linecap"), 6)
         self.assertNotIn("📈", nav)
 
     def test_every_tab_is_large_enough(self) -> None:

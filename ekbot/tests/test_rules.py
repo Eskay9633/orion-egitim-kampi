@@ -370,5 +370,52 @@ class RuleTest(unittest.TestCase):
         self.assertIn("R", check["detail"])
 
 
+class ConfirmationSummaryTest(unittest.TestCase):
+    """Alım özeti yalnız gerçekten sağlanan onayı söyler (iki motor)."""
+
+    CASES = (
+        ("pass", "pass", "pass"),
+        ("pass", "fail", "pass"),
+        ("pass", "pass", "fail"),
+        ("fail", "fail", "pass"),
+        ("pass", "info", "fail"),
+        ("fail", "fail", "fail"),
+    )
+
+    @staticmethod
+    def checks(k4: str, k5: str, k6: str) -> list[dict]:
+        return [
+            rules.rule("K4", "Trend gücü", k4, "", 12),
+            rules.rule("K5", "Hacim onayı", k5, "", 10),
+            rules.rule("K6", "Emir defteri", k6, "", 10),
+        ]
+
+    def test_all_confirmed_keeps_the_old_sentence(self) -> None:
+        text = rules.confirmation_summary(self.checks("pass", "pass", "pass"))
+        self.assertTrue(text.startswith("Trend, hacim ve emir defteri aynı yönde"))
+
+    def test_failed_volume_is_not_claimed(self) -> None:
+        text = rules.confirmation_summary(self.checks("pass", "fail", "pass"))
+        self.assertNotIn("aynı yönde", text)
+        self.assertIn("onaylayan: trend ve emir defteri", text)
+        self.assertIn("onaylamayan: hacim", text)
+
+    def test_unmeasured_is_named(self) -> None:
+        text = rules.confirmation_summary(self.checks("pass", "info", "fail"))
+        self.assertIn("ölçülemeyen: hacim", text)
+        self.assertIn("onaylamayan: emir defteri", text)
+
+    def test_engines_agree(self) -> None:
+        from tests.test_parity import NODE, run_engine
+
+        if not NODE:
+            self.skipTest("node yok")
+
+        for case in self.CASES:
+            checks = self.checks(*case)
+            actual = run_engine({"mode": "confirmation", "checks": checks})
+            self.assertEqual(actual["summary"], rules.confirmation_summary(checks), case)
+
+
 if __name__ == "__main__":
     unittest.main()
