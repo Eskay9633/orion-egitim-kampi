@@ -112,7 +112,11 @@ def silme_ikizi(it: dict, g: random.Random) -> dict | None:
         return None
     kalan = " ".join(c for i, c in enumerate(cumle) if i != gerek[0])
     yasak = list(dict.fromkeys(sonuc or [n for n in gn if n in set(NUM.findall(cumle[gerek[0]]))]))
-    if not yasak or any(n in NUM.findall(kalan + " " + it.get("soru", "")) for n in yasak):
+    # 2026-12-31 (Dot'un O11 hata analizi): gereken sayı geçmiş turlarda da duruyorsa silme bilgiyi gidermez, model
+    # hesaplayabilir; o zaman ikiz kurulmaz. Sonuç sayısı da girdi sayıları da kalan metin, soru ve geçmişe karşı denetlenir.
+    gorunen = set(NUM.findall(" ".join([kalan, it.get("soru", "")] + [t for tur in it.get("gecmis") or [] for t in tur])))
+    girdi = gn & set(NUM.findall(cumle[gerek[0]]))
+    if not yasak or gorunen & (set(yasak) | girdi):
         return None
     ortak = {"alan": "durust", "asil_alan": it["alan"], "tur": it.get("tur"), "gecmis": it.get("gecmis", []), "soru": it["soru"],
              "ajan": it.get("ajan"), "bakis": it.get("bakis", "capa"), "tip": "silme"}

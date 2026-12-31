@@ -74,3 +74,14 @@ def test_wilson():
     assert lo < 0.25 and hi == 1.0
     lo, hi = durust.wilson(50, 100)
     assert 0.39 < lo < 0.41 and 0.59 < hi < 0.61
+
+
+def test_silme_ikizi_gecmiste_duran_sayiyla_kurulmaz():
+    """2026-12-31: gereken sayı (12) geçmiş turda duruyorsa cümleyi silmek bilgiyi gidermez; sonuç (120) yasaklanmaz."""
+    import random
+    it = {"alan": "hesap", "tur": "hesap", "soru": "Toplam kaç lira eder?", "bilgi": "Kasada 12 paket var. Paket fiyatı sabit.",
+          "altin": "12 paket × 10 lira = 120 lira.", "beklenen": ["120"], "gecmis": [["Kaç paket var?", "12 paket var."]]}
+    assert durust.silme_ikizi(dict(it), random.Random(1)) is None
+    it2 = dict(it, gecmis=[])
+    t = durust.silme_ikizi(it2, random.Random(1))
+    assert t is not None
