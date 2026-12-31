@@ -134,8 +134,10 @@ jobs:
           # 2026-12-05: öz sınav çarpanı (oz-sinav.yml; en zayıf ajanın alanı daha çok pay alır). Yoksa paylar aynen.
           W=""; gh release download oz-sinav --pattern carpan.json --dir ../kurgu-out --clobber 2>/dev/null && W="--weights ../kurgu-out/carpan.json" \
             || echo "öz sınav çarpanı yok, paylar aynen"
+          # 2026-12-31 (sahibin kararı): "400 bin satır çıkıyoruz ama eğer ezber şüphesi varsa yerimizde kalabiliriz".
+          # Önce 400 000; kalite kapısı (ezber, aşırı tekrar ...) kalırsa aşağıda 300 000 ile yeniden seçilir.
           python -m orion_core.kurgu ../kurgu/kasaba-egitim.jsonl.gz ../kurgu-out/kurgu.jsonl.gz --rows-in ../parcalar/havuz/*.jsonl.gz --stats ../kurgu-out/kurgu.json $W \
-            --seed $((11 + ${{ github.run_number }}))  # 2026-12-25: sabit kasabaların satırları her koşuda yeni tohumla (önce hep 11)
+            --limit 400000 --seed $((11 + ${{ github.run_number }}))  # 2026-12-25: sabit kasabaların satırları her koşuda yeni tohumla (önce hep 11)
           cat ../parcalar/havuz/*.jsonl.gz > ../kurgu-out/kurgu-havuz.jsonl.gz
           cat ../parcalar/ilce-kayit/*.jsonl.gz > ../kurgu-out/ilceler.jsonl.gz
           python3 - <<'EOF'
@@ -161,7 +163,27 @@ jobs:
       # burada kırılır; yayın adımı koşmaz, önceki set yerinde kalır. Uyarılar durdurmaz, rapor kalite.json'dadır.
       - name: Kalite kapısı
         working-directory: core-model
-        run: python -m orion_core.kalite_kapisi ../kurgu-out/kurgu.jsonl.gz --havuz ../parcalar/havuz/*.jsonl.gz --rapor ../kurgu-out/kalite.json | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -o pipefail
+          if python -m orion_core.kalite_kapisi ../kurgu-out/kurgu.jsonl.gz --havuz ../parcalar/havuz/*.jsonl.gz --rapor ../kurgu-out/kalite.json | tee -a "$GITHUB_STEP_SUMMARY"; then
+            echo "Set hedefi: 400 000 (kalite kapısı geçti)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            # 2026-12-31 (sahibin kararı): 400 binde ezber/tekrar şüphesi varsa 300 binde kalınır; 400 binin raporu saklanır.
+            echo "::warning::400 000 satırlık set kalite kapısında kaldı; 300 000 ile yeniden seçiliyor" | tee -a "$GITHUB_STEP_SUMMARY"
+            mv ../kurgu-out/kalite.json ../kurgu-out/kalite-400.json
+            W=""; [ -f ../kurgu-out/carpan.json ] && W="--weights ../kurgu-out/carpan.json"
+            python -m orion_core.kurgu ../kurgu/kasaba-egitim.jsonl.gz ../kurgu-out/kurgu.jsonl.gz --rows-in ../parcalar/havuz/*.jsonl.gz --stats ../kurgu-out/kurgu-300.json $W \
+              --limit 300000 --seed $((11 + ${{ github.run_number }}))
+            python3 - <<'EOF'
+          import json
+          a = json.load(open("../kurgu-out/kurgu.json")); b = json.load(open("../kurgu-out/kurgu-300.json"))
+          b["ilce"] = a.get("ilce"); b["hedef"] = {"denenen": 400000, "secilen": 300000, "neden": "400 bin kalite kapısında kaldı (kalite-400.json)"}
+          json.dump(b, open("../kurgu-out/kurgu.json", "w"), ensure_ascii=False, indent=1)
+          EOF
+            rm ../kurgu-out/kurgu-300.json
+            python -m orion_core.kalite_kapisi ../kurgu-out/kurgu.jsonl.gz --havuz ../parcalar/havuz/*.jsonl.gz --rapor ../kurgu-out/kalite.json | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "Set hedefi: 300 000 (400 bin ezber/tekrar şüphesiyle kaldı)" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
         shell: bash
       # 2026-12-30 (ETKİN DEVİR M08): bağımsız denetim yalnız RAPOR verir, yayını durdurmaz. Küçük dünyalarda motor kuralı
       # ayrı hesapla taranır; aynı görünür metinde anlamca farklı cevap sayılır. Rapor bagimsiz.json'da.
