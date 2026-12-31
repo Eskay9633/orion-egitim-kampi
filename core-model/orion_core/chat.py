@@ -1058,9 +1058,19 @@ def generate(model: TinyGpt, bpe: BPE, text: str, max_new: int = 80, temperature
     ids = [BOS] + bpe.encode(text)
     out: list[int] = []
     model.eval()
+    dev = next(model.parameters()).device
+    # 2026-12-31 (öz sınav süresi): anahtar-değer önbelleğiyle her adımda yalnız yeni belirteç hesaplanır; istem + cevap
+    # pencereyi aşarsa eski yol (kaydırmalı tam hesap). Açgözlü cevap aynı kalır (test: test_chat.py önbellek eşliği).
+    past = None
     for _ in range(max_new):
-        x = torch.tensor([ids[-model.config.ctx:]], device=next(model.parameters()).device)
-        logits = model(x)[0, -1]
+        if len(ids) <= model.config.ctx and hasattr(model, "forward_kv"):
+            x = torch.tensor([ids if past is None else ids[-1:]], device=dev)
+            lg, past = model.forward_kv(x, past)
+            logits = lg[0, -1]
+        else:
+            past = None
+            x = torch.tensor([ids[-model.config.ctx:]], device=dev)
+            logits = model(x)[0, -1]
         if repeat_penalty > 1 and out:
             logits = logits.clone()
             for t in set(out[-REPEAT_WINDOW:]):

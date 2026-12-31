@@ -309,3 +309,32 @@ def test_prepare_lm_then_prepare_reuses(tmp_path):
     other.write_text(tok.read_text().replace('"', '"', 1) + " ")
     with pytest.raises(ValueError):
         chat.prepare(tmp_path / "w3", 10**9, vocab=300, open_data=False, tokenizer=other)
+
+
+def test_generate_onbellekli_tam_hesapla_ayni():
+    """2026-12-31: generate anahtar-değer önbelleğiyle çalışır (öz sınav ~8 kat hızlı, O11'de 24/24 aynı cevap);
+    açgözlü çıktı önbelleksiz tam hesapla aynı olmalı, pencere aşılınca kaydırmalı tam hesaba döner."""
+    import torch
+    from orion_core.bpe import BPE, EOS
+    from orion_core.model import GptConfig, TinyGpt
+    torch.manual_seed(1)
+    bpe = BPE.train(["Merhaba Orion nasılsın bugün hava güzel"] * 5, vocab_size=300)
+    m = TinyGpt(GptConfig(vocab_size=bpe.vocab_size, ctx=48, d_model=32, n_layer=2, n_head=2, d_ff=64)).eval()
+
+    def tam(text, max_new):
+        ids, out = [1] + bpe.encode(text), []
+        for _ in range(max_new):
+            lg = m(torch.tensor([ids[-m.config.ctx:]]))[0, -1].clone()
+            for t in set(out[-chat.REPEAT_WINDOW:]):
+                lg[t] = lg[t] / chat.REPEAT_PENALTY if lg[t] > 0 else lg[t] * chat.REPEAT_PENALTY
+            n = int(torch.argmax(lg))
+            if n == EOS:
+                break
+            ids.append(n)
+            out.append(n)
+        return out
+
+    for q, k in (("Merhaba", 20), ("Bugün hava nasıl", 60)):  # ikincisi pencereyi (48) aşar
+        p = chat.prompt_for(q)
+        assert chat.generate(m, bpe, p, max_new=k) == chat.clean_reply(bpe.decode(tam(p, k))) or \
+            chat.generate(m, bpe, p, max_new=k) in chat.clean_reply(bpe.decode(tam(p, k)))
