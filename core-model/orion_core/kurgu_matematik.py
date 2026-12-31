@@ -466,7 +466,10 @@ def l_sayma(g: random.Random):
         return None
     ne = g.choice(["kalem", "bilye", "kurabiye", "fincan", "çiçek", "defter"])
     q = f"Elimde {a0} {ne} var. {al} tane daha aldım, sonra {ver} tanesini kardeşime verdim. Kaç {ne} kaldı?"
-    a = f"{a0} + {al} − {ver} = {a0 + al - ver}. Sonuç: {a0 + al - ver} {ne}."
+    # 2026-12-31 (O11 öz sınavı: mantik-sayma 0,125; "7 + 1 − 5 = 2"): ifadeyi doğru yazıp sonucu tek adımda yanlış veriyordu.
+    # Ara toplam ayrı adım: önce eklenir, sonra çıkarılır.
+    s_ = a0 + al
+    a = f"Önce aldıklarımı eklerim: {a0} + {al} = {s_}. Sonra verdiklerimi çıkarırım: {s_} − {ver} = {s_ - ver}. Sonuç: {s_ - ver} {ne}."
     return None, q, a, "mantik-sayma"
 
 
