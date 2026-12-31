@@ -1,0 +1,2 @@
+a02f18bb6a4cb7cc79a9b48a96c6c1ebe1ead2e88e7fbaa4a3996cb6c4e1c10d diyalog-kurgu/kurgu.jsonl.gz
+400 000 konuşma, uzun koşu 52975971457 (kod e1c2f01), kalite kapısı ilk denemede geçti. Bu değer değişmeden temiz hat başka girdiyle başlamaz.

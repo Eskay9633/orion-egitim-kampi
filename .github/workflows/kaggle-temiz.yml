@@ -1,0 +1,110 @@
+name: kaggle-temiz
+
+# 2026-12-31 (sahibin kuralı: "eğitim verisi yalnızca kendi simülasyonumuzdan gelmeli"): YALNIZ kurgu simülasyon
+# paketiyle sıfırdan eğitim hattı (kaggle/orion_temiz.py). Karışık hattan (kaggle.yml) tamamen ayrıdır: ayrı çekirdek
+# (orion-temiz-<boy>), ayrı devam noktası (kaggle-devam-temiz-<boy>), ayrı sonuç Release'i (sohbet-temiz-...).
+# O11 devam noktasına (kaggle-devam-<boy>) ve eski Release'lere dokunmaz, hiçbir şey silmez.
+#   kaggle/temiz-istek.txt   satır 1: Unix zamanı (son 30 dk), satır 2: "BOYUT ADIM SÜRE_DK" → oturum başlatır.
+#                            Eğitim başlatmak SAHİBİN ONAYINA bağlıdır; dosya onaysız itilmez.
+#   kaggle/temiz-topla.txt   değişince: biten oturumun sonucunu toplar (yeni oturum açmaz).
+# Girdi: diyalog-kurgu/kurgu.jsonl.gz, sha256 kaggle/temiz-girdi.txt'de sabit; Release'teki dosya farklıysa başlamaz.
+on:
+  push:
+    branches: [main]
+    paths: ['kaggle/temiz-istek.txt', 'kaggle/temiz-topla.txt']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kaggle-temiz
+  cancel-in-progress: false
+
+env:
+  KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+  KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+  KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  temiz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - run: pip install -q kaggle
+      - name: Ne istendi
+        id: n
+        run: |
+          F=kaggle/temiz-istek.txt; [ -f "$F" ] || F=kaggle/temiz-topla.txt
+          read SIZE STEPS SURE < <(sed -n 2p "$F")
+          # Simülasyon konuşmaları 1024 belirteçlik pencereye göre bölünmeden durur: yalnız dev (pencere 1024)
+          case "$SIZE" in dev) ;; *) echo "::error::boyut geçersiz: $SIZE (yalnız dev)"; exit 1;; esac
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"; echo "steps=$STEPS" >> "$GITHUB_OUTPUT"; echo "sure=${SURE:-540}" >> "$GITHUB_OUTPUT"
+          echo "kid=$KAGGLE_USERNAME/orion-temiz-$SIZE" >> "$GITHUB_OUTPUT"
+          BASLAT=false
+          if git diff --name-only HEAD~1 HEAD | grep -qx kaggle/temiz-istek.txt; then
+            BT=$(head -1 kaggle/temiz-istek.txt | tr -dc 0-9); NOW=$(date -u +%s)
+            [ -n "$BT" ] && [ $((NOW - BT)) -ge 0 ] && [ $((NOW - BT)) -lt 1800 ] && BASLAT=true
+          fi
+          echo "baslat=$BASLAT" >> "$GITHUB_OUTPUT"; echo "başlatma: $BASLAT"
+      - name: Durum
+        id: st
+        run: |
+          S=$(kaggle kernels status "${{ steps.n.outputs.kid }}" 2>&1 | tr 'A-Z' 'a-z' || true); echo "$S"
+          case "$S" in *running*|*queued*) echo "go=false" >> "$GITHUB_OUTPUT";;
+                       *complete*) echo "go=collect" >> "$GITHUB_OUTPUT";;
+                       *) echo "go=start" >> "$GITHUB_OUTPUT";; esac
+      - name: Sonucu topla (yeni Release; eski hiçbir şey silinmez)
+        if: steps.st.outputs.go == 'collect'
+        run: |
+          mkdir -p kout && kaggle kernels output "${{ steps.n.outputs.kid }}" -p kout
+          T=$(find kout -name temiz.json | head -1); M=$(find kout -path '*chat-export/manifest.json' | head -1)
+          [ -n "$T" ] && [ -n "$M" ] || { echo "Çıktıda model ya da temiz.json yok"; exit 0; }
+          python3 - "$T" <<'PY'
+          import json, sys
+          t = json.load(open(sys.argv[1])); want = open("kaggle/temiz-girdi.txt").read().split()[0]
+          assert t["hat"] == "orion-temiz-v1" and t["kurgu_sha256"] == want, t
+          print("temiz kimlik:", json.dumps(t, ensure_ascii=False))
+          PY
+          EXP=$(dirname "$M"); RUN=$(dirname "$EXP")/chat-run; SIZE=${{ steps.n.outputs.size }}
+          STEP=$(python3 -c "import json;print(json.load(open('$M'))['step'])")
+          TAG="sohbet-temiz-$SIZE-$(printf '%07d' $STEP)"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" $EXP/model.bin $EXP/tokenizer.json $EXP/manifest.json $EXP/samples.json "$T" \
+              --target "$GITHUB_SHA" --prerelease --title "Sohbet beyni (yalnız kendi simülasyonu) $TAG" \
+              --notes "Yalnız Orion simülasyonu (kurgu-kasaba) + V7 sözlük, sıfırdan; öğretmen yok. Girdi kimliği temiz.json."
+          fi
+          CK="kaggle-devam-temiz-$SIZE"
+          gh release view "$CK" >/dev/null 2>&1 || gh release create "$CK" --prerelease --title "Temiz hat devam noktası" --notes "Yalnız kendi simülasyonu hattı"
+          gh release delete-asset "$CK" ckpt.pt -y 2>/dev/null || true
+          split -b 1900000000 -d -a 2 "$RUN/ckpt.pt" "$RUN/ckpt.pt.part"
+          gh release upload "$CK" "$RUN"/ckpt.pt.part* "$RUN/tokenizer.json" "$T" --clobber
+      - name: Yeni oturum başlat (yalnız taze temiz-istek, sahibin onayıyla)
+        if: steps.n.outputs.baslat == 'true' && steps.st.outputs.go != 'false'
+        run: |
+          SIZE=${{ steps.n.outputs.size }}
+          # Karışık hattın oturumu sürüyorsa iki oturum aynı GPU kotasını yer: başlama
+          O=$(kaggle kernels status "$KAGGLE_USERNAME/orion-sohbet-$SIZE" 2>&1 | tr 'A-Z' 'a-z' || true)
+          case "$O" in *running*|*queued*) echo "::error::orion-sohbet-$SIZE hâlâ çalışıyor; önce o durmalı"; exit 1;; esac
+          WANT=$(head -1 kaggle/temiz-girdi.txt | awk '{print $1}')
+          R="https://github.com/$GITHUB_REPOSITORY/releases/download"
+          gh release download diyalog-kurgu -p kurgu.jsonl.gz -D kin
+          GOT=$(sha256sum kin/kurgu.jsonl.gz | awk '{print $1}')
+          [ "$GOT" = "$WANT" ] || { echo "::error::diyalog-kurgu değişmiş ($GOT ≠ $WANT): temiz-girdi.txt güncellenmeden başlamaz"; exit 1; }
+          [ "$(sha256sum egitim/sohbet-tokenizer-v7.json | awk '{print $1}')" = 281760af460af75de420b6d722367844327c9ade97bfa01305976974a92f9027 ] || { echo "::error::V7 dosyası farklı"; exit 1; }
+          case "$SIZE" in buyuk) BATCH=24;; dev) BATCH=8;; *) BATCH=32;; esac
+          mkdir -p kpush
+          sed -e "s#__KURGU__#$R/diyalog-kurgu/kurgu.jsonl.gz#" -e "s#__KURGUSHA__#$WANT#" -e "s#__CODESHA__#$GITHUB_SHA#g" \
+              -e "s/__SIZE__/$SIZE/g" -e "s/__STEPS__/${{ steps.n.outputs.steps }}/" -e "s/__BATCH__/$BATCH/" \
+              -e "s/__BUDGET__/${{ steps.n.outputs.sure }}/" kaggle/orion_temiz.py > kpush/orion_temiz.py
+          grep -n '"__[A-Z]*__"' kpush/orion_temiz.py && { echo "::error::doldurulmamış ayar"; exit 1; } || true
+          cat > kpush/kernel-metadata.json <<JSON
+          {"id": "${{ steps.n.outputs.kid }}", "title": "orion-temiz-$SIZE", "code_file": "orion_temiz.py",
+           "language": "python", "kernel_type": "script", "is_private": true, "machine_shape": "NvidiaTeslaT4",
+           "enable_gpu": true, "enable_internet": true, "dataset_sources": [], "kernel_sources": [], "competition_sources": []}
+          JSON
+          kaggle kernels push -p kpush 2>&1 | tee push.log
+          if grep -qi "quota" push.log; then echo "::warning::Kaggle GPU kotası dolu"; elif grep -qi "error" push.log; then exit 1; fi
