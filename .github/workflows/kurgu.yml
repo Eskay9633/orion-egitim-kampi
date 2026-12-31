@@ -201,6 +201,21 @@ jobs:
         run: |
           N=$(python3 -c "import json;print(json.load(open('kurgu-out/kurgu.json'))['toplam'])")
           if [ "$N" -lt 500 ]; then echo "::error::çok az diyalog ($N); yayınlanmadı"; exit 1; fi
+          # 2026-12-31 (sahibin kararı, temiz hat): temiz eğitimin girdisi (kaggle/temiz-girdi.txt) diyalog-kurgu'nun üstüne
+          # yazılmadan önce kendi Release'ine dondurulur; dondurulamıyorsa yeni set yayınlanmaz.
+          WANT=$(head -1 kaggle/temiz-girdi.txt 2>/dev/null | awk '{print $1}')
+          if [ -n "$WANT" ]; then
+            T="kurgu-temiz-${WANT:0:8}"
+            if ! gh api "repos/$GITHUB_REPOSITORY/releases/tags/$T" --jq '.assets[].name' 2>/dev/null | grep -qx kurgu.jsonl.gz; then
+              mkdir -p dondur; gh release download diyalog-kurgu -p kurgu.jsonl.gz -D dondur --clobber
+              GOT=$(sha256sum dondur/kurgu.jsonl.gz | awk '{print $1}')
+              [ "$GOT" = "$WANT" ] || { echo "::error::temiz hat girdisi $WANT dondurulmamış ve diyalog-kurgu'da yok ($GOT); yayınlanmadı"; exit 1; }
+              gh release view "$T" >/dev/null 2>&1 || gh release create "$T" --prerelease --title "Temiz hat girdisi: kurgu ${WANT:0:8}" \
+                --notes "Dondurulmuş temiz eğitim girdisi (yalnız kendi simülasyonumuz), sha256 $WANT. Üstüne yazılmaz; yeni uzun koşular diyalog-kurgu'ya gider."
+              gh release upload "$T" dondur/kurgu.jsonl.gz
+              echo "Temiz hat girdisi dondu: $T" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
           OZET=$(python3 -c "import json;d=json.load(open('kurgu-out/kurgu.json'));print(json.dumps({k:d[k] for k in ('toplam','havuzdan','aileler','ilce')},ensure_ascii=False))")
           NOTES="Kurgu kasaba diyalogları (sahne, kişi, ilişki, mahalle, olay; pazar/matematik, adliye/kural-çelişki, çok turlu bağlam, okul+kütüphane dersleri — kasabanın kendi kitaplığı: kurmaca yazarlar, bölüm metni kasabanın olay kaydından, lisans orion-kendi; proje ekipleri/yönetim, kasaba borsası — kurgu coin, yatırım tavsiyesi değildir; Kasaba 2.0: okul+bilgi yarışması, Kasaba TV, gazete arşivi, bölgeler ve turist rehberi, postane/sipariş; 2026-12-04 İlçe: merkez + 5 kasaba, otobüs, göç, nüfus, meclis bütçesi, ilçe pazarı, gazete, nöbetçi eczane). Bu koşu (çalıştırma ${{ github.run_number }}): ${OZET}. Kaynak: Orion kasaba simülasyonu (sahibin kendi projesi, lisans orion-kendi; kişisel veri yok; Orion adı kasabada Arin olarak değiştirildi)."
           gh release view diyalog-kurgu >/dev/null 2>&1 || gh release create diyalog-kurgu --prerelease --title "Diyalog: kurgu kasaba" --notes "$NOTES"

@@ -1,7 +1,7 @@
 # Orion sohbet beyni — YALNIZ KENDİ SİMÜLASYONUMUZDAN sıfırdan eğitim (Kaggle ekran kartı oturumu).
 # Sahibin kuralı (2026-12-31): "eğitim verisi yalnızca kendi simülasyonumuzdan gelmeli". O12'nin karışık hattının
 # (orion_sohbet.py: derlem, hazır veri, açık setler, çeviri, dmmath, kod, öğretmen) yerine ayrı, kapalı hat:
-#   * tek girdi: diyalog-kurgu/kurgu.jsonl.gz, sha256 sabit (kaggle-temiz.yml doldurur), uymazsa DUR;
+#   * tek girdi: kurgu-temiz-<sha8>/kurgu.jsonl.gz (dondurulmuş), sha256 sabit (kaggle-temiz.yml doldurur), uymazsa DUR;
 #   * tokenizer: V7 paketi (19.919), depo commit'inden, sha256 sabit, uymazsa DUR;
 #   * kod: halka açık depo, sabit commit (oturum boyunca değişmez);
 #   * prepare --yalniz-kendi --sadece-sim: kişilik diyaloğu, Vikipedi, derlem, hazır veri, açık set, MKQA YOK;
