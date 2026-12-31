@@ -1,0 +1,2 @@
+v7
+# 2026-12-31 sahibin kararı: Oturum 12 ve 13 V7 tokenizer ile (19.919); ilk satır v7 değilse etkin 17.408
