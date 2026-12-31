@@ -123,3 +123,22 @@ def test_run_iki_argumanli_cevaplayici():
     seen = []
     oz_sinav.run(items, lambda p, it: seen.append(it["altin"]) or "a b c", minutes=1)
     assert seen == ["a b c"]
+
+
+def test_kalan_kayitli_cevaplari_korur_eksikleri_tamamlar():
+    """2026-12-31: yarıda kalan sınavda kayıtlı cevap yeniden sorulmaz; kalan maddeler cevaplanınca eski + yeni parça tek karne."""
+    from orion_core.oz_sinav import birlestir, kalan, run
+    items = [{"alan": a, "tur": "t", "soru": f"soru {i}", "bilgi": None, "altin": "x", "ajan": "emma",
+              "gecmis": [], "beklenen": ["x"], "biri": [], "yasak": []}
+             for i, a in enumerate(["hava", "lig"] * 6)]
+    items.append(dict(items[0]))  # aynı soru iki maddede: sırayla dağıtılır
+    eski = run(items[:5], lambda p: "x", 10, ordered=True)
+    k = kalan([eski], items)
+    assert len(k) == len(items) - 5 and all(it in items for it in k)
+    assert kalan([eski, run(k, lambda p: "x", 10, ordered=True)], items) == []
+    yeni = [run(k[i::3], lambda p: "x", 10, ordered=True) for i in range(3)]
+    res = birlestir([eski] + yeni, items)
+    assert res["soru"] == res["toplam"] == len(items)
+    import pytest
+    with pytest.raises(ValueError):  # aynı cevap iki kez sayılmaz
+        birlestir([eski, eski], items)

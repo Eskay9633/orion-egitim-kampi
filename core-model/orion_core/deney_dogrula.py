@@ -431,7 +431,8 @@ DOGRULA = {"toplanti": toplanti, "erisim": erisim, "iade": iade, "ariza": ariza,
 
 
 def _tr_kucuk(x: str) -> str:
-    return x.replace("I", "ı").replace("İ", "i").lower()
+    """Ad eşleme için: Türkçe küçültme, ardından Türkçe harfler katlanır (telefonda "Ilgaz" "ilgaz", "Barış" "baris" yazılır)."""
+    return x.replace("I", "ı").replace("İ", "i").lower().translate(str.maketrans("şçğıöü", "scgiou"))
 
 
 def dogrula(r: dict) -> list[str] | None:

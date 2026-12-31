@@ -10,12 +10,19 @@ name: oz-sinav
 #   4. Alan ve ajan karnesi + aile çarpanı → "oz-sinav" Release'i (oz-sinav.json, carpan.json, sinav.jsonl)
 # kurgu-verisi yayın işi carpan.json'ı indirip seçimde aile sınırlarına uygular (kurgu.py --weights, [0,75; 1,5]).
 # Eşikler, kapı (gate.json) ve ilke verisi bundan etkilenmez.
+# Tamamla (2026-12-31, sahibin isteği: "kayıtlı cevapları koru, yalnız eksik soruları daha küçük parçalarla tamamla"):
+#   kurgu/oz-sinav-istek.txt ilk satırı "tamamla <koşu kimliği>" ya da elle 'onceki' girdisi → o koşunun sınavı ve kayıtlı
+#   parçaları indirilir, cevapsız maddeler 16 küçük parçada sorulur, karne eski + yeni parçalardan kurulur. Eski parçalar
+#   Release'e de konur (yapıt süresi dolunca kaybolmasın). Model aynı olmalı: eski karnenin modeli değilse iş durur.
 on:
   workflow_dispatch:
     inputs:
       dakika:
         description: 'Cevaplama süresi (dakika)'
         default: '300'
+      onceki:
+        description: 'Tamamla: yarıda kalan öz sınav koşusunun kimliği (boş = yeni sınav)'
+        default: ''
   schedule:
     - cron: '23 17 * * *'  # günde bir; akşam uzun koşusundan önce çarpan taze olsun
   push:
@@ -24,6 +31,7 @@ on:
 
 permissions:
   contents: write
+  actions: read  # tamamla: önceki koşunun yapıtlarını indirmek için
 
 concurrency:
   group: oz-sinav
@@ -37,8 +45,32 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     outputs:
       tag: ${{ steps.model.outputs.tag }}
+      onceki: ${{ steps.kip.outputs.onceki }}
+      parcalar: ${{ steps.kip.outputs.parcalar }}
     steps:
       - uses: actions/checkout@v4
+      - name: Kip (yeni sınav ya da tamamla)
+        id: kip
+        run: |
+          O="${{ github.event.inputs.onceki }}"
+          if [ -z "$O" ] && [ "${{ github.event_name }}" = "push" ]; then
+            O=$(head -1 kurgu/oz-sinav-istek.txt | sed -n 's/^tamamla \([0-9][0-9]*\).*/\1/p')
+          fi
+          if [ -n "$O" ]; then
+            echo "onceki=$O" >> $GITHUB_OUTPUT
+            echo 'parcalar=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]' >> $GITHUB_OUTPUT
+            echo "Tamamla: koşu $O, 16 parça"
+          else
+            echo "onceki=" >> $GITHUB_OUTPUT
+            echo 'parcalar=[0,1,2,3,4,5,6,7]' >> $GITHUB_OUTPUT
+          fi
+      - name: Önceki sınav ve kayıtlı parçalar
+        if: steps.kip.outputs.onceki != ''
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ steps.kip.outputs.onceki }}
+          github-token: ${{ github.token }}
+          path: eski
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -53,7 +85,16 @@ jobs:
       - name: Test
         working-directory: core-model
         run: python -m pytest -q tests/test_sinav_salonu.py tests/test_oz_sinav.py tests/test_sabit_sinav.py
+      - name: Kalan sorular (tamamla)
+        if: steps.kip.outputs.onceki != ''
+        working-directory: core-model
+        run: |
+          mkdir -p ../oz && cp ../eski/sinav/sinav.jsonl ../oz/sinav.jsonl
+          ls ../eski/parca-*/parca-*.json
+          python -m orion_core.oz_sinav kalan ../oz/sinav.jsonl ../oz/kalan.jsonl ../eski/parca-*/parca-*.json | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p ../oz/eski && for f in ../eski/parca-*/parca-*.json; do cp "$f" "../oz/eski/onceki-$(basename "$f")"; done
       - name: Sınav ilçesi ve sorular (ajan başına 120)
+        if: steps.kip.outputs.onceki == ''
         working-directory: core-model
         run: |
           D=$((9000000 + ${{ github.run_number }}))
@@ -68,12 +109,24 @@ jobs:
                 -q '.[] | select(.tag_name|startswith("sohbet-")) | select([.assets[].name]|index("model.bin")) | [.published_at,.tag_name]|@tsv' \
                 | sort -r | head -1 | cut -f2)
           [ -n "$TAG" ] || { echo "::error::sohbet modeli bulunamadı"; exit 1; }
+          if [ -n "${{ steps.kip.outputs.onceki }}" ]; then  # tamamla: eski cevaplarla aynı model şart
+            ESKI=$(gh release download oz-sinav -p oz-sinav.json -O - 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('model',''))")
+            [ "$ESKI" = "$TAG" ] || { echo "::error::model farklı: eski karne $ESKI, şimdiki $TAG; tamamlanamaz"; exit 1; }
+          fi
           echo "model: $TAG"; echo "tag=$TAG" >> $GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
           name: sinav
           path: oz/sinav.jsonl
           retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: steps.kip.outputs.onceki != ''
+        with:
+          name: kalan
+          path: |
+            oz/kalan.jsonl
+            oz/eski/
+          retention-days: 7
 
   sinav:
     needs: hazirla
@@ -82,10 +135,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parca: [0, 1, 2, 3, 4, 5, 6, 7]
+        parca: ${{ fromJSON(needs.hazirla.outputs.parcalar) }}
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.hazirla.outputs.tag }}
+      ONCEKI: ${{ needs.hazirla.outputs.onceki }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -99,14 +153,20 @@ jobs:
         with:
           name: sinav
           path: oz
+      - uses: actions/download-artifact@v4
+        if: env.ONCEKI != ''
+        with:
+          name: kalan
+          path: oz
       - name: Model
         run: mkdir -p /tmp/m && gh release download "$TAG" -p model.bin -p tokenizer.json -D /tmp/m --clobber
-      - name: Sınav (parça ${{ matrix.parca }}/8)
+      - name: Sınav (parça ${{ matrix.parca }})
         working-directory: core-model
         run: |
           DK="${{ github.event.inputs.dakika || '300' }}"
-          python -m orion_core.oz_sinav ../oz/sinav.jsonl /tmp/m ../oz/parca-${{ matrix.parca }}.json --dakika "$DK" \
-            --parca ${{ matrix.parca }} --parcalar 8
+          if [ -n "$ONCEKI" ]; then SET=../oz/kalan.jsonl; N=16; else SET=../oz/sinav.jsonl; N=8; fi
+          python -m orion_core.oz_sinav "$SET" /tmp/m ../oz/parca-${{ matrix.parca }}.json --dakika "$DK" \
+            --parca ${{ matrix.parca }} --parcalar $N
       - uses: actions/upload-artifact@v4
         with:
           name: parca-${{ matrix.parca }}
@@ -165,7 +225,9 @@ jobs:
         working-directory: core-model
         run: |
           mkdir -p ../oz && cp ../art/sinav/sinav.jsonl ../oz/
-          python -m orion_core.oz_sinav birlestir ../oz/sinav.jsonl ../oz/oz-sinav.json ../art/parca-*/parca-*.json
+          ESKI=""; [ -d ../art/kalan/eski ] && ESKI=$(ls ../art/kalan/eski/onceki-parca-*.json)
+          python -m orion_core.oz_sinav birlestir ../oz/sinav.jsonl ../oz/oz-sinav.json $ESKI ../art/parca-*/parca-*.json
+          if [ -n "$ESKI" ]; then cp $ESKI ../oz/; fi
           python3 - <<'EOF'
           import json, os
           for f in ("../oz/oz-sinav.json", "../oz/carpan.json"):
@@ -179,3 +241,4 @@ jobs:
           gh release view oz-sinav >/dev/null 2>&1 || gh release create oz-sinav --prerelease --title "Öz sınav" --notes "$NOTES"
           gh release edit oz-sinav --notes "$NOTES"
           gh release upload oz-sinav oz/oz-sinav.json oz/carpan.json oz/sinav.jsonl --clobber
+          ls oz/onceki-parca-*.json >/dev/null 2>&1 && gh release upload oz-sinav oz/onceki-parca-*.json --clobber || true

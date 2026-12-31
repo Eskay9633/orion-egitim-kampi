@@ -58,12 +58,15 @@ def yazim(q: str, rng: random.Random) -> str:
     if not words:
         return q
     s = " ".join(words)
-    low = s[:1].lower() + s[1:] if s[:1].isalpha() and not _name_start(words) else s
+    # Türkçe küçültme: "I" → "ı", "İ" → "i" (Python'un lower()'ı "Ilgaz"ı "ilgaz" yapıp adı başka ada çeviriyordu)
+    bas = {"I": "ı", "İ": "i"}.get(s[:1], s[:1].lower())
+    low = bas + s[1:] if s[:1].isalpha() and not _name_start(words) else s
     out = []
     fold = rng.random() < 0.35  # Türkçe harfsiz klavye: bütün mesajda
-    for w in low.split():
+    for i, w in enumerate(low.split()):
         if _plain(w):
-            if rng.random() < 0.07:
+            # büyük harfle başlayan ilk sözcük (çoğu kez ad) küçülebilir ama harfi bozulmaz: "Defne" → "defe" başka kişiyi anlatırdı
+            if rng.random() < 0.07 and not (i == 0 and words[0][:1].isupper()):
                 w = _typo(w, rng)
             if fold:
                 w = w.translate(FOLD)

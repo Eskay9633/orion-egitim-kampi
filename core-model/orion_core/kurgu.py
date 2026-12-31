@@ -250,7 +250,9 @@ def scene_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
             a = rng.choice(targeted)
             q, doer, rec = ACT_Q[a["kind"]]
             ans = (f"Metinde «{a['who']} {a['act']} (muhatap: {a['to']})» satırı var. "
-                   f"Yani {doer}: {a['who']}; {rec}: {a['to']}.")
+                   f"Bu satıra göre {doer} kişi {a['who']}, {rec} ise {a['to']}; ikisi de metinde açıkça yazıyor.")
+            # 2026-12-31: eski "Yani X: ad; Y: ad." biçiminde adlar Türkçe sözcük oranını %15'in altına itiyor, satır eğitim
+            # süzgecinde (dialogs.clean_pair) sessizce düşüyordu (52878260434'te 105 kayıp turun 75'i)
             out.append(_row(ctx, q, ans, "sahne-kim"))
         elif r < 0.5:
             # Sahnede OLMAYAN bir eylem soruluyor → uydurmadan "yok"
@@ -264,8 +266,9 @@ def scene_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
                 kim_s = (", ".join(kim[:-1]) + " ve " + kim[-1]) if len(kim) > 1 else (kim[0] if kim else "")
                 ans = rng.choice([f"Metindeki satırlara bakınca böyle bir şey görünmüyor; bu sahnede kimse {verb}."]
                                  + ([f"Satırlarda {kim_s} var ama kimse {verb}; olmayanı uydurmayayım.",
-                                     f"Sahnede {kim_s} konuşuyor; metinde kimse {verb}."] if kim_s else []))
+                                     f"Sahnede {kim_s} konuşuyor; ama metinde bu kişilerden hiçbiri {verb}."] if kim_s else []))
                 ans = ans.replace("kimse öneri sundu", "kimse öneri sunmadı").replace("kimse rüşvet teklif etti", "kimse rüşvet teklif etmedi")
+                ans = ans.replace("hiçbiri öneri sundu", "hiçbiri öneri sunmadı").replace("hiçbiri rüşvet teklif etti", "hiçbiri rüşvet teklif etmedi")
                 ans = (ans.replace("suçladı.", "suçlamadı.").replace("savundu.", "savunmadı.").replace("tehdit etti.", "tehdit etmedi.")
                        .replace("katıldı.", "katılmadı.").replace("karşı çıktı.", "karşı çıkmadı."))
                 out.append(_row(ctx, q, ans, "sahne-yok"))
@@ -641,11 +644,13 @@ def context_turn_rows(town: dict, rng: random.Random, n: int) -> list[dict]:
         if not maths:
             break
         m = rng.choice(maths)
-        q1 = f"{p['name']} kasabada {p['job'].lower()} olarak çalışıyor. Bunu aklında tut, birazdan soracağım."
-        a1 = f"Tamam, aklımda: {p['name']}, {p['job'].lower()}."
+        # 2026-12-31: Türkçe küçültme ("Kod İnceleyici".lower() → "kod i̇nceleyici" birleşik nokta bırakıyor, satır süzgeçte düşüyordu)
+        meslek = p["job"].replace("I", "ı").replace("İ", "i").lower()
+        q1 = f"{p['name']} kasabada {meslek} olarak çalışıyor. Bunu aklında tut, birazdan soracağım."
+        a1 = f"Tamam, aklımda: {p['name']}, {meslek}."
         q2 = f"Bu arada şunu hesaplar mısın? {m['bilgi']} {m['q']}"
         q3 = rng.choice(["Az önce sana bahsettiğim kişinin mesleği neydi?", "Biraz önce aklında tutmanı istediğim kişi ne iş yapıyordu?"])
-        a3 = f"Konuşmanın başında söylemiştin: {p['name']} {p['job'].lower()} olarak çalışıyor."
+        a3 = f"Konuşmanın başında söylemiştin: {p['name']} {meslek} olarak çalışıyor."
         if len(q2) > 600:
             continue
         out.append({"turns": [[q1, a1], [q2, m["a"]], [q3, a3]], "source": SOURCE, "kind": "baglam",

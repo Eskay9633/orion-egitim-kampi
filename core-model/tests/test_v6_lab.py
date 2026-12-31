@@ -11,6 +11,9 @@ from orion_core.model import GptConfig
 root = Path(__file__).resolve().parents[2]
 active = root/'shared/core-model/sohbet-tokenizer.json'
 path = root/'docs/planlama/orion-simulasyon/v6-lab/joint-v6-compact-experimental.json'
+# Özel laboratuvar dosyası (docs/) açık kampa eşitlenmez; orada bu sınama atlanır, dosya yayımlanmaz (2026-12-31).
+if not path.exists():
+    pytest.skip("özel V6 laboratuvar dosyası bu depoda yok (yalnız özel depoda koşar)", allow_module_level=True)
 v = guard.checked(path, enable_v6=True)
 
 

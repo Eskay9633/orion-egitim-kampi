@@ -7,6 +7,11 @@ from .bpe import BPE, BOS, EOS, FIRST_MERGE, PAD
 
 def identity(bpe, size=None):
     from .v6_codec import TypedV6, RULES, SHA
+    from .v7_codec import is_v7, kimlik
+    if is_v7(bpe):  # V7 kendi kimliğini taşır; V6 özetini asla devralmaz (TypedV6'dan türemez)
+        if size not in (None, bpe.vocab_size):
+            raise ValueError("V7 için açık göç gerekli")
+        return kimlik()
     if isinstance(bpe, TypedV6):
         if size not in (None, bpe.vocab_size):
             raise ValueError("Explicit V6 migration required")

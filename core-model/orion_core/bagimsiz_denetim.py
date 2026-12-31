@@ -55,7 +55,7 @@ _SOZ = re.compile(r"[A-Za-zÇĞİÖŞÜçğıöşü]+")
 def _ozel_adlar(metin: str) -> set[str]:
     """Cümle başı olmayan büyük harfli sözler (kişi, yer): ekleri atılmış kök"""
     out = set()
-    for cumle in re.split(r"(?<=[.!?:;])\s+", metin):
+    for cumle in re.split(r"(?<=[.!?:;])\s+|\n+", metin):
         for i, w in enumerate(cumle.split()):
             w = w.strip(",.;:!?()\"'«»")
             if i and w[:1].isupper() and w[1:2].islower():
@@ -63,12 +63,28 @@ def _ozel_adlar(metin: str) -> set[str]:
     return out
 
 
+def _is_satiri(metin: str) -> str | None:
+    m = re.search(r"^İş: (.*)$", metin, re.M)
+    return m.group(1).strip() if m else None
+
+
+def _is_disi(metin: str) -> str:
+    return "\n".join(x for x in metin.split("\n") if not x.startswith("İş: "))
+
+
 def _sozler(metin: str) -> set[str]:
     return {w.lower() for w in _SOZ.findall(metin.replace("I", "ı").replace("İ", "i"))}
 
 
 def anlam_yapi(a: str, b: str) -> str | None:
-    """Sayıları uyumlu iki cevapta yapısal çelişki: kişi/yer, yön, birim. Döner: tür adı ya da None"""
+    """Sayıları uyumlu iki cevapta yapısal çelişki: kişi/yer, yön, birim, iş. Döner: tür adı ya da None.
+    "İş:" satırı telefona giden komuttur: ikisi farklıysa çelişki ("is"); aynıysa yalnız alttaki söz karşılaştırılır
+    (2026-12-31: 84 telefon bulgusunun hepsi aynı komutun iki söyleyişiydi; satır başı sözü ad sanılıyordu)."""
+    ia, ib = _is_satiri(a), _is_satiri(b)
+    if ia is not None and ib is not None:
+        if ia != ib:
+            return "is"
+        a, b = _is_disi(a), _is_disi(b)
     if anlam_farki(a, b):
         return "sayi"
     sa, sb = _sozler(a), _sozler(b)
@@ -311,7 +327,7 @@ _ATIF = re.compile(r"Kaynak: \[(\d+)\] (\S+) \(([^)]+)\)")
 
 def kaynak_denetim(rows: list[dict], ornek: int = 3) -> dict:
     """Kaynak atfı (4. adım, 2026-12-30): cevaptaki "Kaynak: [n] site (tarih)" o ana kadar görülen son [n] sonucuyla aynı site
-    ve tarihi taşımalı (ikinci aramada numaralar yeniden başlar). Görülmemiş kaynak = uydurma atıf. Yalnız rapor."""
+    ve tarihi taşımalı (ikinci aramada numaralar yeniden başlar). Görülmemiş kaynak = uydurma atıf. 2026-12-31: kalite kapısı durdurur."""
     out = {"atif": 0, "hata": 0, "ornek": []}
     for r in rows:
         seen = r.get("bilgi") or ""

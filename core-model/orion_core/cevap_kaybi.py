@@ -44,7 +44,7 @@ def parcala(text: str) -> list[tuple[str, bool]]:
 def kodla(bpe, text: str, say: dict | None = None) -> tuple[list[int], list[int]]:
     """(belirteçler, kayıp maskesi 0/1). Belirteçler bpe.encode(text) ile birebir aynıdır."""
     from .v6_codec import TypedV6
-    if isinstance(bpe, TypedV6):
+    if isinstance(bpe, TypedV6) or getattr(bpe, "typed", False):  # V6 ya da V7 (laboratuvar, kapalı)
         if not isinstance(text, Dialogue):
             raise ValueError("V6 requires typed turns")
         return bpe.record(text.turns, text.head)
@@ -105,7 +105,7 @@ def budget(bpe, question, history=(), head="", optional=()):
             keep.remove(drop)
         past = "".join(USER_MARK + history[i][0] + "\n" + BOT_MARK + " " +
                        history[i][1] + "\n" for i in keep)
-        if isinstance(bpe, TypedV6):
+        if isinstance(bpe, TypedV6) or getattr(bpe, "typed", False):
             ids = [BOS] + bpe.record([history[i] for i in keep], head, question)[0]
         else:
             ids = [BOS] + bpe.encode(head + past + USER_MARK + question + "\n" + BOT_MARK)

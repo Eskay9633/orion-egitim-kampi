@@ -88,3 +88,29 @@ def test_k03_yapisal_anlam_celiskisi_200_cift():
         assert anlam_yapi(x, z) is None, (x, z)
         dogru += 1
     assert bozuk == dogru == 200
+
+
+def test_toplanti_yazim_gurultusunde_ad_bozulmaz():
+    """52878260434'teki tek 'takip: çıkış saati' bulgusu: cevap doğruydu; yazım gürültüsü 'Ilgaz'ı Python lower()'ıyla
+    'ilgaz' yapıyor, baştaki adı da harf düşürerek bozabiliyordu ('Defne' → 'defe'). Gürültü tam payla uygulanınca da hata 0."""
+    import copy
+    import random
+    from orion_core.deney_dogrula import toplanti
+    from orion_core.kurgu_deney_toplanti import toplanti_rows
+    from orion_core.kurgu_yazim import uygula, yazim
+    assert yazim("Ilgaz ve Umut erken çıkmamış mıydı?", random.Random(1)).split()[0] in ("ılgaz", "ilgaz")
+    rows = [r for s in range(400) for r in toplanti_rows({"seed": s, "people": []}, 1)]
+    for sd in range(3):
+        for r in uygula(copy.deepcopy(rows), f"t{sd}", 1.0):
+            assert toplanti(r) == [], r["turns"]
+
+
+def test_ayni_gorunur_is_satiri():
+    """Aynı komutun iki söyleyişi çelişki değil (52878260434'teki 84 telefon bulgusu); farklı komut çelişkidir."""
+    from orion_core.bagimsiz_denetim import anlam_yapi
+    a = 'İş: {"cmd":"msg.inbox","args":{}}\nMesajlarına bakıyorum.'
+    b = 'İş: {"cmd":"msg.inbox","args":{}}\nGelen mesajları açıyorum.'
+    assert anlam_yapi(a, b) is None
+    c = 'İş: {"cmd":"repo.watch","args":{"repo":"selin/tarif-sitesi"}}\nBu depoyu takibe alıyorum.'
+    d = 'İş: {"cmd":"repo.watch","args":{"repo":"selin/tarif-sitesl"}}\nBu depoyu takibe alıyorum.'
+    assert anlam_yapi(c, d) == "is"

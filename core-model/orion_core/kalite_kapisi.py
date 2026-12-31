@@ -9,6 +9,11 @@ DURDURUR (yayın yok):
   tekrar      aynı cevap (kelimesi kelimesine) sınırın üstünde
   grup        dört grubun payı hedeften 5 puandan çok sapıyor
   azaldi      bol tutulmak istenen tür (kurgu.BOL) setin binde birinin altında kaldı (yalnız ≥50 000 satırlık sette)
+  (2026-12-31, sahibin kararı: "kalite kapısı gerçek veri hatalarını engellesin"; önce bağımsız denetimde yalnız rapordu)
+  dogrulama   içerik alanı satırı üreticiden ayrı yeniden hesaplanınca tutmuyor (bagimsiz_denetim.satir_dogrula)
+  celiski     aynı görünür bağlamda (Bilgi + önceki turlar + soru) anlamca farklı cevap: sayı, yön, kişi, birim, iş komutu
+  atif        cevaptaki "Kaynak: [n] site (tarih)" o ana kadar görülmemiş (uydurma atıf)
+  kucuk_dunya motorun kuralı küçük dünyalarda bağımsız hesaptan sapıyor
 UYARIR (yayımlanır, raporda görünür; "3 × 5 = 15" gibi kısa hesapta kalıp doğaldır, bu yüzden durdurmaz):
   tek_kalip   bir türde (≥200 satır) cevapların %60'ından çoğu sayı ve ad dışında birebir aynı
   eriyen      havuzda bol, sette az tür: satırları birbirini tekrar ettiği için seçimde eleniyor
@@ -114,7 +119,27 @@ def denetle(rows: list[dict], havuz: Counter | None = None) -> dict:
                     er[k] = {"havuz": havuz[k], "set": per[k], "kardes_ortanca": orta}
         if er:
             uyar["eriyen"] = er
+    dur.update(gercek_hatalar(rows))
     return {"gecti": not dur, "satir": len(rows), "durdurur": dur, "uyari": uyar}
+
+
+def gercek_hatalar(rows: list[dict]) -> dict:
+    """Bağımsız denetimin gerçek veri hatası bulguları: biri bile varsa set yayımlanmaz."""
+    from .bagimsiz_denetim import ayni_gorunur, kaynak_denetim, kucuk_dunyalar, satir_dogrula
+    dur = {}
+    sd = {k: v for k, v in satir_dogrula(rows).items() if v["hata"]}
+    if sd:
+        dur["dogrulama"] = {k: {"hata": v["hata"], "n": v["n"], "ornek": v["ornek"][:2]} for k, v in sd.items()}
+    ag = ayni_gorunur(rows, 2)
+    if ag:
+        dur["celiski"] = {k: {"sayi": v["sayi"], "ornek": v["ornek"]} for k, v in list(ag.items())[:10]}
+    kd = kaynak_denetim(rows)
+    if kd["hata"]:
+        dur["atif"] = kd
+    kh = {k: v[:3] for k, v in kucuk_dunyalar().items() if v}
+    if kh:
+        dur["kucuk_dunya"] = kh
+    return dur
 
 
 def main() -> None:

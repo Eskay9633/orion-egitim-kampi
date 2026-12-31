@@ -411,7 +411,21 @@ def birlestir(parts: list[dict], items: list[dict]) -> dict:
     if cift:
         raise ValueError(f"sınavda mükerrer kimlik: {cift[:5]}{' …' if len(cift) > 5 else ''} ({len(cift)} kimlik)")
     asked, answers, log = [], [], []
-    goruldu: set = set()
+    for it, e in _esle(parts, key, kimlik):
+        asked.append(it)
+        answers.append(e["cevap"])
+        log.append(e)
+    res = _arastir_tam(sonuc(asked, answers, len(items), log), items, asked, answers)
+    for p in parts:  # kapalı döngü araştırma yalnız 0. parçada koşar; karneye aynen taşınır
+        for kk in ("deney_arastir_kapali", "deney_arastir_kapali_eko", "deney_arastir_kapali_enerji", "deney_arastir_kapali_okul"):
+            if p.get(kk):
+                res[kk] = p[kk]
+    return res
+
+
+def _esle(parts: list[dict], key: dict, kimlik: dict) -> list[tuple[dict, dict]]:
+    """Parça cevaplarını sınav maddeleriyle eşler (kimlikle, yoksa tür + soru + Bilgi ile sırayla); mükerrer cevap hatadır"""
+    out, goruldu = [], set()
     for p in parts:
         for e in p["cevaplar"]:
             if e.get("no"):
@@ -424,15 +438,19 @@ def birlestir(parts: list[dict], items: list[dict]) -> dict:
             if it is False or id(it) in goruldu:
                 raise ValueError(f"parçalarda mükerrer cevap: {e.get('no') or str(e['soru'])[:60]}")
             goruldu.add(id(it))
-            asked.append(it)
-            answers.append(e["cevap"])
-            log.append(e)
-    res = _arastir_tam(sonuc(asked, answers, len(items), log), items, asked, answers)
-    for p in parts:  # kapalı döngü araştırma yalnız 0. parçada koşar; karneye aynen taşınır
-        for kk in ("deney_arastir_kapali", "deney_arastir_kapali_eko", "deney_arastir_kapali_enerji", "deney_arastir_kapali_okul"):
-            if p.get(kk):
-                res[kk] = p[kk]
-    return res
+            out.append((it, e))
+    return out
+
+
+def kalan(parts: list[dict], items: list[dict]) -> list[dict]:
+    """Yarıda kalan sınavın cevapsız maddeleri (2026-12-31, sahibin isteği: "kayıtlı cevapları koru, yalnız eksik soruları
+    daha küçük parçalarla tamamla"). Kayıtlı cevaplar yeniden sorulmaz; eski ve yeni parçalar `birlestir`'de tek karne olur."""
+    key: dict = defaultdict(list)
+    for it in items:
+        key[(it["tur"], it["soru"], it.get("bilgi"))].append(it)
+    kimlik = {it["no"]: it for it in items if it.get("no")}
+    cevapli = {id(it) for it, _ in _esle(parts, key, kimlik)}
+    return [it for it in items if id(it) not in cevapli]
 
 
 def _arastir_tam(res: dict, hepsi: list[dict], asked: list[dict], answers: list[str]) -> dict:
@@ -522,6 +540,17 @@ def main(argv: list[str] | None = None) -> None:
         Path(a.out).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in items), encoding="utf-8")
         print(json.dumps({ag: dict(Counter(bolum_of(x) for x in items if x["ajan"] == ag)) for ag in AJANLAR},
                          ensure_ascii=False))
+        return
+    if argv and argv[0] == "kalan":  # yarıda kalan sınav: kayıtlı parçalarda cevabı olmayan maddeler
+        ap = argparse.ArgumentParser(prog="oz_sinav kalan")
+        ap.add_argument("items")
+        ap.add_argument("out")
+        ap.add_argument("parts", nargs="*")
+        a = ap.parse_args(argv[1:])
+        items = _jsonl(a.items)
+        k = kalan([json.loads(Path(p).read_text(encoding="utf-8")) for p in a.parts], items)
+        Path(a.out).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in k), encoding="utf-8")
+        print(json.dumps({"toplam": len(items), "kayitli": len(items) - len(k), "kalan": len(k)}, ensure_ascii=False))
         return
     if argv and argv[0] == "birlestir":  # paralel parçaların sonuçları → tek karne + carpan.json
         ap = argparse.ArgumentParser(prog="oz_sinav birlestir")
