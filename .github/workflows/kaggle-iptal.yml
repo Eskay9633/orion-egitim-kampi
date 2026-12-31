@@ -1,0 +1,85 @@
+name: kaggle-iptal
+
+# 2026-12-31 (sahibin kararı: "O12'yi güvenli şekilde durdur"): çalışan Kaggle sohbet oturumunu İPTAL eder.
+# Tetik: kaggle/iptal-istek.txt değişikliğini içeren push. Yalnız kaggle/kilit.txt varken çalışır: kilit, iptal edilen
+# oturumun çıktısının toplanıp kaggle-devam-* devam noktasının (O11) üstüne yazılmasını engeller. Hiçbir Release,
+# model, devam noktası ya da veri silinmez; yeni oturum başlatılmaz. Kaggle aracında iptal komutu olmadığı için
+# Kaggle'ın kendi programlama arayüzü (kagglesdk CancelKernelSession) kullanılır. Oturum kimliği çıktı dosyası
+# adresinden (/kf/<sayı>/) okunur; imzalı adresin kendisi günlüğe yazılmaz.
+on:
+  push:
+    branches: [main]
+    paths: ['kaggle/iptal-istek.txt']
+
+permissions:
+  contents: read
+
+env:
+  KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+  KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+  KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+
+jobs:
+  iptal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kilit var mı
+        run: |
+          [ -f kaggle/kilit.txt ] || { echo "::error::kaggle/kilit.txt yok: önce kilit (devam noktası korunmadan iptal edilmez)"; exit 1; }
+          echo "Kilit: $(head -1 kaggle/kilit.txt)"
+      - run: pip install -q kaggle
+      - name: Oturumu iptal et
+        run: |
+          read SIZE _ < kaggle/hedef.txt
+          python - "$SIZE" <<'PY'
+          import re, sys, time
+          from kaggle.api.kaggle_api_extended import KaggleApi
+          from kagglesdk.kernels.types.kernels_api_service import (ApiCancelKernelSessionRequest, ApiGetKernelRequest,
+              ApiGetKernelSessionStatusRequest, ApiListKernelSessionOutputRequest)
+          api = KaggleApi(); api.authenticate()
+          import os
+          user, slug = os.environ["KAGGLE_USERNAME"], f"orion-sohbet-{sys.argv[1]}"
+          print("çekirdek:", slug)
+          with api.build_kaggle_client() as k:
+              c = k.kernels.kernels_api_client
+              def durum(v=None):
+                  r = ApiGetKernelSessionStatusRequest(); r.user_name, r.kernel_slug = user, slug
+                  if v: r.version_label = str(v)
+                  s = c.get_kernel_session_status(r)
+                  return f"{s.status}" + (f" ({s.failure_message[:200]})" if s.failure_message else "")
+              g = ApiGetKernelRequest(); g.user_name, g.kernel_slug = user, slug
+              meta = c.get_kernel(g).metadata
+              ver = meta.current_version_number
+              print("son sürüm:", ver, "· durum:", durum())
+              ids = []
+              for v in (ver, None):
+                  try:
+                      r = ApiListKernelSessionOutputRequest(); r.user_name, r.kernel_slug, r.page_size = user, slug, 50
+                      if v: r.version_label = str(v)
+                      out = c.list_kernel_session_output(r)
+                      for f in (out.files or []):
+                          m = re.search(r"/kf/(\d+)/", f.url or "")
+                          if m and int(m.group(1)) not in ids: ids.append(int(m.group(1)))
+                      print(f"sürüm {v or 'son'}: {len(out.files or [])} çıktı dosyası, oturum kimlikleri {ids}")
+                  except Exception as e:
+                      print(f"sürüm {v or 'son'}: çıktı listelenemedi: {type(e).__name__}: {str(e)[:200]}")
+                  if ids: break
+              if not ids:
+                  print("::error::oturum kimliği bulunamadı; iptal edilmedi (oturum sürüyor)"); sys.exit(1)
+              for sid in sorted(ids, reverse=True):
+                  q = ApiCancelKernelSessionRequest(); q.kernel_session_id = sid
+                  try:
+                      res = c.cancel_kernel_session(q)
+                      print(f"iptal isteği {sid}: {getattr(res, 'error_message', '') or 'kabul edildi'}")
+                  except Exception as e:
+                      print(f"iptal isteği {sid}: hata {type(e).__name__}: {str(e)[:200]}")
+              for _ in range(16):
+                  time.sleep(20); d = durum(); print("durum:", d)
+                  if "RUNNING" not in d and "QUEUED" not in d: break
+              d = durum()
+              if "RUNNING" in d or "QUEUED" in d:
+                  print("::error::oturum hâlâ sürüyor:", d); sys.exit(1)
+              print("Sonuç:", d)
+          PY

@@ -61,6 +61,12 @@ jobs:
         if: steps.k.outputs.ok == 'true'
         id: st
         run: |
+          # 2026-12-31 (sahibin kararı, O12 dış veri denetimi): kaggle/kilit.txt varsa bu iş HİÇBİR ŞEY yapmaz:
+          # oturum toplamaz, Release açmaz, kaggle-devam-* devam noktasının üstüne yazmaz, yeni oturum başlatmaz
+          # (elle başlatma dahil). Durdurulan karışık veri oturumunun çıktısı O11 devam noktasını bozmasın diye.
+          if [ -f kaggle/kilit.txt ]; then
+            echo "Kilitli: $(head -1 kaggle/kilit.txt)"; echo "go=false" >> "$GITHUB_OUTPUT"; echo "kilit=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           # Ayarlar elle başlatmada girdiden, zamanlanmışta depodaki kaggle/hedef.txt'den
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "${{ inputs.size }} ${{ inputs.steps }} ${{ inputs.ceviri }} ${{ inputs.sure }}" > kaggle/hedef.txt

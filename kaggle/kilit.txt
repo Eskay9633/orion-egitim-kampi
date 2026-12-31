@@ -1,0 +1,2 @@
+2026-12-31 sahibin kararı: O12 dış veri karışımıyla başlamıştı, durduruldu. Kilit kalkmadan toplama/başlatma yok; O11 devam noktası korunur.
+Temiz (yalnız kendi simülasyonu) hat hazırlanıyor; yeni eğitim sahibin onayıyla.
