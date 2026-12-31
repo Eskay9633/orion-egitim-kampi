@@ -4,14 +4,19 @@ V7, V6'nın (19.785) üstüne 134 çift ekleyen özel aday (`docs/planlama/orion
 Kurallar (SIRADAKI "tokenizer V7 uyumluluk işi"):
   * Ayrı kimlik: TypedV6'dan TÜREMEZ; `isinstance(x, TypedV6)` V7 için yanlıştır, V6 kimliğini, V6 tekrar
     kaydını ya da V6 göç planını devralamaz (`dialog_guard.identity` V7'ye kendi özetini verir).
-  * Kapalı varsayılan: `TypedV7(..., etkin=True)` açıkça verilmezse kurulmaz; `BPE.load`, `chat.py` ve hazırlık
-    yolları V7'yi hiç tanımaz. Etkinleştirme yalnız sahibin kararıyla ve O12/üretim izni DEĞİLDİR.
+  * Kapalı varsayılan: `TypedV7(..., etkin=True)` açıkça verilmezse kurulmaz. Eğitim yolu V7'yi yalnız tek dosyalık
+    paketten (`format: orion-typed-v7`, `paket_yaz`) tanır; paket ancak sahibin kararıyla konur (2026-12-31: "iki uzun
+    koşu, sonra Oturum 12 V7 ile"; aynı gün: V7 sözlüğü açık depoya girebilir, Orion Lisansı). Aktif 17.408 dosyası değişmez.
+  * Düz metin: eğitim ve sınav yolları metin kodlar. `encode(str)` rol etiketlerini satır başından ayırır ve kaydı
+    `record` ile BİREBİR aynı kodlar (test: `str(Dialogue)` == kayıt); etiketsiz metin yalnız gövde olarak kodlanır.
   * Sessiz kesme yok: pencereye (1024) sığmayan konuşma `karantina` ile ayrılır, kesilmez.
 Kodlama laboratuvardaki Lab7 + Trial ile birebir aynıdır (test: tests/test_v7_codec.py, özel depoda lab koduna karşı).
 """
 import hashlib
 import json
+import re
 from functools import lru_cache
+from pathlib import Path
 
 from .bpe import BPE
 from .v6_codec import CONTROL, RULES as V6_RULES, SHA as V6_SHA, WORDS, TypedV6
@@ -21,6 +26,9 @@ RULES = "orion/typed-fields/v7-lab/overlay-pairs"
 V6_SIZE = 19785
 LABEL_IDS = range(19456, 19463)  # V6 rol etiketleri (Bilgi/Kullanıcı/Orion; düz ve satır başı)
 CTX = 1024
+PAKET = "orion-typed-v7"
+# Satır başındaki rol etiketi (öncesindeki satır sonu etikete dahil); kayıt düzeni TypedV6.record ile aynı
+_ETIKET = re.compile(r"((?:^|\n)(?:Kullanıcı:|Orion:|Bilgi:))")
 
 
 def kimlik() -> str:
@@ -42,6 +50,7 @@ class TypedV7(BPE):
         if doc.get("format") != "orion-v7-lab-overlay" or doc.get("parent") != V6_SHA:
             raise ValueError("V7 adayı V6 üstüne kurulmamış")
         self._v6 = TypedV6(v6_raw)  # iç taban; dışarı verilmez
+        self._raws = (v6_raw, candidate_raw)
         super().__init__(list(self._v6.merges), self._v6.pattern)
         self.vocab = dict(self._v6.vocab)
         self.rules = {}
@@ -72,15 +81,24 @@ class TypedV7(BPE):
         return max(self.vocab) + 1
 
     def to_json(self):
-        raise ValueError("V7 laboratuvar katmanı: tek başına tokenizer dosyası değildir")
+        v6_raw, cand_raw = self._raws
+        return {"format": PAKET, "version": 1, "rules": RULES, "v6": v6_raw.decode("utf-8"),
+                "aday": cand_raw.decode("utf-8")}
 
     def save(self, path):
-        raise ValueError("V7 laboratuvar katmanı kaydedilmez")
+        Path(path).write_text(json.dumps(self.to_json(), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+    @classmethod
+    def paketten(cls, doc: dict) -> "TypedV7":
+        if set(doc) != {"format", "version", "rules", "v6", "aday"} or doc["format"] != PAKET or doc["version"] != 1 \
+                or doc["rules"] != RULES:
+            raise ValueError("V7 paketi bozuk")
+        return cls(doc["v6"].encode("utf-8"), doc["aday"].encode("utf-8"), etkin=True)
 
     def extend(self, *args, **kwargs):
         raise ValueError("V7 sabit")
 
-    @lru_cache(maxsize=30000)
+    @lru_cache(maxsize=400_000)
     def _shortest(self, s: str) -> tuple:
         orig = tuple(self._v6.word(s))
         if len(orig) < 2 or not s.removeprefix(" ").isalpha() or len(s) > 96:
@@ -133,9 +151,38 @@ class TypedV7(BPE):
 
     def encode(self, text):
         from .cevap_kaybi import Dialogue
-        if not isinstance(text, Dialogue):
-            raise ValueError("V7 yalnız yapılandırılmış turlarla kodlar")
-        return self.record(text.turns, text.head)[0]
+        if isinstance(text, Dialogue):
+            return self.record(text.turns, text.head)[0]
+        return self.metin(text)[0]
+
+    def metin(self, text: str) -> tuple[list[int], list[int]]:
+        """Düz metin → (belirteçler, kayıp maskesi). Satır başındaki "Kullanıcı:", "Orion:", "Bilgi:" etiket olur (öncesindeki
+        satır sonu etikete dahil, kayıttaki gibi); aradaki metin `body` ile. Maske: "Orion:" etiketinden sonraki gövde 1,
+        geri kalanı 0; metinde hiç "Orion:" yoksa (düz metin) hepsi 1."""
+        ids, mask = [], []
+        parts = _ETIKET.split(text)
+        cevapli = any(p in ("Orion:", "\nOrion:") for p in parts[1::2])
+        cevap = False
+        for j, p in enumerate(parts):
+            if j % 2:
+                plain, nl = self.labels[p.lstrip("\n")]
+                ids.append(nl if p.startswith("\n") else plain)
+                mask.append(0)
+                cevap = p.endswith("Orion:")
+            elif p:
+                b = self.body(p)
+                ids.extend(b)
+                mask.extend([1 if (cevap or not cevapli) else 0] * len(b))
+        return ids, mask
+
+
+def paket_yaz(v6_path, candidate_path, out_path) -> str:
+    """Eğitim için tek dosya: V6 tabanı + V7 adayı (ham baytlar aynen). Dönüş: dosyanın sha256'sı."""
+    codec = TypedV7(Path(v6_path).read_bytes(), Path(candidate_path).read_bytes(), etkin=True)
+    codec.save(out_path)
+    if TypedV7.paketten(json.loads(Path(out_path).read_text(encoding="utf-8"))).vocab_size != codec.vocab_size:
+        raise ValueError("V7 paketi geri okunamadı")
+    return hashlib.sha256(Path(out_path).read_bytes()).hexdigest()
 
 
 def is_v7(x) -> bool:

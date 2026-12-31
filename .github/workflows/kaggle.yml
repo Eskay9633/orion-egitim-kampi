@@ -219,6 +219,8 @@ jobs:
           # 2026-12-13: depoda sohbet tokenizer'ı varsa o (devam noktasınınkinin SONUNA parça eklenmiş hâli; eğitim
           # devamda sözlüğü genişletir). Bu commit'in ham adresi: oturum boyunca değişmez.
           if [ -f shared/core-model/sohbet-tokenizer.json ]; then TOK="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/shared/core-model/sohbet-tokenizer.json"; fi
+          # 2026-12-31 (sahibin kararı: Oturum 12 V7 ile): kaggle/tokenizer.txt ilk satırı "v7" ise V7 paketi (Orion Lisansı)
+          if [ "$(head -1 kaggle/tokenizer.txt 2>/dev/null)" = "v7" ]; then TOK="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/egitim/sohbet-tokenizer-v7.json"; fi
           echo "tokenizer: ${TOK:-yok (ilk eğitim)}"
           # Çeviri verisi (cevir.yml'nin Release'i): otomatik = en yeni ceviri-* etiketi; yoksa eski davranış
           CEV="${{ steps.st.outputs.ceviri }}"; EXTRA=""

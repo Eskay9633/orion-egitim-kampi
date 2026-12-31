@@ -199,6 +199,9 @@ class BPE:
             from .v6_codec import TypedV6
             return TypedV6(Path(path).read_bytes())
         d = json.loads(Path(path).read_text(encoding="utf-8"))
+        if d.get("format") == "orion-typed-v7":  # sahibin kararı 2026-12-31 (O12 V7 ile); paket yoksa hiçbir yol V7 değildir
+            from .v7_codec import TypedV7
+            return TypedV7.paketten(d)
         allowed = {"format", "version", "specials", "byte_offset", "pretokenize", "merges", "pointers"}
         if (set(d) - allowed or d.get("format") != "orion-bpe" or d.get("version", 1) != 1
                 or d.get("byte_offset") != BYTE_OFFSET or d.get("specials", SPECIALS) != SPECIALS):

@@ -1,7 +1,7 @@
 """Tokenizer V7 uyumluluk sınamaları (2026-12-31, SIRADAKI "tokenizer V7 uyumluluk işi").
 
 Özel laboratuvar dosyaları (V6 + V7 adayı) yalnız özel depodadır; açık depoda bu modül atlanır, aday kopyalanmaz.
-Etkinleştirme DEĞİLDİR: V7 kapalı kalır, aktif sözlük 17.408 değişmez.
+Aktif sözlük 17.408 değişmez; O12 eğitimi V7'yi yalnız açık paketle kullanır (sahibin kararı 2026-12-31, test_v7_paket.py).
 """
 import gzip
 import hashlib
@@ -48,9 +48,11 @@ def test_kapali_varsayilan_ve_aktif_sozluk_degismez():
         TypedV7(V6.read_bytes(), CAND.read_bytes())
     with pytest.raises(ValueError, match="aday SHA"):
         TypedV7(V6.read_bytes(), CAND.read_bytes() + b" ", etkin=True)
-    # hiçbir üretim yolu V7'yi tanımaz: yükleyici, eğitim, hazırlık
-    for f in ("bpe.py", "chat.py", "kurgu.py", "dialogs.py"):
+    # 2026-12-31 (sahibin kararı, O12 V7 ile): yükleyici V7'yi YALNIZ açık paket biçiminden tanır; eğitim ve veri
+    # üretimi kendiliğinden V7'ye geçmez (test_v7_paket.py paketi sınar)
+    for f in ("chat.py", "kurgu.py", "dialogs.py"):
         assert "v7_codec" not in (ROOT / "core-model/orion_core" / f).read_text(encoding="utf-8"), f
+    assert '"orion-typed-v7"' in (ROOT / "core-model/orion_core/bpe.py").read_text(encoding="utf-8")
     assert hashlib.sha256(ACTIVE.read_bytes()).hexdigest() == "1382ccd48d6ed2e1e4b4393697d7a7f1e22e55b741d743fd31146062461e7bfb"
     assert BPE.load(ACTIVE).vocab_size == 17408
 
@@ -62,13 +64,11 @@ def test_ayri_kimlik_v6_devralmaz(v7, v6):
         dialog_guard.require_v6_replay({"tokenizer_sha256": dialog_guard.identity(v6), "mask": "typed-answer-eos-v1", "ctx": 1024}, v7)
     with pytest.raises(ValueError):
         dialog_guard.v6_growth_plan({}, ACTIVE, v7)
-    with pytest.raises(ValueError):  # devam noktası 17.408 iken V7 sessizce bağlanmaz
-        dialog_guard.identity(v7, 17408)
+    with pytest.raises(ValueError):  # ara boy (V6 sınırı) kabul edilmez; 17.408 göçü test_v7_paket.py'de
+        dialog_guard.identity(v7, 19785)
     require_v7_replay({"tokenizer_sha256": kimlik(), "mask": "typed-answer-eos-v1", "ctx": 1024}, v7)
     with pytest.raises(ValueError):
         require_v7_replay({"tokenizer_sha256": dialog_guard.identity(v6), "mask": "typed-answer-eos-v1", "ctx": 1024}, v7)
-    with pytest.raises(ValueError):
-        v7.save("/dev/null")
     assert v7.vocab_size == 19919 and v7.merges[:len(v6.merges)] == v6.merges
     assert all(v7.vocab[i] == b for i, b in v6.vocab.items())
 

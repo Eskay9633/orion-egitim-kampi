@@ -44,7 +44,9 @@ def parcala(text: str) -> list[tuple[str, bool]]:
 def kodla(bpe, text: str, say: dict | None = None) -> tuple[list[int], list[int]]:
     """(belirteçler, kayıp maskesi 0/1). Belirteçler bpe.encode(text) ile birebir aynıdır."""
     from .v6_codec import TypedV6
-    if isinstance(bpe, TypedV6) or getattr(bpe, "typed", False):  # V6 ya da V7 (laboratuvar, kapalı)
+    if isinstance(bpe, TypedV6) or getattr(bpe, "typed", False):  # V6 ya da V7
+        if not isinstance(text, Dialogue) and hasattr(bpe, "metin"):  # V7: düz metin, kayıtla birebir
+            return bpe.metin(text)
         if not isinstance(text, Dialogue):
             raise ValueError("V6 requires typed turns")
         return bpe.record(text.turns, text.head)
