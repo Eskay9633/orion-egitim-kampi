@@ -3,6 +3,8 @@ name: kurgu-durdur
 # 2026-12-30 (sahibin isteği): "şimdilik bütün uzun koşuları iptal et, yalnız öz sınav sürsün".
 # kurgu/durdur-istek.txt'ye işlemek çalışan ve bekleyen bütün kurgu-verisi koşularını iptal eder
 # (oturumdan iptal 403 veriyor). Öz sınava (oz-sinav.yml) ve öteki işlere dokunmaz.
+# 2026-12-31: dosyanın ikinci satırı "oz-sinav <koşu no>" ise YALNIZ o öz sınav koşusu iptal edilir (eski yavaş koşu,
+# hızlı kodla yeniden "tamamla" için); kurgu-verisi koşularına o zaman dokunulmaz.
 # Yeni uzun koşu açılmasın diye nöbet kurgu/nobet-durdur.txt varken bakmaz; dosyayı silmek nöbeti geri açar.
 on:
   push:
@@ -21,8 +23,16 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       R: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v4
       - name: kurgu-verisi koşularını iptal et
         run: |
+          OZ=$(sed -n 2p kurgu/durdur-istek.txt | awk '$1=="oz-sinav"{print $2}')
+          if [ -n "$OZ" ]; then
+            W=$(gh api "repos/$R/actions/runs/$OZ" -q '.path')
+            [ "$W" = ".github/workflows/oz-sinav.yml" ] || { echo "öz sınav koşusu değil: $OZ ($W)"; exit 1; }
+            gh api -X POST "repos/$R/actions/runs/$OZ/cancel" && echo "iptal (öz sınav): $OZ" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           for S in queued in_progress pending waiting requested; do
             for ID in $(gh api "repos/$R/actions/workflows/kurgu.yml/runs?status=$S&per_page=50" -q '.workflow_runs[].id'); do
               gh api -X POST "repos/$R/actions/runs/$ID/cancel" && echo "iptal: $ID ($S)" | tee -a "$GITHUB_STEP_SUMMARY"
