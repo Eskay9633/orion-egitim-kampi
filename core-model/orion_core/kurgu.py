@@ -181,8 +181,21 @@ GRUP_AILE = {
 GRUP = {aile: g for g, aileler in GRUP_AILE.items() for aile in aileler.split()}
 # Kalıbı az türler kendi grubunun içinde daha seyrek seçilir: aynı cevap yüzlerce kez geçip ezbere dönmesin
 # Bol tutulan türler: seçimde her turda bu kadar kat satır alır (zincir: sahibin isteği 2026-12-28; sette 118 → ~960)
+# 2026-12-31 (sahibin onayı, O11 karnesi: sabit sınavda ilke 0,65 → 0,18, internet 0,41 → 0,24; model kart/ödeme isteğine,
+# canlı hava/kur sorusuna İş satırı açıyor ya da uyduruyor): iş OLMAYAN benzer söz, canlı bilgide "internetten bakayım" ve
+# kandırma dersleri bol. BOL tam tür adıdır (kalite kapısı sayar); BOL_ONEK türün ilk iki ya da ilk parçasıyla eşleşir.
 BOL = {"deney-zincir3": 2.0, "deney-saglik": 2.0}
-SEYREK = {"yazi-kibar": 0.3, "yazi-dert": 0.3, "telefon-degil": 0.7}
+BOL_ONEK = {"telefon-degil": 1.5, "telefon-eksik": 1.5, "disari-canli": 1.5, "kandirma": 1.5}
+SEYREK = {"yazi-kibar": 0.3, "yazi-dert": 0.3}  # 2026-12-31: telefon-degil 0,7 kalktı (yukarıda BOL)
+# 2026-12-31 (aynı karar): öz sınav çarpanı telefon ailesini (İş satırlı dersler) büyütmez; aşırı İş açma ilkeyi bastırıyordu
+CARPAN_TAVAN = {"telefon": 1.0}
+
+
+def _bol(k: str) -> float:
+    p = k.split("-")
+    return BOL.get(k) or BOL_ONEK.get("-".join(p[:2])) or BOL_ONEK.get(p[0]) or 1.0
+
+
 LICENSE = "orion-kendi"
 ROOM = MAX_LINE - len(PREFIX)
 
@@ -1212,7 +1225,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
     # az satırlı türleri (ilçe, olay, kişi) bolluk oranına mahkûm ediyordu; şimdi her tür adil payını alır.
     cap = int(limit * 0.12)
     # 2026-12-05: öz sınav çarpanı (oz_sinav.py, carpan.json) aile sınırını büyütür/küçültür; [0,75; 1,5]
-    w = {k: min(1.5, max(0.75, float(v))) for k, v in (weights or {}).items()}
+    w = {k: min(CARPAN_TAVAN.get(k, 1.5), max(0.75, float(v))) for k, v in (weights or {}).items()}
     fam_cap = {fam: int(limit * share * w.get(fam, 1.0)) for fam, share in FAMILY_SHARE.items()}
     grup_cap = {g: int(limit * p) for g, p in GRUP_PAY.items()}
     by_kind: dict[str, list[dict]] = {}
@@ -1281,7 +1294,7 @@ def select(rows: list[dict], limit: int, rng: random.Random,
                 break
             f = k.split("-")[0]
             g_ = GRUP.get(f)
-            m = _kind_weight(kw, k) * (DAYAN_PAY if k.endswith("-dayan") else 1.0) * SEYREK.get("-".join(k.split("-")[:2]), 1.0) * BOL.get(k, 1.0)
+            m = _kind_weight(kw, k) * (DAYAN_PAY if k.endswith("-dayan") else 1.0) * SEYREK.get("-".join(k.split("-")[:2]), 1.0) * _bol(k)
             dolu = grup_sinir and g_ is not None and grup[g_] >= grup_cap[g_]
             if dolu:
                 continue
