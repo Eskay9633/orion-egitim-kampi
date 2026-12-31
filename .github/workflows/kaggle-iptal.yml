@@ -54,7 +54,21 @@ jobs:
               ver = meta.current_version_number
               print("son sürüm:", ver, "· durum:", durum())
               ids = []
+              # Oturum kimliği arama dizininde (ListEntities, "kendi işim", yalnız çekirdek) kernel_document.session_id
+              try:
+                  from kagglesdk.search.types.search_api_service import ListEntitiesRequest, ListEntitiesFilters, ApiListType
+                  from kagglesdk.search.types.search_enums import DocumentType, PrivacyFilter
+                  f = ListEntitiesFilters(); f.query = slug; f.list_type = ApiListType.API_LIST_TYPE_YOUR_WORK
+                  f.privacy = PrivacyFilter.ALL; f.document_types = [DocumentType.KERNEL]
+                  q = ListEntitiesRequest(); q.filters = f; q.page_size = 20
+                  for d in (k.search.search_api_client.list_entities(q).documents or []):
+                      kd = d.kernel_document; sid = getattr(kd, "session_id", None) if kd else None
+                      print(f"arama: {d.slug} · oturum {sid}")
+                      if d.slug and d.slug.endswith(slug) and sid and sid not in ids: ids.append(int(sid))
+              except Exception as e:
+                  print(f"arama yapılamadı: {type(e).__name__}: {str(e)[:200]}")
               for v in (ver, None):
+                  if ids: break
                   try:
                       r = ApiListKernelSessionOutputRequest(); r.user_name, r.kernel_slug, r.page_size = user, slug, 50
                       if v: r.version_label = str(v)
