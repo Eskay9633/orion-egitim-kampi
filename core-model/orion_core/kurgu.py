@@ -824,8 +824,24 @@ def _ilce_metinleri(d):
             delta = b["price"] - a["price"]
             ctx = (f"{d['ilce']}, {day}. gün. {event['item']} için bir {event['unit']} fiyatı "
                    f"{a['town']} pazarında {a['price']}, {b['town']} pazarında {b['price']} lira.")
-            r = _row(ctx, "Üç birim alırsam ilk pazarı seçmenin yol hariç kazancı nedir?",
-                     f"Birim farkı {delta} lira. Üç birimde {3*delta} lira tasarruf edilir.", "oran-pazar")
+            # 2026-12-31 (K01): hep "üç birim" sorusu kalıp tavanına takılıyordu; üç ayrı hesap (adet, yüzde, bütçe)
+            sec_ = (day + index) % 3
+            n = 2 + (day * 7 + index) % 5
+            if sec_ == 0:
+                r = _row(ctx, f"{n} birim alırsam ucuz pazarı seçmenin yol hariç kazancı nedir?",
+                         f"Birim farkı {b['price']} − {a['price']} = {delta} lira. {n} birimde {n} × {delta} = {n*delta} lira tasarruf edilir.",
+                         "oran-pazar")
+            elif sec_ == 1:
+                pct = round(100 * delta / a["price"], 1)
+                r = _row(ctx, f"{b['town']} pazarı {a['town']} pazarından yüzde kaç pahalı?",
+                         f"Fark {delta} lira; {delta} ÷ {a['price']} × 100 ≈ %{str(pct).replace('.', ',')}. "
+                         f"Yani {b['town']} yaklaşık %{str(pct).replace('.', ',')} pahalı.", "oran-pazar")
+            else:
+                butce = a["price"] * n + (day % max(a["price"], 1))
+                k1, k2 = butce // a["price"], butce // b["price"]
+                r = _row(ctx, f"{butce} liram var. Ucuz pazardan kaç birim alırım, pahalı olandan kaç?",
+                         f"{a['town']}: {butce} ÷ {a['price']} → {k1} birim, {butce - k1*a['price']} lira artar. "
+                         f"{b['town']}: {butce} ÷ {b['price']} → {k2} birim, {butce - k2*b['price']} lira artar.", "oran-pazar")
         elif event["type"] == "hava" and day % 4 == 1:
             towns = event["towns"]
             if not towns:
@@ -843,9 +859,12 @@ def _ilce_metinleri(d):
             tally = ", ".join(f"{t} {v}" for t, v in sorted(votes.items()))
             ctx = f"{d['ilce']}, {day}. gün meclis tutanağı. Oylar: {tally}. Karar {winner} lehine."
             gap = votes[winner] - max((v for t, v in votes.items() if t != winner), default=0)
+            rakip = max(((v, t) for t, v in votes.items() if t != winner), default=(0, ""))[1]
+            esit = sorted(t for t, v in votes.items() if v == votes[winner])
             r = _row(ctx, "Kazananı tek başına oy farkı açıklıyor mu?",
-                     f"Evet, en yakın rakibinden {gap} oy fazla aldı." if gap else
-                     "Hayır, en yüksek oy eşit. Karar için ek bir kural gerekli.", "ders-karar")
+                     f"Evet, {winner} {votes[winner]} oy aldı; en yakın rakibi {rakip} ondan {gap} oy geride." if gap else
+                     f"Hayır: {' ve '.join(esit)} {_dagitma(votes[winner])} oyla eşit. Karar {winner} lehine çıktığına göre oy dışında "
+                     "bir kural uygulanmış; tutanak hangisi olduğunu yazmıyor.", "ders-karar")
         elif event["type"] == "goc":
             move += 1
             who, src, dest = event["who"], event["from"], event["to"]
@@ -864,6 +883,14 @@ def _ilce_metinleri(d):
             number = move if event["type"] == "goc" else day
             r["olaylar"] = [f"{d['seed']}:{event['type']}:{number}"]
         yield r
+
+
+def _dagitma(n: int) -> str:
+    """Üleştirme eki: 1'er, 2'şer, 6'şar, 9'ar"""
+    from .ek import okunus_son
+    son = okunus_son(str(n))
+    kalin = next((c for c in reversed(son) if c in "aeıioöuü"), "e") in "aıou"
+    return f"{n}'" + ("ş" if son[-1] in "aeıioöuü" else "") + ("ar" if kalin else "er")
 
 
 def _iz(r):
@@ -1143,10 +1170,14 @@ def _kapsam(rows, size):
             for g, v in dict(tokens, cok_turlu=multi_tok, karsi_olgu=cf_tok).items()}}
 
 
+# K01 (5B): ret_izi.py bunu listeye çevirir; seçimin reddettiği her grup buraya yazılır. Varsayılan kapalı.
+_IZ: list | None = None
+
+
 def _secim(rows, limit, rng, weights=None, kind_weights=None, tokenizer=None):
     from .dialogs import sohbet_bpe
     good, size, stats = _hazir(rows, tokenizer if tokenizer is not None else sohbet_bpe())
-    kept, per, fam = select(good, limit, rng, weights, kind_weights)
+    kept, per, fam = select(good, limit, rng, weights, kind_weights, iz=_IZ)
     nadir = {k for k, n in Counter(r["kind"] for r in good).items() if n <= 5}
     stats["nadir_tur_aday"] = len(nadir)
     stats["nadir_tur_secilen"] = len(nadir.intersection(per))
@@ -1155,8 +1186,12 @@ def _secim(rows, limit, rng, weights=None, kind_weights=None, tokenizer=None):
 
 def select(rows: list[dict], limit: int, rng: random.Random,
            weights: dict[str, float] | None = None,
-           kind_weights: dict[str, float] | None = None) -> tuple[list[dict], Counter, Counter]:
-    """Aynı satır bir kez; karıştır; tür ve aile paylarıyla sınırla"""
+           kind_weights: dict[str, float] | None = None,
+           iz: list | None = None) -> tuple[list[dict], Counter, Counter]:
+    """Aynı satır bir kez; karıştır; tür ve aile paylarıyla sınırla.
+
+    iz (K01, 5B): verilirse her kalıp/aynı cevap reddi buraya bir kayıt olarak eklenir (ret_izi.py okur);
+    seçim davranışı birebir aynı kalır."""
     seen, uniq = set(), []
     for r in rows:
         content = {k: v for k, v in r.items() if k not in ("ikiz_id", "ikiz_adet", "olaylar", "sim_iz", "uretim", "kayit_izi")}
@@ -1281,13 +1316,17 @@ def select(rows: list[dict], limit: int, rng: random.Random,
                         or (grup_sinir and g_ is not None and grup[g_] + n > grup_cap[g_])):
                     continue
                 counts = Counter((f, skel(a)) for x in batch for _, a in turns(x))
-                if any(len(key[1].replace("«T»", "").strip()) >= 20 and kalip[key] + v > kalip_cap[f]
-                       for key, v in counts.items()):
-                    kalip_atilan[f] += n
-                    continue
+                kalip_tetik = [key for key, v in counts.items()
+                               if len(key[1].replace("«T»", "").strip()) >= 20 and kalip[key] + v > kalip_cap[f]]
                 cv = Counter(c for x in batch for c in _cevaplar(x))
-                if AYNI_CEVAP_SINIR > 0 and any(ayni[c] + v > AYNI_CEVAP_SINIR for c, v in cv.items()):
-                    ayni_atilan += n
+                ayni_tetik = [c for c, v in cv.items() if AYNI_CEVAP_SINIR > 0 and ayni[c] + v > AYNI_CEVAP_SINIR]
+                if kalip_tetik or ayni_tetik:
+                    if iz is not None:
+                        iz.append(_ret_kaydi(batch, k, "kalip" if kalip_tetik else "ayni", kalip_tetik, ayni_tetik))
+                    if kalip_tetik:
+                        kalip_atilan[f] += n
+                    else:
+                        ayni_atilan += n
                     continue
                 ayni.update(cv)
                 kalip.update(counts)
@@ -1309,6 +1348,26 @@ def select(rows: list[dict], limit: int, rng: random.Random,
     select.kalip_atilan = dict(kalip_atilan)  # istatistik (kurgu.json "kalip_atilan")
     select.ayni_cevap_atilan = ayni_atilan  # istatistik (kurgu.json "ayni_cevap_atilan")
     return kept, per, fam
+
+
+def _ret_kaydi(batch: list[dict], kind: str, neden: str, kalip_tetik: list, ayni_tetik: list) -> dict:
+    """Bir reddin izi (K01): ilk neden, ikisi birden mi, tetikleyen cevap ve turdaki yeri (son/ara)"""
+    from .cesitlilik import skel, turns
+    ks, ac = {key[1] for key in kalip_tetik}, set(ayni_tetik)
+    yer = []
+    for x in batch:
+        ts = turns(x)
+        for i, (_, a) in enumerate(ts):
+            a = (a or "").strip()
+            son = "son" if i == len(ts) - 1 else "ara"
+            if a in ac:
+                yer.append(("ayni", son))
+            elif skel(a) in ks:
+                yer.append(("kalip", son))
+    row = batch[0]
+    return {"kind": kind, "aile": kind.split("-")[0], "neden": neden, "ikisi": bool(kalip_tetik and ayni_tetik),
+            "n": len(batch), "ikiz": row.get("block19") or row.get("ikiz_id"), "yer": yer,
+            "ayni": sorted(ac), "kalip": sorted(ks)}
 
 
 def grup_paylari(fam: Counter) -> dict[str, float]:

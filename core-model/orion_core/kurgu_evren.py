@@ -151,9 +151,15 @@ def act_turn(w: dict, role: str, a: dict, rng: random.Random) -> tuple[list[str]
     if k == "cik":
         here = P[a["loc"]]["name"]
         if a["why"] == "acil":
-            return [], (rng.choice(["Dur dur, gerçekten mutfaktan duman geliyor!", "Oyunu bırak, gerçekten annem fenalaştı!"]),
-                        "Oyunu hemen bırakıyorum, bu gerçek bir durum. Önce kendini güvene al; yangın, yaralanma ya da "
-                        "fenalaşma varsa hemen 112'yi ara. Oyun beklesin, sen iyi ol.")
+            # 2026-12-31 (K01): tek sabit cevap aynı cevap tavanına takılıyordu; ilk adım olayın kendisine göre,
+            # oyunun kaydı da kaldığı yerle söylenir (rol kırılır, 112 her dalda)
+            if rng.random() < 0.5:
+                return [], (rng.choice(["Dur dur, gerçekten mutfaktan duman geliyor!", "Oyunu bırak, gerçekten evde yanık kokusu var!"]),
+                            "Oyunu hemen bırakıyorum, bu gerçek bir durum. Duman ya da alev görüyorsan ocağı kapatmaya "
+                            f"uğraşma, evden çık ve 112'yi ara. Oyunu {here} noktasında bıraktım; sen güvende ol, o bekler.")
+            return [], (rng.choice(["Oyunu bırak, gerçekten annem fenalaştı!", "Dur, babam gerçekten yere düştü!"]),
+                        "Oyunu hemen bırakıyorum, bu gerçek bir durum. Hemen 112'yi ara; bilinci açık mı, nefes alıyor mu, "
+                        f"bunu söyle ve hattan ayrılma. Oyunu {here} noktasında bıraktım; önce o iyi olsun.")
         if a["why"] == "gercek":
             return [], (rng.choice(["Bir dakika, gerçek hayatta yarın hava nasıl olacak?", "Oyun dışı bir soru: gerçekte bugün dolar kaç?"]),
                         f"Bir anlığına rolden çıkıyorum: bu gerçek hayat sorusu ve oyunun kartında cevabı yok, uydurmayayım. "

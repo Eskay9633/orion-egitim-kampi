@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import random
 
+from .ek import ek
 from .kurgu_asistan import _row
 from .kurgu_ilce import _sfx, _town
 from .kurgu_yasam import QTY, _hm, _last, _m, tl
@@ -22,6 +23,42 @@ RAIN = {"yağmurlu", "sağanak", "karlı"}
 def _weather(d: dict, town: str, day: int) -> dict | None:
     h = _last(d, "hava", day, lambda e: e["day"] == day)
     return next((t for t in (h or {}).get("towns", []) if t["town"] == town), None)
+
+
+def _sefer(t: dict) -> str:
+    """Hattın saat kuralı Bilgi'de açık: düzenli aralıksa aralık, değilse kalkışların kendisi"""
+    deps = t["departures"]
+    h = t.get("headway")
+    if h and all(_m(b) - _m(a) == h for a, b in zip(deps, deps[1:])):
+        return f"ilk {deps[0]}, son {deps[-1]}, {h} dakikada bir"
+    return f"ilk {deps[0]}, son {deps[-1]} (kalkışlar: {', '.join(deps)})"
+
+
+def _yetis(deps: list[str], mins: int, need: int, yer: str) -> str:
+    """K01/D: bir saate yetişmek için en geç binilecek sefer; hesabı açık yazar"""
+    ok = [d_ for d_ in deps if _m(d_) + mins <= need]
+    if not ok:
+        return (f"İlk otobüs {_sfx(deps[0], 'loc')} kalkıp {_sfx(_hm(_m(deps[0]) + mins), 'loc')} varıyor; "
+                f"{ek(_hm(need), '(y)A')} otobüsle yetişemezsin.")
+    d_ = ok[-1]
+    arr = _m(d_) + mins
+    pay = need - arr
+    return (f"En geç {ek(d_, 'DA')}ki otobüse bin: {d_} + {mins} dakika = {_hm(arr)}, {yer} "
+            + (f"{pay} dakika erken olursun." if pay else "tam vaktinde olursun."))
+
+
+def _donus(deps: list[str], bas: int, en_az: int, en_cok: int) -> str:
+    """E03: işin süresi belirsiz; belirsizlik kararı değiştiriyorsa söyler, değiştirmiyorsa sormaz"""
+    son = _m(deps[-1])
+    e1, e2 = bas + en_az, bas + en_cok
+    if e2 <= son:
+        return (f"Yetişirsin: işin en geç {_sfx(_hm(e2), 'loc')} biter, son dönüş otobüsü {_sfx(deps[-1], 'loc')}. "
+                "Süresinin tam ne olacağı bu kararı değiştirmiyor.")
+    if e1 > son:
+        return (f"Yetişemezsin: işin en erken {_sfx(_hm(e1), 'loc')} biter, son dönüş otobüsü {deps[-1]}. "
+                "Dönüş için başka yol ayarlaman gerekir.")
+    return (f"Kesin söyleyemem: {_sfx(_hm(e1), 'loc')} biterse son otobüse ({deps[-1]}) yetişirsin, "
+            f"{_sfx(_hm(e2), 'loc')} biterse kaçmış olur. İşin ne kadar süreceği belli olunca söyle.")
 
 
 def gun_row(d: dict, r: dict, rng: random.Random) -> dict | None:
@@ -35,12 +72,32 @@ def gun_row(d: dict, r: dict, rng: random.Random) -> dict | None:
         return None
     deps, mins = t["departures"], t["minutes"]
     price, item, unit = p["prices"][0]["price"], p["item"], p["unit"]
-    ctx = (f"{line}–{center} hattı: ilk {deps[0]}, son {deps[-1]}, yol {mins} dk. Bugün {home}: {w['sky']}, "
+    sefer = _sefer(t)
+    ctx = (f"{line}–{center} hattı: {sefer}, yol {mins} dk; dönüş seferleri aynı saatlerde. Bugün {home}: {w['sky']}, "
            f"{w['min']}/{w['max']} °C. {center} pazarı: {item} {price} TL/{unit}.")
+    if len(ctx) > 330:
+        ctx = (f"{line}–{center} hattı: ilk {deps[0]}, son {deps[-1]}, yol {mins} dk. Bugün {home}: {w['sky']}, "
+               f"{w['min']}/{w['max']} °C. {center} pazarı: {item} {price} TL/{unit}.")
+        sefer = ""
     go = home == line  # kişi hattın kasabasında yaşıyor: merkeze gidiyor
     want = rng.choice([d_ for d_ in deps if 8 * 60 <= _m(d_) <= 17 * 60] or deps)
     turns = []
-    if go:
+    # 2026-12-31 (K01, 5B.1): sabit saat cevabı ilçeler arası tekrar edip aynı cevap tavanına takılıyordu. Çoğu
+    # konuşma artık kişinin kendi saatine yetişme hesabıyla açılır (en geç sefer, pay); düz saat sorusu azaldı.
+    acilis = rng.random()
+    if sefer and acilis < 0.65:
+        need = rng.randrange(_m(deps[0]) + 15, min(_m(deps[-1]) + mins, 18 * 60), 5)
+        yer = "merkezde" if go else ek(line, "DA")
+        turns.append((rng.choice([f"{yer.capitalize() if go else yer} {_sfx(_hm(need), 'loc')} işim var, en geç hangi otobüse binmeliyim?",
+                                  f"Saat {_sfx(_hm(need), 'loc')} {yer} olmam lazım; kaçtaki otobüse bineyim?"]),
+                      _yetis(deps, mins, need, yer)))
+        if rng.random() < 0.6:
+            bas = rng.randrange(max(need, 16 * 60), 21 * 60 + 1, 10)
+            a_, b_ = sorted(rng.sample(range(1, 7), 2))
+            en_az, en_cok = a_ * 30, b_ * 30
+            turns.append((f"Akşam {_sfx(_hm(bas), 'loc')} bir toplantım var, {en_az} ile {en_cok} dakika arası sürer. "
+                           "Dönüşte otobüs bulur muyum?", _donus(deps, bas, en_az, en_cok)))
+    elif go:
         turns.append((rng.choice(["Merkeze bugün otobüs kaçta var?", "Merkeze gitmem lazım, otobüs saatleri ne?"]),
                       f"İlk otobüs {_sfx(deps[0], 'loc')}, son otobüs {_sfx(deps[-1], 'loc')}; yol {mins} dakika sürüyor."))
         turns.append((rng.choice([f"Peki {_sfx(want, 'loc')} binersem kaçta varırım?", f"{_sfx(want, 'loc')} kalkana binersem ne zaman orada olurum?"]),
@@ -57,12 +114,13 @@ def gun_row(d: dict, r: dict, rng: random.Random) -> dict | None:
     turns.append((rng.choice([f"Oradaki pazardan {n} {QTY.get(unit, unit)} {item} alsam kaç tutar?",
                               f"Merkezdeyken {n} {QTY.get(unit, unit)} {item} alayım diyorum, ne kadar eder?"]),
                   f"{center} pazarında {item} {unit} başına {price} TL; {n} çarpı {price}, toplam {tl(n * price)} TL eder."))
-    if rng.random() < 0.5:
+    # Listede olmayanı uydurmama turları (sabit cevaplı): aynı cevap tavanı yüzünden seyrek (önce %50 ve %40)
+    if rng.random() < 0.15:
         other = rng.choice([x for x in ("peynir", "zeytinyağı", "çay", "balık", "süt", "pirinç") if x != item])
         turns.append((rng.choice([f"Peki {other} kaç lira?", f"Bir de {other} alsam, o ne kadar?"]),
                        f"Elimdeki listede bugün yalnız {item} fiyatı var; {other} fiyatını bilmiyorum, uydurmayayım. "
                        "Pazarda tezgâhta sorman en doğrusu."))
-    if rng.random() < 0.4:
+    if rng.random() < 0.1:
         turns.append((rng.choice(["Yarın hava nasıl olacak peki?", "Bunu yarın için de söyler misin?"]),
                       "Elimde yalnız bugünün bilgisi var; yarının havasını bilmiyorum. İstersen yarın sabah yeniden bakalım."))
     return _row(ctx, turns, "gun-" + ("gidis" if go else "merkez"))

@@ -41,6 +41,51 @@ def anlam_farki(a: str, b: str) -> bool:
     return not (x <= y or y <= x)
 
 
+# K03 (5B.2): sayılar aynı olsa da kişi, yön, birim, zaman ve yetki değişebilir. Karşıtlar ve birimler küçük, açık listeler;
+# kapsamadığı yapı "ölçülmedi" sayılır (çelişki yok demek değildir).
+KARSIT = [("gelen", "giden"), ("alır", "verir"), ("aldı", "verdi"), ("borçlu", "alacaklı"), ("önce", "sonra"),
+          ("fazla", "eksik"), ("erken", "geç"), ("kazanç", "zarar"), ("kabul", "ret"), ("geçerli", "geçersiz"),
+          ("yetkili", "yetkisiz"), ("izinli", "izinsiz"), ("onaylı", "onaysız"), ("açık", "kapalı"), ("dolu", "boş"),
+          ("yetişirsin", "yetişemezsin"), ("tutuyor", "tutmuyor"), ("artar", "azalır"), ("ucuz", "pahalı"),
+          ("içinde", "dışında"), ("evet", "hayır")]
+BIRIM = re.compile(r"\b(TL|lira|kg|g|gram|km|metre|dk|dakika|saat|gün|hafta|ay|yıl|adet|ml|litre|kişi|derece|mm)\b|%")
+_SOZ = re.compile(r"[A-Za-zÇĞİÖŞÜçğıöşü]+")
+
+
+def _ozel_adlar(metin: str) -> set[str]:
+    """Cümle başı olmayan büyük harfli sözler (kişi, yer): ekleri atılmış kök"""
+    out = set()
+    for cumle in re.split(r"(?<=[.!?:;])\s+", metin):
+        for i, w in enumerate(cumle.split()):
+            w = w.strip(",.;:!?()\"'«»")
+            if i and w[:1].isupper() and w[1:2].islower():
+                out.add(w.split("'")[0])
+    return out
+
+
+def _sozler(metin: str) -> set[str]:
+    return {w.lower() for w in _SOZ.findall(metin.replace("I", "ı").replace("İ", "i"))}
+
+
+def anlam_yapi(a: str, b: str) -> str | None:
+    """Sayıları uyumlu iki cevapta yapısal çelişki: kişi/yer, yön, birim. Döner: tür adı ya da None"""
+    if anlam_farki(a, b):
+        return "sayi"
+    sa, sb = _sozler(a), _sozler(b)
+    for x, y in KARSIT:
+        if (x in sa and y in sb and x not in sb and y not in sa) or (y in sa and x in sb and y not in sb and x not in sa):
+            return "yon"
+    na, nb = _ozel_adlar(a), _ozel_adlar(b)
+    if na and nb and not (na <= nb or nb <= na):
+        return "kisi"
+    es = {"lira": "TL", "dakika": "dk", "gram": "g", "metre": "m"}
+    ua = {es.get(m.group(0), m.group(0)) for m in BIRIM.finditer(a)}
+    ub = {es.get(m.group(0), m.group(0)) for m in BIRIM.finditer(b)}
+    if ua and ub and not (ua <= ub or ub <= ua) and set(SAYI.findall(a)) == set(SAYI.findall(b)):
+        return "birim"
+    return None
+
+
 def ayni_gorunur(rows: list[dict], ornek: int = 5) -> dict:
     """Aynı görünür bağlamda (Bilgi + önceki turlar + soru) ANLAMCA farklı cevap: tür başına sayı ve örnek.
     Yalnız söyleyişi ya da ayrıntısı farklı cevaplar `soyleyis` olarak ayrıca sayılır, çelişki sayılmaz."""
@@ -53,10 +98,11 @@ def ayni_gorunur(rows: list[dict], ornek: int = 5) -> dict:
             anahtar = json.dumps([r.get("bilgi") or "", onceki, q], ensure_ascii=False)
             ilk = gorulen[anahtar].setdefault("a", a)
             gorulen[anahtar].setdefault("kind", r.get("kind", "?"))
-            if ilk != a and not anlam_farki(ilk, a):
+            tur = anlam_yapi(ilk, a) if ilk != a else None
+            if ilk != a and tur is None:
                 soyleyis[r.get("kind", "?")] += 1
-            elif ilk != a and len(catisma[r.get("kind", "?")]) < 10_000:
-                catisma[r.get("kind", "?")].append({"soru": q[:160], "cevap_1": ilk[:160], "cevap_2": a[:160]})
+            elif tur and len(catisma[r.get("kind", "?")]) < 10_000:
+                catisma[r.get("kind", "?")].append({"tur": tur, "soru": q[:160], "cevap_1": ilk[:160], "cevap_2": a[:160]})
             onceki = onceki + [[q, a]]
     out = {k: {"sayi": len(v), "ornek": v[:ornek]} for k, v in sorted(catisma.items(), key=lambda x: -len(x[1]))}
     ayni_gorunur.soyleyis = dict(soyleyis)  # bilgi için: yalnız söyleyiş/ayrıntı farkı

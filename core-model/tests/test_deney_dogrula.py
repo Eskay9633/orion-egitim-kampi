@@ -59,3 +59,32 @@ def test_kaynak_atfi_denetimi():
     for bozuk in ("Kaynak: [1] a.bel.tr (5 Nisan).", "Kaynak: [3] c.bel.tr (5 Nisan).", "Kaynak: [1] c.bel.tr (6 Nisan)."):
         r = {**iyi, "turns": [iyi["turns"][0], ["yine", "Arama «y»: [1] c.bel.tr (5 Nisan): resmî. " + bozuk]]}
         assert kaynak_denetim([r])["hata"] == 1, bozuk
+
+
+def test_k03_yapisal_anlam_celiskisi_200_cift():
+    """K03 (5B.2): sayı aynı, kişi/yön/birim değişmiş 200 bozuk çiftin hepsi yakalanır; söyleyiş ve ayrıntı farkı geçer"""
+    import random
+    from orion_core.bagimsiz_denetim import anlam_yapi
+    g = random.Random(5)
+    adlar = ["Ayşe", "Kerem", "Deniz", "Selin", "Murat", "Elif"]
+    bozuk = dogru = 0
+    for i in range(200):
+        a, b = g.sample(adlar, 2)
+        n, t = g.randrange(20, 900), g.choice(["14.30", "09.10", "17.45"])
+        tur = i % 4
+        if tur == 0:
+            x, y = f"Parayı {a} aldı: {n} TL.", f"Parayı {b} aldı: {n} TL."
+        elif tur == 1:
+            x, y = f"Bugün {n} TL kazanç var.", f"Bugün {n} TL zarar var."
+        elif tur == 2:
+            x, y = f"Teslim {n} kg olarak yapıldı.", f"Teslim {n} adet olarak yapıldı."
+        else:
+            x, y = f"Saat {t} otobüsüne yetişirsin, payın {n % 50} dk.", f"Saat {t} otobüsüne yetişemezsin, payın {n % 50} dk."
+        assert anlam_yapi(x, y), (x, y)
+        bozuk += 1
+        # kontrol: aynı anlam, farklı söyleyiş ya da ayrıntı → çelişki yok
+        z = {0: f"{n} TL'yi {a} aldı.", 1: f"Bugün {n} lira kazanç var, iyi bir gün.", 2: f"Teslim {n} kg.",
+             3: f"Yetişirsin: saat {t} otobüsü, {n % 50} dakika payın var."}[tur]
+        assert anlam_yapi(x, z) is None, (x, z)
+        dogru += 1
+    assert bozuk == dogru == 200

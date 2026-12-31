@@ -89,6 +89,11 @@ def kisi_rows(notes: list[tuple[date, str]], others: list[str], age, g: random.R
                       "İstersen şimdi anlat, tarihiyle not alayım.",
                       f"Kayıtlarımda \"{w}\" geçmiyor, hatırlamıyorum. Tarih uydurmayayım; belki başka biriyle konuşmuştun. "
                       "Anlatırsan not ederim."], w, "kurgu_uzunhafiza.py")
+        # 2026-12-31 (K01): ret izinde bu tür aynı cevap tavanına takılıyordu; cevap kayıtta gerçekten ne olduğunu da
+        # söyler (not sayısı ve en yeni not), böylece "yok" demek kaydın kendisine dayanır
+        son_d, son_w = notes[-1]
+        a += (f" Kayıtta {len(notes)} not var; en yenisi {tarih(son_d, yil=True)}: \"{son_w}\"." if len(notes) > 1
+              else f" Kayıttaki tek not {tarih(son_d, yil=True)}: \"{son_w}\".")
         out.append(_row(ctx, [(q, a)], "uzunhafiza-yok"))
     return [x for x in (vary_row(r, age, g, 0.4) for r in out) if x]
 

@@ -193,7 +193,7 @@ def extra_dialogues(src: str, cache: Path, zorluk_out: list[int] | None = None, 
                     c = _dialogs.clean_pair(q, a)
                     if c is None:
                         break
-                    parts.append(_dialogs.format_dialog(*c))
+                    parts.append(c)
                 if not parts:
                     drop["suzgec_ya_da_sinav"] += 1
                     continue
@@ -203,7 +203,7 @@ def extra_dialogues(src: str, cache: Path, zorluk_out: list[int] | None = None, 
                     from .knowledge_line import knowledge_line
                     kl = knowledge_line(str(r["bilgi"]))
                     head = kl + "\n" if kl else ""
-                texts.append(head + "\n".join(parts))
+                texts.append(_cevap_kaybi.Dialogue(parts, head))
             if zorluk_out is not None:
                 zorluk_out.append(zorluk(r))
             by_src[r.get("source", "?")] += 1
@@ -363,7 +363,7 @@ def prepare_lm(out: Path, max_chars: int, tokenizer: Path, corpus: list[str] | N
 def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_000_000, texts=None,
             tokenizer: Path | None = None, open_data: bool = True, extra_dialogs: str | list[str] | None = None,
             mkqa_src: str | None = None, corpus: list[str] | None = None,
-            corpus_max_chars: int = 2_000_000_000, yalniz_kendi: bool = False) -> dict:
+            corpus_max_chars: int = 2_000_000_000, yalniz_kendi: bool = False, sim_lab: str | None = None) -> dict:
     """tokenizer: önceki eğitimin tokenizer'ı (Kaggle'da kaldığı yerden devam ederken AYNI olmalı).
     extra_dialogs: ek (ör. çeviri) diyalog jsonl yolu/URL'si; bkz. extra_dialogues. Yoksa davranış değişmez.
     mkqa_src: MKQA Türkçe bilgi soruları ("auto": open_data açıksa sabit commit adresinden indirilir; yol/URL de
@@ -376,9 +376,30 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
     out.mkdir(parents=True, exist_ok=True)
     raw = out / "raw.txt"
     corpus_stats = None
+    if (out / "sim-lab").exists():
+        raise ValueError("Laboratuvar dizini yeniden kullanılamaz")
+    v6 = sim_lab == "v6"
+    if sim_lab is not None:
+        # Karşılaştırma yalnız izli, yapılandırılmış yerel simülasyonla yapılır.
+        files = [extra_dialogs] if isinstance(extra_dialogs, str) else list(extra_dialogs or [])
+        if (sim_lab not in ("legacy", "v6") or not yalniz_kendi or texts is not None
+                or not files or not all(Path(f).is_file() for f in files)
+                or not _cevap_kaybi.acik() or any(out.iterdir())):
+            raise ValueError("Simülasyon laboratuvarı: boş dizin, yerel paket ve cevap maskesi gerekli")
+        extra_dialogs = files
+        (out / "sim-lab").write_text(sim_lab)
     if yalniz_kendi:
         kendi_kapisi(open_data=open_data, mkqa_src=mkqa_src, corpus=corpus, tokenizer=tokenizer,
                      hazir=(out / LM_MARK).exists())
+        # Çıktı dizinindeki eski sözlük istenen sözlüğün yerini alamaz.
+        digest = _sha256(Path(tokenizer))
+        if (out / "tokenizer.json").exists() and _sha256(out / "tokenizer.json") != digest:
+            raise ValueError("yalnız kendi verimiz: önbellekte farklı tokenizer")
+        if sim_lab is not None:
+            from .v6_codec import ACTIVE, SHA
+            if digest != (SHA if v6 else ACTIVE):
+                raise ValueError("Laboratuvar sözlüğü farklı")
+        dialog_guard.checked(Path(tokenizer), enable_v6=v6)
         texts = list(texts or [])  # Vikipedi akışı hiç açılmaz; dil modeli metni yalnız çağıranın verdiği (kendi) metin
         raw.unlink(missing_ok=True)  # önceki hazırlıktan kalan (dış kaynaklı olabilecek) ham akış kullanılmaz
     # Önceden hazırlanmış dil modeli akışı (hazir-veri): tokenizer aynıysa train/val yeniden üretilmez.
@@ -399,7 +420,7 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
                     f.write(t.replace("\x00", " ") + "\x00")
     docs = [] if lm is not None else [d for d in raw.read_text(encoding="utf-8").split("\x00") if d.strip()]
     persona_stats: dict = {}
-    dialogs = persona_dialogues(60000, stats=persona_stats)
+    dialogs = [] if sim_lab else persona_dialogues(60000, stats=persona_stats)
     open_texts, open_stats = open_dialogues(out / "hf-dialog") if open_data else ([], {})
     # Tur 22: MKQA varsayılan KAPALI (beyin olguları ezberleyemedi, kalıpla uydurdu); yalnızca açıkça istenirse
     if mkqa_src == "auto":
@@ -422,15 +443,17 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
                 break
         bpe = BPE.train(sample + dialogs[:2000], vocab_size=vocab)
         bpe.save(out / "tokenizer.json")
-    bpe = BPE.load(out / "tokenizer.json")
+    bpe = BPE.load(out / "tokenizer.json", enable_v6=v6)
     bpe._cache_limit = 2_000_000
     sim_flags = []
     extra_texts, extra_stats = [], None
-    zl: list[int] | None = [] if mufredat_on() else None
+    zl: list[int] | None = [] if not sim_lab and mufredat_on() else None
     for i, src in enumerate([extra_dialogs] if isinstance(extra_dialogs, str) else (extra_dialogs or [])):
         t_, s_ = extra_dialogues(src, out / ("extra" if i == 0 else f"extra{i}"), zl, bpe)
         if yalniz_kendi and not (s_.get("sim_paket") and set(s_["kaynaklar"]) <= {_dialogs.KURGU_KAYNAK}):
             raise ValueError(f"yalnız kendi verimiz: {src} izli Orion simülasyon paketi değil ({sorted(s_['kaynaklar'])})")
+        if sim_lab and (not t_ or s_["atilan"] or s_.get("tur_kayip_orani")):
+            raise ValueError("Laboratuvarda eksik konuşma")
         sim_flags.extend(["zincir" in s_] * len(t_))
         extra_texts += t_
         if extra_stats is None:
@@ -496,7 +519,7 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
     if mkqa_stats is not None:
         stats["mkqa"] = mkqa_stats
         stats["source"] += " + Apple MKQA Türkçe bilgi soruları (CC BY-SA 3.0; github.com/apple/ml-mkqa)"
-    if corpus_stats is None and (out / "derlem.json").exists():
+    if not yalniz_kendi and corpus_stats is None and (out / "derlem.json").exists():
         corpus_stats = json.loads((out / "derlem.json").read_text(encoding="utf-8"))
     if corpus_stats is not None:
         stats["derlem"] = corpus_stats
@@ -510,6 +533,19 @@ def prepare(out: Path, max_chars: int, vocab: int, tok_sample_chars: int = 30_00
         if (set(extra_stats["kaynaklar"]) == {_dialogs.KURGU_KAYNAK} and texts is not None
                 and lm is None and not dialogs and not open_data and not mkqa_src and not corpus_stats):
             stats["source"] = "Yerel metinler + Orion simülasyon diyalogları (kurgu-kasaba)"
+    if yalniz_kendi:
+        sources = (["Yerel metinler"] if docs else []) + (["Orion kişilik/yetenek"] if dialogs else [])
+        if extra_stats and extra_stats["ceviri_cift"]:
+            sources.append("Orion simülasyonu (kurgu-kasaba)")
+        stats["source"] = " + ".join(sources)
+        stats["tokenizer_sha256"] = digest
+    if sim_lab:
+        stats["sim_lab"] = sim_lab
+        stats["inputs"] = [_sha256(Path(f)) for f in files]
+        stats["replay"] = dict(tokenizer_sha256=dialog_guard.identity(bpe),
+                               mask="typed-answer-eos-v1", ctx=1024)
+        stats["artifacts"] = {f: _sha256(out / f) for f in
+                              ("dialog.bin", "dialog-loss.bin", "sim-spans.npy", "tokenizer.json")}
     (out / "data.json").write_text(json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8")
     return stats
 
@@ -546,7 +582,23 @@ def _write_mixed(raw: Path, wiki_iter, corpus: list[str], cache: Path, max_chars
 
 class Windows:
     def __init__(self, data: Path, ctx: int, seed: int, dialog_frac: float):
-        self.train = np.memmap(data / "train.bin", dtype=np.uint16, mode="r")
+        if (data / "sim-lab").exists():
+            stats = json.loads((data / "data.json").read_text(encoding="utf8"))
+            mode = (data / "sim-lab").read_text()
+            if (mode not in ("legacy", "v6") or stats["sim_lab"] != mode or ctx != 1024
+                    or dialog_frac != 1 or not _cevap_kaybi.acik()):
+                raise ValueError("Laboratuvar yalnız 1024 token maskeli diyalog")
+            for f in ("dialog.bin", "dialog-loss.bin", "sim-spans.npy", "tokenizer.json"):
+                if _sha256(data / f) != stats["artifacts"][f]:
+                    raise ValueError("Laboratuvar dosyası değişti")
+            codec = dialog_guard.checked(data / "tokenizer.json", enable_v6=mode == "v6")
+            if mode == "v6":
+                dialog_guard.require_v6_replay(stats["replay"], codec)
+            elif stats["replay"]["tokenizer_sha256"] != dialog_guard.identity(codec):
+                raise ValueError("Laboratuvar kimliği farklı")
+            self.train = None
+        else:
+            self.train = np.memmap(data / "train.bin", dtype=np.uint16, mode="r")
         self.dialog = np.memmap(data / "dialog.bin", dtype=np.uint16, mode="r")
         self.ctx = ctx
         self.rng = np.random.default_rng(seed)
@@ -694,6 +746,8 @@ def train(data: Path, out: Path, steps: int, budget_min: float, batch: int, lr: 
     if threads:
         torch.set_num_threads(threads)
     out.mkdir(parents=True, exist_ok=True)
+    if (data / "sim-lab").exists():
+        raise ValueError("Laboratuvar paketinden eğitim başlatılamaz")
     bpe = dialog_guard.checked(data / "tokenizer.json")
     ckpt = out / "ckpt.pt"
     if not ckpt.exists() and resume_from is not None and Path(resume_from).exists():
@@ -1153,6 +1207,7 @@ def main(argv=None) -> None:
     p.add_argument("--mkqa", default=None, help="MKQA jsonl.gz yolu/URL'si (varsayılan: sabit commit adresi, "
                                                    "sha256 doğrulamalı; --no-open-data ile kapanır)")
     p.add_argument("--no-mkqa", action="store_true", help="MKQA bilgi sorularını ekleme")
+    p.add_argument("--sim-lab", choices=("legacy", "v6"), help="Yalnız yerel simülasyon hazırlama deneyi")
     p.add_argument("--yalniz-kendi", action="store_true",
                    help="yalnız kendi verimiz: dış girişleri reddet (Vikipedi, açık setler, MKQA, derlem, izsiz ek diyalog)")
     p.add_argument("--extra-dialogs", action="append", help="ek diyalog jsonl(.gz) yolu ya da URL'si (ör. ceviri-* "
@@ -1194,7 +1249,7 @@ def main(argv=None) -> None:
         print(json.dumps(prepare(Path(a.out), a.max_chars, a.vocab, tokenizer=Path(a.tokenizer) if a.tokenizer else None,
                                  open_data=not a.no_open_data, extra_dialogs=a.extra_dialogs,
                                  mkqa_src=None if a.no_mkqa else a.mkqa, corpus=a.corpus,
-                                 corpus_max_chars=a.corpus_max_chars, yalniz_kendi=a.yalniz_kendi), ensure_ascii=False, indent=1))
+                                 corpus_max_chars=a.corpus_max_chars, yalniz_kendi=a.yalniz_kendi, sim_lab=a.sim_lab), ensure_ascii=False, indent=1))
     elif a.cmd == "train":
         train(Path(a.data), Path(a.out), a.steps, a.budget_min, a.batch, a.lr, a.dialog_frac, a.threads,
               config=SIZES[a.size], resume_from=Path(a.resume_from) if a.resume_from else None, grad_accum=a.grad_accum,

@@ -868,7 +868,7 @@ def zincir(r, bpe, say):
             say["filtre_tur"] += 1
             say[f"filtre_{i+1}"] += 1
         else:
-            parts.append(format_dialog(*c))
+            parts.append(c)
     reason = None
     if not parts or len(parts) != len(turns):
         reason = "suzgec_ya_da_sinav"
@@ -876,7 +876,8 @@ def zincir(r, bpe, say):
     line = knowledge_line(bilgi)
     if bilgi and line != PREFIX + " ".join(bilgi.split()):
         reason = reason or "eksik_bilgi"
-    text = ((line + "\n") if line else "") + "\n".join(parts)
+    from .cevap_kaybi import Dialogue
+    text = Dialogue(parts, line + "\n" if line else "") if not reason else ""
     n = 0 if reason else len(bpe.encode(text)) + 2
     if n > 1024:
         reason = "pencere"

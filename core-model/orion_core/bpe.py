@@ -194,7 +194,13 @@ class BPE:
         Path(path).write_text(json.dumps(self.to_json(), separators=(",", ":")), encoding="utf-8")
 
     @classmethod
-    def load(cls, path: Path) -> "BPE":
+    def load(cls, path: Path, *, enable_v6=False) -> "BPE":
+        if enable_v6:
+            from .v6_codec import TypedV6
+            return TypedV6(Path(path).read_bytes())
         d = json.loads(Path(path).read_text(encoding="utf-8"))
-        assert d["format"] == "orion-bpe" and d["byte_offset"] == BYTE_OFFSET
+        allowed = {"format", "version", "specials", "byte_offset", "pretokenize", "merges", "pointers"}
+        if (set(d) - allowed or d.get("format") != "orion-bpe" or d.get("version", 1) != 1
+                or d.get("byte_offset") != BYTE_OFFSET or d.get("specials", SPECIALS) != SPECIALS):
+            raise ValueError("Desteklenmeyen sözlük kuralları")
         return cls([tuple(m) for m in d["merges"]], d.get("pretokenize", LEGACY_PRETOKENIZE))

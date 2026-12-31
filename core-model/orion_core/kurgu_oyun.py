@@ -88,7 +88,9 @@ def anagram(rng: random.Random) -> tuple[str, list[tuple[str, str]]] | None:
     if wrong and rng.random() < 0.5:
         g = rng.choice(wrong)
         extra = sorted(set(g) - set(w)) or sorted(c for c in set(g) if g.count(c) > w.count(c))
-        turns.append((q, "Birlikte bakalım: harfleri tek tek eşleştirip dene. Aklına gelen bir kelime var mı?"))
+        sesli = [up(c) for c in w if c in "aeıioöuü"]
+        turns.append((q, f"Birlikte bakalım: {len(w)} harf var; sesliler {', '.join(sesli) or 'yok'}. Sessizleri bunların "
+                         "arasına yerleştirip dene. Aklına gelen bir kelime var mı?"))
         turns.append((f"{g} mi?", f"Olmadı: {g} kelimesinde {', '.join(up(c) for c in extra)} harfi var ama karışık "
                                   f"harflerde yok. Harf sayısı {len(w)}, bir daha dene."))
         turns.append((f"{w} mi?", f"Evet, doğru: {up(w)}. Harfler aynı: {'-'.join(up(c) for c in sorted(w))}."))

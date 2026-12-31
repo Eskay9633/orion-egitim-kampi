@@ -266,7 +266,12 @@ def hafiza_rows(recs: list[dict], rng: random.Random) -> list[dict]:
             ctx = _mem(f"{ago} gün önce: \"{v['what']}\".")
             q1 = rng.choice(OPEN_HI)
             a1 = f"{q1.rstrip('.')}! {ago} gün önce {you} söylemiştin. {ask}"
-            turns = [(q1, a1), ((good if v["good"] else bad), (a_good if v["good"] else a_bad))]
+            # 2026-12-31 (K01): 8 haber × 2 tepki aynı cevap tavanına takılıyordu. Tepkiden sonra hafıza notunun
+            # yeni hâli önerilir (sonuç + kaç gün sonra öğrenildiği): kayıt güncellemesi konuşmanın kendisinden çıkar
+            sonuc = (good if v["good"] else bad).rstrip(".!").lower()
+            guncel = f"{ago} gün sonra sordum: \"{sonuc}\""
+            turns = [(q1, a1), ((good if v["good"] else bad),
+                                (a_good if v["good"] else a_bad) + f" Notu güncelleyeyim mi? Yeni hâli: {guncel}.")]
             out.append(_row(ctx, turns, "hafiza-sor"))
         elif op == "hatirla":
             ago = v["ago"]
@@ -324,7 +329,11 @@ def netlestir_rows(d: dict, recs: list[dict], rng: random.Random) -> list[dict]:
             ctx = "Rehber: " + "; ".join(_who(c) for c in cands) + "."
             q = rng.choice(ASKQ[v["ask"]]).format(f=f)
             num = {2: "iki", 3: "üç"}[len(cands)]
-            a1 = f"Rehberde {num} {f} var: {_list([c['name'] for c in cands])}. Hangisini soruyorsun?"
+            # 2026-12-31 (K01): ayırt edici bilgi de söylenir (iş, kasaba): seçmek kolaylaşır, kalıp tek değil
+            ayir = "job" if len({c.get("job") for c in cands}) == len(cands) and all(c.get("job") for c in cands) else \
+                "town" if len({c.get("town") for c in cands}) == len(cands) else None
+            adlar = [c["name"] + (f" ({c[ayir].lower() if ayir == 'job' else c[ayir]})" if ayir else "") for c in cands]
+            a1 = f"Rehberde {num} {f} var: {_list(adlar)}. Hangisini soruyorsun?"
             c = cands[v["pick"]]
             sur = c["name"].split(" ", 1)[1]
             towns = [x["town"] for x in cands]

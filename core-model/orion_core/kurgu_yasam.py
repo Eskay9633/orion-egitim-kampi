@@ -447,15 +447,17 @@ def odev(v: dict, unit: str) -> tuple[str, str, str, int, int, str]:
         ans = bill - cost
         return (f"Alışveriş {cost} lira tuttu, kasaya {bill} lira verdik. Kaç lira para üstü alırız?",
                 f"Verilen paradan tutarı çıkar: {bill} eksi {cost}.", f"{bill} eksi {cost} eşittir {ans}; yani kasadan {ans} lira para üstü alırsınız.",
-                ans, ans + 10, "Çıkarmayı basamak basamak yap; onluklarda ödünç almayı unutma.")
+                ans, ans + 10, f"{ans + 10} on lira fazla çıkmış; {bill} eksi {cost} işleminde onlar basamağına yeniden bak, "
+                "ödünç aldığın onluğu düşmeyi unutma.")
     if v["topic"] == "sure":
         dep = 7 * 60 + a * 6 + 30
         m = 15 + b * 5
         arr = dep + m
         wrong = arr - 60 if dep // 60 != arr // 60 else arr + 10
         return (f"Otobüs {_sfx(_hm(dep), 'loc')} kalktı, yol {m} dakika sürüyor. Saat kaçta varır?",
-                "Dakikaları topla; toplam 60 dakikayı geçerse saate 1 ekle.", f"{_hm(dep)} üstüne {m} dakika eklenince {_hm(arr)} olur; otobüs saat {_hm(arr)} sularında varır.",
-                arr, wrong, "Dakikalar 60'ı geçti mi, bir bak; geçtiyse saat bir artar.")
+                f"Önce dakikaları topla: {dep % 60} artı {m}; toplam 60'ı geçerse saate 1 ekle.", f"{_hm(dep)} üstüne {m} dakika eklenince {_hm(arr)} olur; otobüs saat {_hm(arr)} sularında varır.",
+                arr, wrong, (f"Dakikaları topla: {dep % 60} artı {m} kaç ediyor? 60'ı geçtiyse saat bir artar."
+                             if wrong < arr else f"{_hm(wrong)} biraz ileri gitmiş; {dep % 60} artı {m} toplamını yeniden yap."))
     n = a * b
     return (f"{n} ceviz {b} arkadaşa eşit paylaşılacak. Her biri kaç ceviz alır?",
             f"{n} içinde kaç tane {b} var, onu bul; çarpım tablosu yardım eder.", f"{n} bölü {b} eşittir {a}; yani her arkadaş {a} ceviz alır.",

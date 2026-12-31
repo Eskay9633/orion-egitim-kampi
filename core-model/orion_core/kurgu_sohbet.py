@@ -120,7 +120,7 @@ def yol_sohbet(d: dict, rng: random.Random, n: int = 20) -> list[dict]:
             if st:
                 calc = " + ".join(f"({bus['base']} + {t['km']}) ÷ 2 = {_n(f)} TL" for t, f in zip(lines, fares))
             else:
-                calc = " + ".join(f"{bus['base']} + {t['km']} = {_n(f)} TL" for t, f in zip(lines, fares))
+                calc = " + ".join(f"{t['name']} hattı {t['km']} km, {bus['base']} + {t['km']} = {_n(f)} TL" for t, f in zip(lines, fares))
             tail = f"; iki bilet, toplam {_tl(sum(fares))}." if len(lines) > 1 else "."
             lead = "Öğrenciye yarı fiyat: " if st else "Bilet taban ücret artı kilometre başına bir lira: "
             turns.append(("Öğrenciyim, bilet kaç para?" if st else "Bilet kaç para?", lead + calc + tail))
@@ -397,7 +397,12 @@ def ozet_sohbet(d: dict, rng: random.Random, n: int = 10) -> list[dict]:
         turns = [(_o(rng, "bugünkü ilçe gazetesini kısaca özetler misin?"), summ)]
         if rng.random() < 0.4:
             ghost = rng.choice(["Çamlıca", "Pınarbaşı", "Dereköy"])
-            turns.append((f"{ghost} hakkında ne yazıyor?", f"Bu gazetede {ghost} diye bir kasaba geçmiyor; bilmiyorum, uydurmam."))
+            # 2026-12-31 (K01): "yok" cevabı gazetede gerçekten hangi kasabaların geçtiğini de söyler (kayda dayanır)
+            var = list(dict.fromkeys(it["town"] for it in shown))
+            turns.append((f"{ghost} hakkında ne yazıyor?",
+                          f"Bu gazetede {ghost} diye bir kasaba geçmiyor; haberler {', '.join(var[:-1])} ve {var[-1]} üzerine. "
+                          "Bilmediğimi uydurmam." if len(var) > 1 else
+                          f"Bu gazetede {ghost} diye bir kasaba geçmiyor; haberlerin hepsi {var[0]} üzerine. Bilmediğimi uydurmam."))
         out.append(_row(ctx, turns, "sohbet-ozet"))
     return [r for r in out if r]
 

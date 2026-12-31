@@ -6,6 +6,11 @@ from .bpe import BPE, BOS, EOS, FIRST_MERGE, PAD
 
 
 def identity(bpe, size=None):
+    from .v6_codec import TypedV6, RULES, SHA
+    if isinstance(bpe, TypedV6):
+        if size not in (None, bpe.vocab_size):
+            raise ValueError("Explicit V6 migration required")
+        return hashlib.sha256((RULES + ":" + SHA).encode()).hexdigest()
     doc = bpe.to_json()
     if size is not None:
         if not FIRST_MERGE <= size <= bpe.vocab_size:
@@ -14,8 +19,8 @@ def identity(bpe, size=None):
     return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
 
 
-def checked(path):
-    m = BPE.load(path)
+def checked(path, *, enable_v6=False):
+    m = BPE.load(path, enable_v6=enable_v6)
     if json.loads(path.read_text(encoding='utf8')) != json.loads(json.dumps(m.to_json())):
         raise ValueError("Özel token veya tokenizer biçimi değişmiş")
     return m
@@ -81,3 +86,23 @@ def sample_span(src, spans, end, ctx, rng):
     x = np.full(ctx+1,PAD,dtype=np.int64)
     x[:stop-pos] = src[pos:stop]
     return x, pos, stop
+
+
+def v6_growth_plan(ck, active_path, candidate):
+    """Explicit lab migration only. Existing replay must be re-encoded from typed records."""
+    from .v6_codec import ACTIVE, TypedV6
+    if not isinstance(candidate, TypedV6) or hashlib.sha256(active_path.read_bytes()).hexdigest() != ACTIVE:
+        raise ValueError("Expected pinned 17408 -> V6")
+    old = checked(active_path)
+    check_checkpoint(ck, old, active_path)
+    if (ck['config']['vocab_size'] != old.vocab_size or old.pattern != candidate.pattern
+            or old.merges != candidate.merges[:len(old.merges)]):
+        raise ValueError("Tokenizer prefix mismatch")
+    return candidate.merges[len(old.merges):]
+
+
+def require_v6_replay(meta, codec):
+    from .v6_codec import TypedV6
+    if (not isinstance(codec, TypedV6) or meta.get('tokenizer_sha256') != identity(codec)
+            or meta.get('mask') != 'typed-answer-eos-v1' or meta.get('ctx') != 1024):
+        raise ValueError("Re-encode replay with typed V6")
