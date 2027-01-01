@@ -1,2 +1,4 @@
 a02f18bb6a4cb7cc79a9b48a96c6c1ebe1ead2e88e7fbaa4a3996cb6c4e1c10d diyalog-kurgu/kurgu.jsonl.gz
+fd88118a6c43d3f04eafb4a2cd6fa37bf51bb543a762dae69021b7fedb9e30af egitim/sohbet-sozluk-sim-v1.json
 400 000 konuşma, uzun koşu 52975971457 (kod e1c2f01), kalite kapısı ilk denemede geçti. Bu değer değişmeden temiz hat başka girdiyle başlamaz.
+2. satır sözlük (2027-01-01, sahibin kararı): yalnız bu paketin eğitim konuşmalarından sıfırdan öğrenildi (orion_core/sim_sozluk.py), 19 919 parça; V7 yalnız karşılaştırma ölçüsü.

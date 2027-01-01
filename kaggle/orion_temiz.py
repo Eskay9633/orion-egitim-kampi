@@ -2,7 +2,7 @@
 # Sahibin kuralı (2026-12-31): "eğitim verisi yalnızca kendi simülasyonumuzdan gelmeli". O12'nin karışık hattının
 # (orion_sohbet.py: derlem, hazır veri, açık setler, çeviri, dmmath, kod, öğretmen) yerine ayrı, kapalı hat:
 #   * tek girdi: kurgu-temiz-<sha8>/kurgu.jsonl.gz (dondurulmuş), sha256 sabit (kaggle-temiz.yml doldurur), uymazsa DUR;
-#   * tokenizer: V7 paketi (19.919), depo commit'inden, sha256 sabit, uymazsa DUR;
+#   * sözlük: kaggle/temiz-girdi.txt 2. satırı (2027-01-01: yalnız simülasyondan öğrenilmiş sözlük), depo commit'inden, sha256 sabit, uymazsa DUR;
 #   * kod: halka açık depo, sabit commit (oturum boyunca değişmez);
 #   * prepare --yalniz-kendi --sadece-sim: kişilik diyaloğu, Vikipedi, derlem, hazır veri, açık set, MKQA YOK;
 #     boş veri dizini şart (önbellek yok); doğrulama akışı paketten ayrılan konuşmalar;
@@ -25,8 +25,8 @@ CODE_SHA = "__CODESHA__"
 REPO = "https://github.com/Eskay9633/orion-egitim-kampi.git"
 KURGU_URL = "__KURGU__"
 KURGU_SHA = "__KURGUSHA__"
-TOK_URL = "https://raw.githubusercontent.com/Eskay9633/orion-egitim-kampi/__CODESHA__/egitim/sohbet-tokenizer-v7.json"
-TOK_SHA = "281760af460af75de420b6d722367844327c9ade97bfa01305976974a92f9027"
+TOK_URL = "https://raw.githubusercontent.com/Eskay9633/orion-egitim-kampi/__CODESHA__/__TOKPATH__"
+TOK_SHA = "__TOKSHA__"
 DEVAM_URL = "https://github.com/Eskay9633/orion-egitim-kampi/releases/download/kaggle-devam-temiz-__SIZE__/"
 HAT = "orion-temiz-v1"
 SESSION_START = time.time()
@@ -83,7 +83,7 @@ sh(sys.executable, "-m", "pip", "install", "-q", "regex")
 os.chdir("/kaggle/working/src/core-model")
 data, out = f"{tmp}/data", "/kaggle/working/out"
 os.makedirs(out, exist_ok=True)
-kurgu, tok = f"{tmp}/kurgu.jsonl.gz", f"{tmp}/sohbet-tokenizer-v7.json"
+kurgu, tok = f"{tmp}/kurgu.jsonl.gz", f"{tmp}/sozluk.json"
 indir(KURGU_URL, kurgu, KURGU_SHA)
 indir(TOK_URL, tok, TOK_SHA)
 kimlik = {"hat": HAT, "kurgu_sha256": KURGU_SHA, "kurgu_url": KURGU_URL, "tokenizer_sha256": TOK_SHA,
@@ -116,7 +116,7 @@ try:
         raise SystemExit("ORION HATA: devam checkpoint'i bozuk")
     urllib.request.urlretrieve(DEVAM_URL + "tokenizer.json", f"{tmp}/prev-tokenizer.json")
     if sha256(f"{tmp}/prev-tokenizer.json") != TOK_SHA:
-        raise SystemExit("ORION HATA: devam noktasının tokenizer'ı V7 değil")
+        raise SystemExit("ORION HATA: devam noktasının sözlüğü bu hattınki değil")
     os.replace(f"{tmp}/prev-tokenizer.json", f"{tmp}/tokenizer.json")
     print(f"ORION: temiz hattın devam noktası ({eski.get('adim')}. adım) indirildi", flush=True)
 except SystemExit:

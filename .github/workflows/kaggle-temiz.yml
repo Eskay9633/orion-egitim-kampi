@@ -66,7 +66,8 @@ jobs:
           python3 - "$T" <<'PY'
           import json, sys
           t = json.load(open(sys.argv[1])); want = open("kaggle/temiz-girdi.txt").read().split()[0]
-          assert t["hat"] == "orion-temiz-v1" and t["kurgu_sha256"] == want, t
+          tok = open("kaggle/temiz-girdi.txt").read().splitlines()[1].split()[0]
+          assert t["hat"] == "orion-temiz-v1" and t["kurgu_sha256"] == want and t["tokenizer_sha256"] == tok, t
           print("temiz kimlik:", json.dumps(t, ensure_ascii=False))
           PY
           EXP=$(dirname "$M"); RUN=$(dirname "$EXP")/chat-run; SIZE=${{ steps.n.outputs.size }}
@@ -75,7 +76,7 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" $EXP/model.bin $EXP/tokenizer.json $EXP/manifest.json $EXP/samples.json "$T" \
               --target "$GITHUB_SHA" --prerelease --title "Sohbet beyni (yalnız kendi simülasyonu) $TAG" \
-              --notes "Yalnız Orion simülasyonu (kurgu-kasaba) + V7 sözlük, sıfırdan; öğretmen yok. Girdi kimliği temiz.json."
+              --notes "Yalnız Orion simülasyonu (kurgu-kasaba) + yalnız simülasyondan öğrenilmiş sözlük, sıfırdan; öğretmen yok. Girdi kimliği temiz.json."
           fi
           CK="kaggle-devam-temiz-$SIZE"
           gh release view "$CK" >/dev/null 2>&1 || gh release create "$CK" --prerelease --title "Temiz hat devam noktası" --notes "Yalnız kendi simülasyonu hattı"
@@ -96,10 +97,12 @@ jobs:
           if gh release download "$T" -p kurgu.jsonl.gz -D kin 2>/dev/null; then KT="$T"; else gh release download diyalog-kurgu -p kurgu.jsonl.gz -D kin; KT=diyalog-kurgu; fi
           GOT=$(sha256sum kin/kurgu.jsonl.gz | awk '{print $1}')
           [ "$GOT" = "$WANT" ] || { echo "::error::$KT girdisi farklı ($GOT ≠ $WANT): temiz-girdi.txt güncellenmeden başlamaz"; exit 1; }
-          [ "$(sha256sum egitim/sohbet-tokenizer-v7.json | awk '{print $1}')" = 281760af460af75de420b6d722367844327c9ade97bfa01305976974a92f9027 ] || { echo "::error::V7 dosyası farklı"; exit 1; }
+          read -r TOKSHA TOKPATH < <(sed -n 2p kaggle/temiz-girdi.txt)
+          echo "$TOKPATH" | grep -Eq '^egitim/[a-z0-9.-]+\.json$' || { echo "::error::sözlük yolu geçersiz: $TOKPATH"; exit 1; }
+          [ "$(sha256sum "$TOKPATH" | awk '{print $1}')" = "$TOKSHA" ] || { echo "::error::sözlük dosyası farklı ($TOKPATH)"; exit 1; }
           case "$SIZE" in buyuk) BATCH=24;; dev) BATCH=8;; *) BATCH=32;; esac
           mkdir -p kpush
-          sed -e "s#__KURGU__#$R/$KT/kurgu.jsonl.gz#" -e "s#__KURGUSHA__#$WANT#" -e "s#__CODESHA__#$GITHUB_SHA#g" \
+          sed -e "s#__KURGU__#$R/$KT/kurgu.jsonl.gz#" -e "s#__KURGUSHA__#$WANT#" -e "s#__TOKPATH__#$TOKPATH#" -e "s#__TOKSHA__#$TOKSHA#" -e "s#__CODESHA__#$GITHUB_SHA#g" \
               -e "s/__SIZE__/$SIZE/g" -e "s/__STEPS__/${{ steps.n.outputs.steps }}/" -e "s/__BATCH__/$BATCH/" \
               -e "s/__BUDGET__/${{ steps.n.outputs.sure }}/" kaggle/orion_temiz.py > kpush/orion_temiz.py
           grep -n '"__[A-Z]*__"' kpush/orion_temiz.py && { echo "::error::doldurulmamış ayar"; exit 1; } || true
