@@ -30,6 +30,10 @@ SUFFIXES = ("larımı|lerimi|larını|lerini|larım|lerim|ların|lerin|ları|ler
 PRETOKENIZE = (r" ?\p{L}{3,}?(?=(?:" + SUFFIXES + r")(?!\p{L}))| ?\p{L}+| ?\p{N}| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+")
 LEGACY_PRETOKENIZE = r" ?\p{L}+| ?\p{N}| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"
 _PRE = re.compile(PRETOKENIZE)
+# Sürüm 2 (sahibin onayı 2027-01-01, orta ayar): ifade katmanı. Ön bölmenin art arda HARF parçaları (bu desene TAM uyan)
+# tek kesit olur; kesitin taban kimlikleri üstünde ifade birleştirmeleri sırayla uygulanır (her adımda en düşük sıralı çift,
+# soldan sağa bütün örtüşmeyen örnekleri). Rakam, noktalama, boşluk ve satır sonu kesiti böler. Kotlin: BpeTokenizer.kt.
+IFADE_HARF = r" ?\p{L}+"
 
 
 def pretokenize(text: str, pattern=None) -> list[str]:
@@ -37,7 +41,7 @@ def pretokenize(text: str, pattern=None) -> list[str]:
 
 
 class BPE:
-    def __init__(self, merges: list[tuple[int, int]], pattern: str = PRETOKENIZE):
+    def __init__(self, merges: list[tuple[int, int]], pattern: str = PRETOKENIZE, ifade=None):
         self.pattern = pattern
         self._pre = re.compile(pattern)
         self.merges = [tuple(m) for m in merges]
@@ -46,10 +50,19 @@ class BPE:
         for i, (a, b) in enumerate(self.merges):
             self.vocab[FIRST_MERGE + i] = self.vocab[a] + self.vocab[b]
         self._cache: dict[str, list[int]] = {}
+        self.ifade = [tuple(m) for m in ifade or ()]
+        self._ifade_ranks = {m: i for i, m in enumerate(self.ifade)}
+        ilk = FIRST_MERGE + len(self.merges)
+        for i, (a, b) in enumerate(self.ifade):
+            if a not in self.vocab or b not in self.vocab:
+                raise ValueError("ifade birleştirmesi tanımsız parçaya dayanıyor")
+            self.vocab[ilk + i] = self.vocab[a] + self.vocab[b]
+        self._harf = re.compile(IFADE_HARF)
+        self._kesit_cache: dict[str, list[int]] = {}
 
     @property
     def vocab_size(self) -> int:
-        return FIRST_MERGE + len(self.merges)
+        return FIRST_MERGE + len(self.merges) + len(self.ifade)
 
     # ------------------------------------------------------------------ eğitim
     @classmethod
@@ -174,10 +187,45 @@ class BPE:
             self._cache[chunk] = ids
         return ids
 
+    def _kesit(self, parts: list[str]) -> list[int]:
+        key = "\x00".join(parts)
+        hit = self._kesit_cache.get(key)
+        if hit is not None:
+            return hit
+        ids = [i for p in parts for i in self._encode_chunk(p)]
+        ilk, yok = FIRST_MERGE + len(self.merges), len(self.ifade)
+        while len(ids) > 1:
+            r = min((self._ifade_ranks.get(p, yok) for p in zip(ids, ids[1:])), default=yok)
+            if r == yok:
+                break
+            a, b = self.ifade[r]
+            out, j = [], 0
+            while j < len(ids):
+                if j + 1 < len(ids) and ids[j] == a and ids[j + 1] == b:
+                    out.append(ilk + r); j += 2
+                else:
+                    out.append(ids[j]); j += 1
+            ids = out
+        if len(self._kesit_cache) < 500_000:
+            self._kesit_cache[key] = ids
+        return ids
+
     def encode(self, text: str) -> list[int]:
         out: list[int] = []
+        if not self.ifade:
+            for c in self._pre.findall(text):
+                out.extend(self._encode_chunk(c))
+            return out
+        run: list[str] = []
         for c in self._pre.findall(text):
+            if self._harf.fullmatch(c):
+                run.append(c)
+                continue
+            if run:
+                out.extend(self._kesit(run)); run = []
             out.extend(self._encode_chunk(c))
+        if run:
+            out.extend(self._kesit(run))
         return out
 
     def decode(self, ids) -> str:
@@ -185,10 +233,13 @@ class BPE:
 
     # ------------------------------------------------------------------ dosya
     def to_json(self) -> dict:
-        return {"format": "orion-bpe", "version": 1, "specials": SPECIALS, "byte_offset": BYTE_OFFSET,
-                "pretokenize": self.pattern, "merges": [list(m) for m in self.merges],
-                # copy.py: modelin sözlüğü = bpe + bu kadar işaretçi (girdiden kopyalama)
-                "pointers": 96}
+        d = {"format": "orion-bpe", "version": 1, "specials": SPECIALS, "byte_offset": BYTE_OFFSET,
+             "pretokenize": self.pattern, "merges": [list(m) for m in self.merges],
+             # copy.py: modelin sözlüğü = bpe + bu kadar işaretçi (girdiden kopyalama)
+             "pointers": 96}
+        if self.ifade:
+            d.update(version=2, ifade={"harf": IFADE_HARF, "merges": [list(m) for m in self.ifade]})
+        return d
 
     def save(self, path: Path) -> None:
         Path(path).write_text(json.dumps(self.to_json(), separators=(",", ":")), encoding="utf-8")
@@ -202,8 +253,16 @@ class BPE:
         if d.get("format") == "orion-typed-v7":  # sahibin kararı 2026-12-31 (O12 V7 ile); paket yoksa hiçbir yol V7 değildir
             from .v7_codec import TypedV7
             return TypedV7.paketten(d)
-        allowed = {"format", "version", "specials", "byte_offset", "pretokenize", "merges", "pointers"}
-        if (set(d) - allowed or d.get("format") != "orion-bpe" or d.get("version", 1) != 1
+        surum = d.get("version", 1)
+        allowed = {"format", "version", "specials", "byte_offset", "pretokenize", "merges", "pointers"} | (
+            {"ifade"} if surum == 2 else set())
+        if (set(d) - allowed or d.get("format") != "orion-bpe" or surum not in (1, 2)
                 or d.get("byte_offset") != BYTE_OFFSET or d.get("specials", SPECIALS) != SPECIALS):
             raise ValueError("Desteklenmeyen sözlük kuralları")
-        return cls([tuple(m) for m in d["merges"]], d.get("pretokenize", LEGACY_PRETOKENIZE))
+        ifade = None
+        if surum == 2:
+            f = d.get("ifade")
+            if not isinstance(f, dict) or set(f) != {"harf", "merges"} or f["harf"] != IFADE_HARF or not f["merges"]:
+                raise ValueError("Desteklenmeyen ifade katmanı")
+            ifade = [tuple(m) for m in f["merges"]]
+        return cls([tuple(m) for m in d["merges"]], d.get("pretokenize", LEGACY_PRETOKENIZE), ifade)

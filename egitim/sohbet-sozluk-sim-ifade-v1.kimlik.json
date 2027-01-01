@@ -1,0 +1,22 @@
+{
+ "hat": "orion-sim-sozluk-ifade-v1",
+ "paket_sha256": "a02f18bb6a4cb7cc79a9b48a96c6c1ebe1ead2e88e7fbaa4a3996cb6c4e1c10d",
+ "sozluk_sha256": "28acfe0583432bc2351076822fbacf7ccfa6f6dd8d65e5ce98127f19a64f7742",
+ "boy": 19919,
+ "taban": {
+  "sozluk": "sohbet-sozluk-sim-v1.json",
+  "sozluk_sha256": "fd88118a6c43d3f04eafb4a2cd6fa37bf51bb543a762dae69021b7fedb9e30af",
+  "ilk_birlestirme": 16655
+ },
+ "ifade": {
+  "birlestirme": 3000,
+  "en_cok_kelime": 2,
+  "en_cok_bayt": 24,
+  "ogrenme_konusma": 150000,
+  "tohum": 11,
+  "gelistirme": "eğitim konuşmalarından ayrılan 2000 (tohum 11); ayrılmış 2000 doğrulama seçime girmedi",
+  "betik": "docs/planlama/orion-simulasyon/sim-ifade-lab (özel)"
+ },
+ "karar": "sahibin onayı 2027-01-01 (orta ayar, 3000)",
+ "v7": "yalnız karşılaştırma ölçüsü; parça/kural aktarılmadı"
+}

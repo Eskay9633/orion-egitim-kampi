@@ -22,6 +22,8 @@ def identity(bpe, size=None):
             raise ValueError("Explicit V6 migration required")
         return hashlib.sha256((RULES + ":" + SHA).encode()).hexdigest()
     doc = bpe.to_json()
+    if size is not None and getattr(bpe, "ifade", None) and size != bpe.vocab_size:
+        raise ValueError("İfade katmanlı sözlükte kısmi boy yok")
     if size is not None:
         if not FIRST_MERGE <= size <= bpe.vocab_size:
             raise ValueError("Sözlük boyutu uyuşmuyor")
