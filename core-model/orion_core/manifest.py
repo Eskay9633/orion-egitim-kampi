@@ -30,6 +30,8 @@ def write_manifest(export_dir: Path, run_dir: Path | None, evaluate: bool = True
         "train_loss": status.get("loss"),
         "ema": status.get("ema", False),  # dışa aktarılan ağırlıklar üstel ortalama mı (2026-11-21)
         "hard_examples": status.get("hard"),
+        # 2027-01-01: yalnız kendi simülasyon verisiyle sıfırdan (train.py --yalniz-sim)
+        "yalniz_sim": bool(status.get("yalniz_sim")) and not status.get("ext_rows") and not status.get("seed_rows"),
         # Eğitim/değerlendirme veri kaynakları ve lisansları (atıf: shared/core-model/DIS-VERI.md)
         "data_sources": [{"id": "orion-datagen", "license": "Orion (programla üretilmiş)", "use": "train + test kümeleri"}],
     }

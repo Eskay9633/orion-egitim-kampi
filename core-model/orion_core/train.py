@@ -229,6 +229,9 @@ def main(argv=None) -> None:
     ap.add_argument("--ext-data", help="massive.py prepare çıktısı (MASSIVE train); verilirse eksik/sızıntılı veri = hata")
     ap.add_argument("--device", default="auto", help="auto | cpu | cuda (Kaggle GPU); auto = cuda varsa cuda")
     ap.add_argument("--ext-frac", type=float, default=None, help="akıştaki dış veri payı (varsayılan massive.EXT_FRAC)")
+    # 2027-01-01 sahibin kararı ("komut beynini yalnız kendi simülasyon verimizle sıfırdan eğit"): yalnız datagen +
+    # kendi sözcük listesi; dış veri, elle yazılmış tohum cümleleri, Orion Derlemi, damıtma ve eski ağırlık YOK.
+    ap.add_argument("--yalniz-sim", action="store_true", help="yalnız kendi simülasyon verisi, sıfırdan")
     a = ap.parse_args(argv)
 
     if a.threads:
@@ -240,6 +243,11 @@ def main(argv=None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(a.seed)
 
+    if a.yalniz_sim:
+        if a.ext_data or a.distilled or a.teacher or a.tokenizer:
+            raise SystemExit("--yalniz-sim: dış veri, damıtma, öğretmen ya da hazır tokenizer verilemez")
+        if (out / "ckpt.pt").exists() or (out / "tokenizer.json").exists():
+            raise SystemExit("--yalniz-sim: çıktı klasöründe eski ağırlık/tokenizer var; sıfırdan başlanmalı")
     ext_rows: list[dict] = []
     if a.ext_data:
         from . import massive
@@ -297,8 +305,8 @@ def main(argv=None) -> None:
     distilled = load_distilled(a.distilled)
     if distilled:
         print(f"damıtılmış örnek: {len(distilled)}", flush=True)
-    seed_rows = load_distilled([str(SEED_SET)]) if SEED_SET.exists() else []
-    derlem = load_derlem()
+    seed_rows = load_distilled([str(SEED_SET)]) if SEED_SET.exists() and not a.yalniz_sim else []
+    derlem = [] if a.yalniz_sim else load_derlem()
     if derlem:
         print(f"Orion Derlemi: {len(derlem)} onaylı gerçek cümle", flush=True)
         seed_rows = seed_rows + derlem
@@ -372,7 +380,8 @@ def main(argv=None) -> None:
     (out / "status.json").write_text(json.dumps({"step": step, "target_steps": a.steps,
                                                  "done": step >= a.steps, "loss": ema,
                                                  "ext_rows": len(ext_rows), "ext_frac": stream.ext_frac,
-                                                 "ema": ema_state is not None, "hard": len(stream.hard)}), encoding="utf-8")
+                                                 "ema": ema_state is not None, "hard": len(stream.hard),
+                                                 "yalniz_sim": bool(a.yalniz_sim), "seed_rows": len(seed_rows)}), encoding="utf-8")
     print(f"bitti: adım {step}/{a.steps}", flush=True)
 
 

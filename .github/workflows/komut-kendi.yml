@@ -1,0 +1,82 @@
+name: komut-kendi
+
+# 2027-01-01 sahibin kararı: "Komut beynini yalnız kendi simülasyon verimizle sıfırdan eğit; bağımsız sınavı geçmeden
+# telefona yükleme." Dış veri (MASSIVE/xSID/CLINC) İNDİRİLMEZ; elle yazılmış tohum cümleleri ve Derlem de girmez
+# (train.py --yalniz-sim). Tokenizer de sıfırdan, yalnız datagen + kendi sözcük listesiyle. Sonuç komut-kendi-* adıyla
+# çıkar; Jarvis'in içe aktarıcısı bunu KENDİLİĞİNDEN ALMAZ, bağımsız sınavdan sonra elle alınır.
+# Tetik: komut/kendi-istek.txt (1. satır Unix zamanı, 2. satır adım sayısı).
+on:
+  push:
+    branches: [main]
+    paths: ['komut/kendi-istek.txt']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: komut-kendi
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - name: İstek
+        id: n
+        run: |
+          T=$(sed -n 1p komut/kendi-istek.txt); S=$(sed -n 2p komut/kendi-istek.txt)
+          NOW=$(date +%s); [ $((NOW - T)) -lt 7200 ] || { echo "::error::istek eski ($T); başlamadı"; exit 1; }
+          echo "$S" | grep -Eq '^[0-9]+$' || { echo "::error::adım sayısı geçersiz: $S"; exit 1; }
+          echo "steps=$S" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Bağımlılıklar
+        run: |
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -q -r core-model/requirements.txt
+      - name: Dış veri yok denetimi
+        working-directory: core-model
+        run: |
+          test ! -e work && echo "work klasörü yok (eski ağırlık yok)"
+          python - <<'PY'
+          import os
+          for k in ("ORION_EXT_DATA", "ORION_KAPSAM_FRAC", "ORION_DERLEM_SORU"):
+              assert not os.environ.get(k), k
+          print("ortamda dış veri değişkeni yok")
+          PY
+      - name: Eğit (yalnız simülasyon, sıfırdan)
+        working-directory: core-model
+        run: python -m orion_core.train --yalniz-sim --out work/run --steps ${{ steps.n.outputs.steps }} --time-budget-min 270
+      - name: Dışa aktar + manifest + güvenlik tabanı (dış veri olmadan)
+        working-directory: core-model
+        run: |
+          python -m orion_core.export --run work/run --out work/export
+          python -m orion_core.manifest --dir work/export --run work/run
+          python - <<'PY'
+          import json
+          m = json.load(open("work/export/manifest.json"))
+          assert m.get("yalniz_sim") is True, "manifest yalniz_sim değil"
+          assert [s["id"] for s in m["data_sources"] if "train" in (s.get("use") or "") or s.get("train_rows")] == ["orion-datagen"], m["data_sources"]
+          print("kaynak:", json.dumps(m["data_sources"], ensure_ascii=False))
+          PY
+          python -m orion_core.evaluate --model work/export --gate
+      - name: Model iş çıktısı olarak saklanır (yedek)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: komut-kendi-${{ github.run_id }}
+          path: core-model/work/export/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Release (ön sürüm; telefona kendiliğinden girmez)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="komut-kendi-$(date -u +%Y%m%d-%H%M)"
+          NOTES=$(python -c "import json;m=json.load(open('core-model/work/export/manifest.json'));print(json.dumps({'yalniz_sim':m['yalniz_sim'],'adim':m.get('train_steps'),'eval':m.get('eval')},ensure_ascii=False))")
+          cd core-model/work/export
+          gh release create "$TAG" model.bin tokenizer.json parity.json manifest.json eval.json --prerelease \
+            --target "$GITHUB_SHA" --title "Komut beyni (yalnız kendi simülasyonu) $TAG" --notes "$NOTES"

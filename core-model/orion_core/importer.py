@@ -227,10 +227,12 @@ def run(token: str | None, evaluate_gate, measure_handwritten=None, measure_ood=
     # hızlı, komut-surekli.yml uzun) zayıf olanı sonra yayınlandığında iyi modelin hiç alınmamasına yol açıyordu.
     # Son adaylar tek tek bu depoda ölçülür; mevcut modeli geçenlerden elle yazılmış kümede (eşitse yeni yapılarda)
     # en iyisi alınır; güvenlik tabanı yine şarttır.
-    rels_k = [r for r in recent("komut-", token, n=6) if r["tag_name"].startswith("komut-")]
+    # 2027-01-01 sahibin kararı ("bağımsız sınavı geçmeden telefona yükleme"): yalnız-simülasyon komut beyni
+    # (komut-kendi-*) kendiliğinden alınmaz; bağımsız sınavdan sonra elle alınır.
+    rels_k = [r for r in recent("komut-", token, n=6) if r["tag_name"].startswith("komut-") and not r["tag_name"].startswith("komut-kendi-")]
     if not rels_k:
         one = latest("komut-", token)
-        rels_k = [one] if one else []
+        rels_k = [one] if one and not one["tag_name"].startswith("komut-kendi-") else []
     cur = json.loads((core_dir / "manifest.json").read_text()) if (core_dir / "manifest.json").exists() else None
     tried, best = [], None
     with tempfile.TemporaryDirectory() as td:
