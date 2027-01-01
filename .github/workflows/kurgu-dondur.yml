@@ -1,0 +1,43 @@
+name: kurgu-dondur
+
+# 2027-01-01 sahibin kararı: "400 binlik iki veri paketini de ayrı koru, 300 binlik otomatik koşuyla değiştirme".
+# diyalog-kurgu her uzun koşuda yenilenir; temiz hattın paketleri ayrı, değişmez Release'lerde durur (kurgu-temiz-<sha8>).
+# Bu iş depoya geçici konan paketi (kurgu/dondur/<sha256>.jsonl.gz) özetini doğrulayıp Release'e koyar. Var olan
+# Release'in dosyası değiştirilmez (--clobber yok). Dosya Release çıkınca ayrı bir commit'le depodan silinir.
+on:
+  push:
+    branches: [main]
+    paths: ['kurgu/dondur/*.jsonl.gz']
+
+permissions:
+  contents: write
+
+jobs:
+  dondur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Doğrula ve dondur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          for F in kurgu/dondur/*.jsonl.gz; do
+            WANT=$(basename "$F" .jsonl.gz)
+            echo "$WANT" | grep -Eq '^[0-9a-f]{64}$' || { echo "::error::ad sha256 değil: $F"; exit 1; }
+            GOT=$(sha256sum "$F" | awk '{print $1}')
+            [ "$GOT" = "$WANT" ] || { echo "::error::özet tutmuyor: $GOT ≠ $WANT"; exit 1; }
+            N=$(zcat "$F" | wc -l); echo "$F: $N konuşma"
+            TAG="kurgu-temiz-${WANT:0:8}"
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              OLD=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[]|select(.name=="kurgu.jsonl.gz")|.digest')
+              [ "$OLD" = "sha256:$WANT" ] && { echo "$TAG zaten aynı dosyayla donmuş"; continue; }
+              echo "::error::$TAG başka dosya taşıyor ($OLD); dokunulmadı"; exit 1
+            fi
+            mkdir -p out && cp "$F" out/kurgu.jsonl.gz
+            gh release create "$TAG" out/kurgu.jsonl.gz --target "$GITHUB_SHA" --prerelease \
+              --title "Dondurulmuş simülasyon paketi ${WANT:0:8} ($N konuşma)" \
+              --notes "Yalnız Orion simülasyonu (kurgu-kasaba). sha256 $WANT, $N konuşma. Sahibin kararı 2027-01-01: 400 binlik paketler ayrı korunur; otomatik koşu bunların yerine geçmez."
+            rm -rf out
+          done

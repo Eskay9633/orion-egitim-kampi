@@ -39,7 +39,11 @@ jobs:
         id: n
         run: |
           F=kaggle/temiz-istek.txt; [ -f "$F" ] || F=kaggle/temiz-topla.txt
-          read SIZE STEPS SURE < <(sed -n 2p "$F")
+          # 4. alan (2027-01-01, sahibin kararı "sıfırdan yanlışlıkla yeniden başlamasın"): devam noktasının en az kaç
+          # adımda olması gerektiği; 0 ya da boş = ilk oturum (sıfırdan serbest). >0 iken devam yoksa oturum başlamaz.
+          read SIZE STEPS SURE DEVAM < <(sed -n 2p "$F")
+          DEVAM=${DEVAM:-0}; echo "$DEVAM" | grep -Eq '^[0-9]+$' || { echo "::error::devam adımı geçersiz: $DEVAM"; exit 1; }
+          echo "devam=$DEVAM" >> "$GITHUB_OUTPUT"
           # Simülasyon konuşmaları 1024 belirteçlik pencereye göre bölünmeden durur: yalnız dev (pencere 1024)
           case "$SIZE" in dev) ;; *) echo "::error::boyut geçersiz: $SIZE (yalnız dev)"; exit 1;; esac
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"; echo "steps=$STEPS" >> "$GITHUB_OUTPUT"; echo "sure=${SURE:-540}" >> "$GITHUB_OUTPUT"
@@ -100,11 +104,25 @@ jobs:
           read -r TOKSHA TOKPATH < <(sed -n 2p kaggle/temiz-girdi.txt)
           echo "$TOKPATH" | grep -Eq '^egitim/[a-z0-9.-]+\.json$' || { echo "::error::sözlük yolu geçersiz: $TOKPATH"; exit 1; }
           [ "$(sha256sum "$TOKPATH" | awk '{print $1}')" = "$TOKSHA" ] || { echo "::error::sözlük dosyası farklı ($TOKPATH)"; exit 1; }
+          DEVAM=${{ steps.n.outputs.devam }}
+          if [ "$DEVAM" -gt 0 ]; then
+            gh release download "kaggle-devam-temiz-$SIZE" -p temiz.json -D kdev || { echo "::error::devam noktası yok; ikinci oturum sıfırdan başlamaz"; exit 1; }
+            python3 - kdev/temiz.json "$WANT" "$TOKSHA" "$DEVAM" "${{ steps.n.outputs.steps }}" <<'PY'
+          import json, sys
+          t = json.load(open(sys.argv[1])); want, tok, mn, steps = sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
+          ok = t.get("hat") == "orion-temiz-v1" and t.get("kurgu_sha256") == want and t.get("tokenizer_sha256") == tok
+          adim = int(t.get("adim") or 0)
+          assert ok, f"devam noktası başka girdiyle: {t}"
+          assert mn <= adim < steps, f"devam adımı {adim}: en az {mn}, hedef {steps}'ten küçük olmalı"
+          assert t.get("ckpt_sha256"), "devam noktasında ckpt özeti yok"
+          print("devam noktası doğru:", json.dumps({k: t.get(k) for k in ("adim", "ckpt_sha256", "kurgu_sha256", "tokenizer_sha256")}))
+          PY
+          fi
           case "$SIZE" in buyuk) BATCH=24;; dev) BATCH=8;; *) BATCH=32;; esac
           mkdir -p kpush
           sed -e "s#__KURGU__#$R/$KT/kurgu.jsonl.gz#" -e "s#__KURGUSHA__#$WANT#" -e "s#__TOKPATH__#$TOKPATH#" -e "s#__TOKSHA__#$TOKSHA#" -e "s#__CODESHA__#$GITHUB_SHA#g" \
               -e "s/__SIZE__/$SIZE/g" -e "s/__STEPS__/${{ steps.n.outputs.steps }}/" -e "s/__BATCH__/$BATCH/" \
-              -e "s/__BUDGET__/${{ steps.n.outputs.sure }}/" kaggle/orion_temiz.py > kpush/orion_temiz.py
+              -e "s/__BUDGET__/${{ steps.n.outputs.sure }}/" -e "s/__DEVAM__/${{ steps.n.outputs.devam }}/" kaggle/orion_temiz.py > kpush/orion_temiz.py
           grep -n '"__[A-Z]*__"' kpush/orion_temiz.py && { echo "::error::doldurulmamış ayar"; exit 1; } || true
           cat > kpush/kernel-metadata.json <<JSON
           {"id": "${{ steps.n.outputs.kid }}", "title": "orion-temiz-$SIZE", "code_file": "orion_temiz.py",

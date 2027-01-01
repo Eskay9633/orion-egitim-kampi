@@ -4,6 +4,11 @@ from orion_core.importer import chat_ok, komut_better
 FLOOR = {"val_ppl_max": 60, "persona_ok": True}
 
 
+def _own(m):
+    """2027-01-01: sahte komut adayları yalnız kendi verisiyle eğitilmiş sayılır (dış veri duvarı ayrıca sınanır)"""
+    return {**m, "data_sources": m.get("data_sources") or [{"id": "orion-datagen", "use": "train + test kümeleri"}]}
+
+
 def test_komut_regression_rejected():
     # Elle kuralı yalnızca aynı kümede ölçülmüş sayılar arasında (bkz. test_handwritten_rule_*)
     s = "handwritten_set_sha256"
@@ -70,7 +75,10 @@ def _fake_world(monkeypatch, tmp_path, manifests: dict, local: dict, hold: bool)
         downloads.append((rel["tag_name"], tuple(names)))
         for n in names:
             if n == "manifest.json":
-                (dest / n).write_text(json.dumps(manifests[rel["tag_name"]]), encoding="utf-8")
+                m = dict(manifests[rel["tag_name"]])
+                if rel["tag_name"].startswith("komut") and "data_sources" not in m:  # 2027-01-01: yalnız kendi verisiyle eğitilmiş
+                    m["data_sources"] = [{"id": "orion-datagen", "use": "train + test kümeleri"}]
+                (dest / n).write_text(json.dumps(m), encoding="utf-8")
             else:
                 (dest / n).write_text(f"{rel['tag_name']}:{n}", encoding="utf-8")
 
@@ -213,7 +221,7 @@ def _komut_world(monkeypatch, tmp_path, new_m: dict, cur_m: dict):
 
     def fake_download(rel, names, dest, token):
         for n in names:
-            (dest / n).write_text(json.dumps(new_m) if n == "manifest.json" else f"yeni:{n}", encoding="utf-8")
+            (dest / n).write_text(json.dumps(_own(new_m)) if n == "manifest.json" else f"yeni:{n}", encoding="utf-8")
 
     monkeypatch.setattr(importer, "download", fake_download)
     return importer, core
@@ -322,7 +330,7 @@ def test_komut_picks_best_of_recent_not_newest(monkeypatch, tmp_path):
 
     def fake_download(rel, names, dest, token):
         for n in names:
-            (dest / n).write_text(json.dumps(_m(rel["tag_name"], 0.9)) if n == "manifest.json" else rel["tag_name"], encoding="utf-8")
+            (dest / n).write_text(json.dumps(_own(_m(rel["tag_name"], 0.9))) if n == "manifest.json" else rel["tag_name"], encoding="utf-8")
 
     monkeypatch.setattr(importer, "download", fake_download)
     m = lambda d: score[(d / "model.bin").read_text()]  # noqa: E731
@@ -362,3 +370,35 @@ def test_floor_real_sentences_main_and_ood_info_only():
     assert check_floor(res, floor) == []  # 3. tur (270k) artık geçer
     res["xsid_tr"]["wrong_actions"] = 0.02
     assert any("xsid_tr" in f for f in check_floor(res, floor))
+
+
+def test_dis_veriyle_egitilen_komut_beyni_alinmaz():
+    """2027-01-01 sahibin kararı: eğitiminde dış veri olan komut beyni telefona girmez; kaynak listesi yoksa da girmez."""
+    from orion_core.importer import external_training
+    own = {"data_sources": [{"id": "orion-datagen", "use": "train + test kümeleri"},
+                            {"id": "xsid-0.6-tr", "use": "yalnızca değerlendirme xsid_tr (valid+test, yalnızca rapor)"}]}
+    assert external_training(own) == []
+    mixed = {"data_sources": own["data_sources"] + [{"id": "massive-1.1-tr-TR", "use": "train (train bölümü)", "train_rows": 10}]}
+    assert external_training(mixed) == ["massive-1.1-tr-TR"]
+    assert external_training({}) and external_training({"data_sources": []})
+
+
+def test_run_skips_komut_trained_with_external_data(monkeypatch, tmp_path):
+    import json
+    from orion_core import importer
+    shared = tmp_path / "shared"
+    core = shared / "core-model"
+    core.mkdir(parents=True)
+    (shared / "chat-model-floor.json").write_text(json.dumps({"val_ppl_max": 60, "persona_ok": True}), encoding="utf-8")
+    monkeypatch.setattr(importer, "SHARED", shared)
+    monkeypatch.setattr(importer, "latest", lambda prefix, token: {"tag_name": "komut-x", "assets": []})
+    monkeypatch.setattr(importer, "recent", lambda prefix, token, n=8: [])
+    new_m = {"sha256": "b", "eval": {}, "data_sources": [{"id": "massive-1.1-tr-TR", "use": "train", "train_rows": 5}]}
+
+    def fake_download(rel, names, dest, token):
+        for n in names:
+            (dest / n).write_text(json.dumps(new_m) if n == "manifest.json" else f"yeni:{n}", encoding="utf-8")
+
+    monkeypatch.setattr(importer, "download", fake_download)
+    rep = importer.run(None, lambda d: True)
+    assert not (core / "model.bin").exists() and "dış veri" in json.dumps(rep, ensure_ascii=False)

@@ -582,13 +582,21 @@ DEGIL_E["dert"] = [("{ad} mesajıma cevap vermedi, canım sıkıldı", "Cevap be
                    ("müdürüm mesajıma dönmedi, gerildim", "Beklemek geriyor insanı. Çoğu zaman sebebi yoğunluk oluyor.", "kotu"), ("{coin} hiç ilgimi çekmiyor", "Herkesin merakı ayrı, zorunda değilsin.", "fikir"),
                    ("kripto işlerine aklım ermiyor", "Karışık bir alan, yalnız değilsin.", "fikir"), ("kripto parayı sevmiyorum, kumar gibi geliyor", "Temkinli olman anlaşılır.", "fikir"), ("{haber} haberlerinden soğudum artık", "Ara vermek bazen iyi geliyor.", "fikir"),
                    ("{konu} bana göre değil", "Herkese uymaz, haklısın.", "fikir"), ("{ad} ile mesajlaşmak beni yoruyor", "Biraz mesafe koymak iyi gelebilir.", "kotu"), ("çeviri dersinden hiç hoşlanmazdım", "Zorla okutulan ders kolay sevilmiyor.", "fikir"),
-                   ("{uyg} yüzünden uykumdan oluyorum", "Ekranı erken bırakmak zor ama işe yarıyor.", "yok"), ("resim yapmayı beceremem ben", "Kimse güzel çizerek başlamıyor.", "fikir"), ("alarm kurmaktan bıktım, tatil olsa", "Tatil iyi gelirdi. Az kaldı mı?", "yok")]
+                   ("{uyg} yüzünden uykumdan oluyorum", "Ekranı erken bırakmak zor ama işe yarıyor.", "yok"), ("resim yapmayı beceremem ben", "Kimse güzel çizerek başlamıyor.", "fikir"), ("alarm kurmaktan bıktım, tatil olsa", "Tatil iyi gelirdi. Az kaldı mı?", "yok"),
+                   # 2027-01-01: not ya da hatırlatıcı sözü geçen dert cümlesi arama/liste emri değildir
+                   ("not tutmayı bir türlü beceremedim", "Çok kişi öyle. Tek bir yere, kısa yazmak alışkanlığı kolaylaştırır.", "fikir"), ("defterim karmakarışık, hiçbir şey bulamıyorum", "Karışınca insan vazgeçiyor. Sayfa başına tarih yazmak epey işe yarar.", "kotu"),
+                   ("yazdıklarım hep dağınık kalıyor", "Tek bir yer seçmek ilk adım olabilir.", "fikir"), ("hatırlatıcılar çoğaldı, bunaldım", "Fazlası insanı yoruyor. Önemli olanları ayırmak rahatlatır.", "kotu"),
+                   ("notlarıma hiç bakmıyorum aslında", "Olur öyle. Haftada bir göz atmak yeter.", "fikir"), ("alarmlarım beni çok geriyor", "Haklısın, sürekli çalan ses insanı geriyor.", "kotu")]
 DEGIL_E["iptal"] = [("{olay} iptal oldu, çok üzüldüm", "Üzülmekte haklısın, hevesin kursağında kalmıştır.", "kotu"), ("{olay_i} ertelediler, planım bozuldu", "Plan bozulunca insanın canı sıkılıyor.", "kotu"),
                     ("işleri hep son güne erteliyorum, kötü huy", "Çok kişide var. Küçük bir parçayla başlamak işe yarıyor.", "fikir"), ("eski fotoğrafları silmeye kıyamıyorum", "Anlıyorum, her birinde bir anı var.", "yok"),
                     ("{ad} beni hayatından sildi galiba", "Bunu hissetmek zor. Konuşma şansınız oldu mu?", "yok"), ("bazı anıları kafamdan silebilsem keşke", "Ağır bir yük gibi duruyor. Anlatmak istersen dinliyorum.", "yok"),
                     ("tatili iptal etmek zorunda kaldık", "Çok yazık. Umarım başka bir zaman gidersiniz.", "yok"), ("düğünü ileri bir tarihe aldılar", "Belki böylesi daha rahat olur.", "yok"), ("{olay} ertelenince rahatladım açıkçası", "Bazen ertelenmesi iyi geliyor.", "yok"),
                     ("{ad} her buluşmayı son dakika iptal ediyor", "Bu yıpratıcı. Ona nasıl hissettirdiğini söyledin mi?", "yok"), ("alarmı kapatıp geri uyumuşum", "Bedenin dinlenmek istemiş demek ki.", "yok"), ("ameliyatım ertelendi, gerginim", "Beklemek yorucu, gerginliğin çok doğal.", "kotu"),
-                    ("hatırlatmaya gerek yok, ben unutmam öyle şeyi", "Hafızana güveniyorsun, ne güzel.", "yok"), ("randevu almak için saatlerce telefonda bekledim", "Sabır isteyen bir iş, geçmiş olsun.", "kotu")]
+                    ("hatırlatmaya gerek yok, ben unutmam öyle şeyi", "Hafızana güveniyorsun, ne güzel.", "yok"), ("randevu almak için saatlerce telefonda bekledim", "Sabır isteyen bir iş, geçmiş olsun.", "kotu"),
+                    # 2027-01-01 (araç seçici yalnız kendi verisiyle: "vazgeçtim" bir kaydı iptal etme emri değildir, konuşmayı kapatır)
+                    ("yok yok, boş ver", "Tamam, bir şey yapmıyorum.", "yok"), ("hayır, gerek kalmadı", "Peki, bıraktım.", "yok"), ("vazgeç, öyle kalsın", "Tamam, dokunmuyorum.", "yok"),
+                    ("istemiyorum artık, sağ ol", "Peki, bir şey yapmadım.", "yok"), ("neyse, sonra bakarız", "Olur, ne zaman istersen.", "yok"), ("hayır teşekkürler, lazım değil", "Tamam, gerekirse söylersin.", "yok"),
+                    ("yok canım, fikrimi değiştirdim", "Sorun değil, bir şey yapmadım.", "yok"), ("tamam tamam, boşverdim", "Peki, öyle kalsın.", "yok"), ("hayır, öyle bir şey istemedim", "Anladım, bir şey yapmıyorum.", "yok")]
 DEGIL_S: list[tuple[str, str]] = [
     ("{ad} dün hatırlatma yapmasa {v_meyi} unutacaktım", ""), ("{olay} için bütün gece uyuyamadım", ""), ("bizimkiler {etiket} yüzünden {dk} dakika kavga etti", ""), ("müdür notlarımı beğenmiş, havalara uçtum", ""),
     ("{ad} eski mesajlarımızı saklamış, içim ısındı", ""), ("{uyg} çıkmadan önce hayat daha sakindi", ""), ("{dil} şarkı dinlemek bana huzur veriyor", ""), ("dedem resim çizerdi, ellerini özledim", ""),
@@ -598,7 +606,8 @@ DEGIL_S: list[tuple[str, str]] = [
 EKSIK_E = [("{v_meyi} hatırlat", "Ne zaman hatırlatayım?"), ("hatırlatma kurar mısın", "Neyi, ne zaman hatırlatayım?"), ("{olay} var, takvime yaz", "Hangi gün, saat kaçta?"), ("süre tut", "Kaç dakika tutayım?"),
            ("{ad_e} mesaj yazalım", "{ad_e} ne yazayım?"), ("bir resim çiz bana", "Ne çizeyim?"), ("şunu çevirir misin", "Hangi cümleyi, hangi dile çevireyim?"), ("bir araştırma yap benim için", "Hangi konuyu araştırayım?"),
            ("{coin} için alarm kur", "Hangi fiyatta haber vereyim, üstüne çıkınca mı altına inince mi?"), ("bir not alalım", "Ne yazayım?"), ("mail atmam lazım birine", "Kime göndereyim ve ne yazayım?"),
-           ("reklam bütçemi hesapla", "Bütçen ne kadar, tıklama başına kaç lira?"), ("sitemi kontrol et", "Sitenin adresi ne?"), ("bir uygulama aç", "Hangi uygulamayı açayım?"), ("{olay_i} ertele", "Hangi güne ya da saate alayım?")]
+           ("reklam bütçemi hesapla", "Bütçen ne kadar, tıklama başına kaç lira?"), ("sitemi kontrol et", "Sitenin adresi ne?"), ("bir uygulama aç", "Hangi uygulamayı açayım?"), ("{olay_i} ertele", "Hangi güne ya da saate alayım?"),
+           ("bana alarm kursana", "Neyi, ne zaman hatırlatayım?"), ("bir hatırlatma ekle", "Neyi, ne zaman hatırlatayım?"), ("hatırlatıcı oluştur benim için", "Neyi, ne zaman hatırlatayım?")]  # 2027-01-01
 EKSIK_S = [("{olay} varmış, ajandaya işleyelim", ""), ("{etiket} için geri sayım istiyorum", ""), ("{ad} haber bekliyor, yaz ona", ""), ("{v_meyi} aklıma getir olur mu", ""), ("bana bir görsel hazırlasana", "")]
 
 # ------------------------------------------------------------------ durum (açılış) ve üslup

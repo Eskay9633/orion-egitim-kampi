@@ -11,19 +11,10 @@ on:
       kapsam:
         description: 'Kapsam ailesi payı (ORION_KAPSAM_FRAC; yarısı simülasyonun telefon defterinden)'
         default: '0.15'
-  push:
-    branches: [main]
-    paths:
-      - 'core-model/orion_core/datagen.py'
-      - 'core-model/orion_core/grammar.py'
-      - 'core-model/orion_core/evaluate.py'
-      - 'core-model/orion_core/train.py'
-      - 'core-model/orion_core/bpe.py'
-      - 'core-model/orion_core/copy.py'
-      - 'core-model/orion_core/massive.py'
-      - 'shared/protocol/**'
-      # elle yeniden eğitim isteği (iş akışı elle tetiklenemediğinde): bu dosyaya işlemek
-      - 'kaggle/komut-istek.txt'
+  # 2027-01-01 sahibin kararı ("MASSIVE dahil hiçbir dış veri kullanma; dış veri kullanan otomatik komut-beyni sonucu
+  # yayınlanmasın veya telefona girmesin"): bu iş MASSIVE/xSID/CLINC indirir, bu yüzden kod push'u ile KENDİLİĞİNDEN
+  # başlamaz (önceki push tetikleyicisi kaldırıldı). Elle başlatılsa da Jarvis'in içe aktarıcısı (importer.external_training)
+  # eğitiminde dış veri olan modeli almaz.
 
 permissions:
   contents: write

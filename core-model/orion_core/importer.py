@@ -198,6 +198,25 @@ def _local_ood(d: Path) -> float:
     return ood_eval(d / "model.bin", d / "tokenizer.json")
 
 
+def external_training(m: dict) -> list[str]:
+    """2027-01-01 sahibin kararı ("MASSIVE dahil hiçbir dış veri kullanma; dış veri kullanan otomatik komut-beyni sonucu
+    yayınlanmasın veya telefona girmesin"): manifestte eğitimde kullanılmış dış kaynak varsa adları döner.
+    Yalnız Orion'un kendi üreticisi (orion-*) ve yalnız değerlendirmede kullanılan kaynaklar serbesttir.
+    Kaynak listesi hiç yoksa model dış veri kullanmamış SAYILMAZ (bilinmiyor = alınmaz)."""
+    src = m.get("data_sources")
+    if not isinstance(src, list) or not src:
+        return ["(kaynak listesi yok)"]
+    bad = []
+    for d in src:
+        sid = str((d or {}).get("id", ""))
+        use = str((d or {}).get("use", "")).lower()
+        if sid.startswith("orion"):
+            continue
+        if "train" in use or (d or {}).get("train_rows") or (d or {}).get("train_frac"):
+            bad.append(sid or "(adsız)")
+    return bad
+
+
 def run(token: str | None, evaluate_gate, measure_handwritten=None, measure_ood=None) -> dict:
     report: dict = {"changed": False}
     core_dir, chat_dir = SHARED / "core-model", SHARED / "chat-model"
@@ -223,6 +242,10 @@ def run(token: str | None, evaluate_gate, measure_handwritten=None, measure_ood=
                 tried.append({"tag": rel["tag_name"], "alındı": False, "neden": "manifest yok"})
                 continue
             new = json.loads((t / "manifest.json").read_text())
+            ext = external_training(new)
+            if ext:
+                tried.append({"tag": rel["tag_name"], "alındı": False, "neden": "eğitimde dış veri: " + ", ".join(ext)})
+                continue
             local_hw, local_err, local_ood, ood_err = None, None, None, None
             if cur and "eval" in cur and new.get("sha256") != cur.get("sha256"):
                 # İki model de burada, güncel elle yazılmış kümede ölçülür (kümeler aynı olsa da: ucuz ve kesin).

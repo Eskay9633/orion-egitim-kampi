@@ -4,7 +4,8 @@
 cümlenin hangi aracın işi olduğunu (ya da iş olmadığını) simülasyonun telefon derslerinden öğrenir; ikinci başlığı cümlede
 sahibin ne istediğini anlatan sözcükleri (içerik) istek sözlerinden ayırır. Kaggle gerektirmez, işlemcide bir dakikada eğitilir.
 
-Ders: kurgu_isler (yalnız eğitim biçimleri), komut dilbilgisi, iş olmayan sözler, MASSIVE eğitim bölümü (CC BY 4.0, massive.py).
+Ders: kurgu_isler (yalnız eğitim biçimleri), komut dilbilgisi, iş olmayan sözler. 2027-01-01 sahibin kararı: dış veri (MASSIVE dahil)
+kullanılmaz; --massive yalnız eski kıyas içindir, yayın dosyası onsuz ve sıfırdan eğitilir. Sınav cümleleri eğitimden atılır.
 Sınav biçimleri (kurgu_isler "S"), MASSIVE test ve xSID eğitime girmez. İçerik sözcükleri rastgele değiştirilir: model
 "ekmek → hatırlatıcı" gibi bir ezber değil, isteğin biçimini öğrensin.
 
@@ -118,7 +119,7 @@ ICERIK = {"reminder.set": "text", "reminder.change": "query", "calendar.add": "t
           "agent.hire": "role", "work.check": "text", "ad.check": "text", "order.prepare": "items", "shop.find": "need", "news.digest": "topic", "provider.discover": "need", "market.crypto": "coin",
           "market.alert": "coin", "app.open": "name", "seo.audit": "keyword", "code.repo": "task", "card.propose": "title", "market.journal": "coin", "mail.check": "query"}
 EKSIK = ["reminder.set", "reminder.set", "calendar.add", "timer.start", "msg.reply", "image.generate", "text.translate", "research.start", "market.alert", "note.write",
-         "mail.send", "ad.budget", "seo.audit", "app.open", "reminder.change"]
+         "mail.send", "ad.budget", "seo.audit", "app.open", "reminder.change", "reminder.set", "reminder.set", "reminder.set"]
 
 
 def etiket(q: str, cmd: str, args: dict) -> list[int] | None:
@@ -167,6 +168,17 @@ def ornekler(seed: int, n: int, massive: Path | None) -> list[tuple[str, str, li
     for _ in range(n * 6):
         cmd, q, args = kapsam_disi.kapsam_example(g)
         out.append((q, cmd, etiket(q, cmd, args)))
+    # 2027-01-01 sahibin kararı: sınav cümleleri (işlem sınavı dahil) eğitime girmez; aynısı ve çok benzeri atılır
+    sinav = ki.sinav_cumleleri()
+    sinav_t = [set(x.split()) for x in sinav]
+
+    def _temiz(q: str) -> bool:
+        n = ki._norm(q)
+        if n in sinav:
+            return False
+        t = set(n.split())
+        return not any(len(t & u) / len(t | u) >= 0.8 for u in sinav_t if t & u)
+    out = [r for r in out if _temiz(r[0])]
     if massive:
         rows = [json.loads(x) for x in massive.open(encoding="utf-8")]
         out += [(r["src"], r["cmd"], etiket(r["src"], r["cmd"], json.loads(r["tgt"])["args"])) for r in rows for _ in range(2 if r["cmd"] == YOK else 6)]
@@ -322,6 +334,8 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--epochs", type=int, default=8)
     a = p.parse_args()
+    if a.massive and a.out.resolve() == (SHARED / "core-model" / "arac-secici.bin").resolve():
+        raise SystemExit("dış veriyle eğitilen araç seçici telefona giden dosyaya yazılmaz (sahibin kararı 2027-01-01)")
     rows = ornekler(a.seed, a.n, a.massive)
     assert {c for _, c, _ in rows} <= set(ki.IS) | {YOK}
     from .massive import DATA_SOURCES

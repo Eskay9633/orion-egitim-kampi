@@ -22,6 +22,7 @@ SIZE = "__SIZE__"
 STEPS = "__STEPS__"
 BATCH = "__BATCH__"
 BUDGET_MIN = "__BUDGET__"
+DEVAM_MIN = int("__DEVAM__")  # 2027-01-01: >0 ise devam noktası ŞART (en az bu adımda); yoksa oturum durur, sıfırdan başlamaz
 CODE_SHA = "__CODESHA__"
 REPO = "https://github.com/Eskay9633/orion-egitim-kampi.git"
 KURGU_URL = "__KURGU__"
@@ -100,6 +101,8 @@ try:
 except urllib.error.HTTPError as e:
     if e.code != 404:
         raise SystemExit(f"ORION HATA: devam noktası okunamadı (HTTP {e.code}); sıfırdan başlanmaz")
+    if DEVAM_MIN > 0:
+        raise SystemExit("ORION HATA: devam noktası istendi ama yok (404); sıfırdan başlanmaz")
     devam_var = False
 except Exception as e:
     raise SystemExit(f"ORION HATA: devam noktası okunamadı ({e!r}); sıfırdan başlanmaz")
@@ -108,6 +111,8 @@ if devam_var:
     if {k: eski.get(k) for k in ("hat", "kurgu_sha256", "tokenizer_sha256", "boy")} != \
             {k: kimlik[k] for k in ("hat", "kurgu_sha256", "tokenizer_sha256", "boy")}:
         raise SystemExit(f"ORION HATA: devam noktası başka girdiyle eğitilmiş: {eski}")
+    if not (DEVAM_MIN <= int(eski.get("adim") or 0) < int(STEPS)):
+        raise SystemExit(f"ORION HATA: devam adımı {eski.get('adim')} beklenen aralıkta değil (en az {DEVAM_MIN}, hedef {STEPS})")
     prev = f"{tmp}/prev-ckpt.pt"
     with open(prev, "wb") as w:
         k = 0
