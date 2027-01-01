@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 
 SIZE = "__SIZE__"
@@ -91,8 +92,18 @@ kimlik = {"hat": HAT, "kurgu_sha256": KURGU_SHA, "kurgu_url": KURGU_URL, "tokeni
 
 # Devam: yalnız bu hattın kendi devam noktası ve kimliği birebir aynıysa; yoksa sıfırdan
 prev = ""
+# Sıfırdan YALNIZ devam dosyası gerçekten yoksa (404). Başka her okuma hatasında oturum durur: geçici bir ağ
+# hatası ikinci oturumu sessizce sıfırdan başlatıp ilk oturumu boşa çıkarmasın (2027-01-01).
 try:
     urllib.request.urlretrieve(DEVAM_URL + "temiz.json", f"{tmp}/devam-temiz.json")
+    devam_var = True
+except urllib.error.HTTPError as e:
+    if e.code != 404:
+        raise SystemExit(f"ORION HATA: devam noktası okunamadı (HTTP {e.code}); sıfırdan başlanmaz")
+    devam_var = False
+except Exception as e:
+    raise SystemExit(f"ORION HATA: devam noktası okunamadı ({e!r}); sıfırdan başlanmaz")
+if devam_var:
     eski = json.load(open(f"{tmp}/devam-temiz.json", encoding="utf-8"))
     if {k: eski.get(k) for k in ("hat", "kurgu_sha256", "tokenizer_sha256", "boy")} != \
             {k: kimlik[k] for k in ("hat", "kurgu_sha256", "tokenizer_sha256", "boy")}:
@@ -110,20 +121,19 @@ try:
                 w.write(r.read())
             os.remove(pth)
             k += 1
+    if not eski.get("ckpt_sha256"):
+        raise SystemExit("ORION HATA: devam noktasında ckpt özeti yok")
     if k == 0:
-        indir(DEVAM_URL + "ckpt.pt", prev, eski.get("ckpt_sha256"))
-    elif eski.get("ckpt_sha256") and sha256(prev) != eski["ckpt_sha256"]:
+        indir(DEVAM_URL + "ckpt.pt", prev, eski["ckpt_sha256"])
+    elif sha256(prev) != eski["ckpt_sha256"]:
         raise SystemExit("ORION HATA: devam checkpoint'i bozuk")
     urllib.request.urlretrieve(DEVAM_URL + "tokenizer.json", f"{tmp}/prev-tokenizer.json")
     if sha256(f"{tmp}/prev-tokenizer.json") != TOK_SHA:
         raise SystemExit("ORION HATA: devam noktasının sözlüğü bu hattınki değil")
     os.replace(f"{tmp}/prev-tokenizer.json", f"{tmp}/tokenizer.json")
     print(f"ORION: temiz hattın devam noktası ({eski.get('adim')}. adım) indirildi", flush=True)
-except SystemExit:
-    raise
-except Exception as e:
-    print(f"ORION: devam noktası yok, sıfırdan: {e!r}", flush=True)
-    prev = ""
+else:
+    print("ORION: devam noktası yok (404), sıfırdan", flush=True)
 
 sh(sys.executable, "-m", "orion_core.chat", "prepare", "--out", data, "--tokenizer", tok, "--no-open-data", "--no-mkqa",
    "--yalniz-kendi", "--sadece-sim", "--girdi-sha256", KURGU_SHA, "--extra-dialogs", kurgu)
