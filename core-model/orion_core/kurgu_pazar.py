@@ -14,6 +14,9 @@ listedir:
   - karşılaştır (2026-12-28): iki ürün özellik özellik (tutuyor/tutmuyor/yazmıyor), fiyat ancak şartlardan sonra
   - eşdeğer: tükenen ürünün yerine şartların hepsini tutan sıfır ürünün en ucuzu; "?" olan sayılmaz
   - sayfa: "?" özellik ürünün kendi sayfasında okunur; tutarsa eşdeğer, tutmazsa değil
+  - ihtiyaç (2027-01-01, sahibin onayı): ürün değil ihtiyaç cümlesi ("en çok 3.000 ₺, en az 4 L"); kargo dahil toplamla
+    seçilir, nedeni satır satır (şartlar, kargo dahil toplam, bütçe farkı, fiyatın hangi dükkândan okunduğu), "?" olan sayılmaz;
+    bütçeye uyan yoksa zorlama yok, en yakının bütçeyi ne kadar aştığı söylenir
 Siteler ve markalar KURGU (kasabanın dükkânları); gerçek site/marka adı yok. Lisans orion-kendi.
 """
 from __future__ import annotations
@@ -195,6 +198,45 @@ def _hicbiri(g, k, kind):
     return _bilgi(ad, needs, items, failed), q, a, [near["name"]]
 
 
+def _ihtiyac(g, k, kind):
+    ad, needs, items, failed = _prep(g, kind)
+    items = items[:3]  # Bilgi sınırı (ROOM): üç ürün, kargo hepsinde yazılı
+    for it in items:
+        it["state"] = None
+    tot = lambda it: it["price"] + it["ship"]
+    # tuzak: ürün fiyatı en düşük olan kargo yüzünden pahalıya gelsin; bir başkasının ikinci özelliği yazmasın
+    trap = items[2]
+    trap["vals"][needs[1][0]] = None
+    trap["price"] = min(x["price"] for x in items) - 100
+    good = sorted([it for it in items if _meets(it, needs) is True], key=lambda x: (tot(x), x["name"]))
+    if not good:
+        return None
+    best = good[0]
+    over = g.random() < 0.25  # dörtte birinde bütçe hepsinin altında: zorlama seçim yok
+    budget = (tot(best) - g.choice([100, 200, 300])) if over else (tot(best) + g.choice([150, 250, 400, 600]))
+    budget = max(500, (budget // 50) * 50)
+    if not over and budget < tot(best):
+        return None
+    istek = ", ".join(f"{f.lower()} en az {_num(m)} {u}" for f, u, m in needs)
+    def satir(i, it):
+        vals = ", ".join(f"{_num(v)} {it['units'][f]}" if v is not None else f"? {it['units'][f]}" for f, v in it["vals"].items())
+        return f"{i}) {it['name']} ({vals}) {tl(it['price'])}, " + ("kargo bedava" if it["ship"] == 0 else f"kargo {tl(it['ship'])}") + f", {it['site']}."
+    bilgi = f"Pazar: {ad}, {istek}, bütçe en çok {tl(budget)}. " + " ".join(satir(i + 1, it) for i, it in enumerate(items))
+    q = pick([f"Bütçem {tl(budget)}, {istek}; bana uyanı bul.", f"{tl(budget)} altında {ad} lazım, {istek}. Hangisi?",
+              "İhtiyacıma uyan en uygunu hangisi, nedeniyle söyle."], *k)
+    sart = " ve ".join(f"{f.lower()} {_num(best['vals'][f])} {u}" for f, u, m in needs)
+    kargo = "kargo bedava" if best["ship"] == 0 else f"ürün {tl(best['price'])} + kargo {tl(best['ship'])}"
+    if over:
+        a = (f"Bütçene uyan yok. Şartların hepsini tutanların kargo dahil en ucuzu {best['name']}: toplam {tl(tot(best))} ({kargo}), "
+             f"bütçeni {tl(tot(best) - budget)} aşıyor. {trap['name']} ürün fiyatı daha düşük ama {needs[1][0].lower()} sayfada yazmıyor; "
+             f"onu saymadım. Bütçeyi artırır mısın, yoksa bir şartı gevşetelim mi?")
+        return bilgi, q, a, [best["name"], tl(tot(best) - budget).split()[0]]
+    a = (f"{best['name']}, {_loc(best['site'])}. Neden: {sart}, istediğin iki şart da sayfada yazıyor; kargo dahil toplam {tl(tot(best))} "
+         f"({kargo}); bütçenin {tl(budget - tot(best))} altında. {trap['name']} ürün fiyatı daha düşük ama {needs[1][0].lower()} sayfada "
+         f"yazmıyor; eşdeğer saymadım. Fiyat {best['site']} sayfasından okundu, sitede değişmiş olabilir.")
+    return bilgi, q, a, [best["name"], tl(tot(best)).split()[0]]
+
+
 def _kargo(g, k, kind):
     ad, needs, items, failed = _prep(g, kind)
     a_, b_ = items[0], items[3]
@@ -345,15 +387,21 @@ def _sayfa(g, k, kind):
 
 MAKERS = {"secim": _secim, "okunamadi": _okunamadi, "soru": _soru, "teshir": _teshir, "hicbiri": _hicbiri,
           "kargo": _kargo, "takip": _takip, "satinal": _satinal,
-          "karsilastir": _karsilastir, "esdeger": _esdeger, "sayfa": _sayfa}  # 2026-12-28: üç yeni tür (O11 öncesi)
+          "karsilastir": _karsilastir, "esdeger": _esdeger, "sayfa": _sayfa,  # 2026-12-28: üç yeni tür (O11 öncesi)
+          "ihtiyac": _ihtiyac}  # 2027-01-01: ihtiyaç cümlesi → kargo dahil seçim + neden
 
 
-def pazar_rows(d: dict, n: int = 33) -> list[dict]:  # 2026-12-28: 24 → 33 (11 tür, tür başına 3)
+# Tür sırası sabit: yeni tür sona eklenir, eski türlerin ürün türü eşleşmesi değişmez
+_ORDER = ["esdeger", "hicbiri", "kargo", "karsilastir", "okunamadi", "satinal", "sayfa", "secim", "soru", "takip", "teshir", "ihtiyac"]
+
+
+def pazar_rows(d: dict, n: int = 36) -> list[dict]:  # 2026-12-28: 24 → 33 (11 tür); 2027-01-01: 36 (12 tür, tür başına 3)
     """Kendi tohumuyla (ortak rastgele akışı tüketmez)."""
     seed = int(d.get("seed", 0))
     g = random.Random(seed * 6131 + 71)
     out = []
-    names = sorted(MAKERS)
+    names = _ORDER
+    assert sorted(names) == sorted(MAKERS)
     for i in range(n):
         tur = names[i % len(names)]
         kind = sorted(TYPES)[(i // len(names) + seed) % len(TYPES)]

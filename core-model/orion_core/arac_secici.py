@@ -115,7 +115,7 @@ def span_feats(toks: list[str], i: int, cmd: str, ara: list[str]) -> list[int]:
 # ------------------------------------------------------------------ ders
 ICERIK = {"reminder.set": "text", "reminder.change": "query", "calendar.add": "title", "timer.start": "label", "note.write": "text", "note.search": "query", "research.start": "topic", "image.generate": "prompt",
           "memory.save": "text", "text.translate": "text", "web.search": "query", "research.watch": "topic", "msg.reply": "say", "msg.inbox": "contact", "skill.learn": "goal", "skill.run": "name",
-          "agent.hire": "role", "work.check": "text", "ad.check": "text", "order.prepare": "items", "news.digest": "topic", "provider.discover": "need", "market.crypto": "coin",
+          "agent.hire": "role", "work.check": "text", "ad.check": "text", "order.prepare": "items", "shop.find": "need", "news.digest": "topic", "provider.discover": "need", "market.crypto": "coin",
           "market.alert": "coin", "app.open": "name", "seo.audit": "keyword", "code.repo": "task", "card.propose": "title", "market.journal": "coin", "mail.check": "query"}
 EKSIK = ["reminder.set", "reminder.set", "calendar.add", "timer.start", "msg.reply", "image.generate", "text.translate", "research.start", "market.alert", "note.write",
          "mail.send", "ad.budget", "seo.audit", "app.open", "reminder.change"]

@@ -866,6 +866,7 @@ PLANS = {
     "ad.check": ["limits.read", "ad.measure", "card.render"],
     "ad.budget": ["budget.compute", "card.render"],
     "order.prepare": ["order.parse", "sum.compute", "card.render"],
+    "shop.find": ["need.parse", "net.check", "shop.read", "offer.match", "card.render"],
     "news.digest": ["index.read", "story.merge", "card.render"],
     "reminder.change": ["record.find", "proposal.create", "card.render"],
     "market.journal": ["journal.read", "outcome.count", "card.render"],
@@ -2813,7 +2814,7 @@ def _t26_lexi(rng):
 # isteği bu komut değildir; "sipariş ver" karşı örnekleri T26_NEG'de ask olarak durur.
 # Yalnız eğitim ailelerinden gelen komutlar: değerlendirme şablonlarında (TEMPLATES) yok, sınav setleri değişmesin diye.
 # Bir sonraki sınav turunda TEMPLATES'e taşınır.
-TRAIN_ONLY_CMDS = {"order.prepare", "news.digest", "market.journal", "reminder.change"}
+TRAIN_ONLY_CMDS = {"order.prepare", "news.digest", "market.journal", "reminder.change", "shop.find"}
 T26_ORDER_ITEMS = [("elma", "kg", "kilosu", (20, 60)), ("domates", "kg", "kilosu", (15, 45)), ("ekmek", "", "tanesi", (8, 20)),
                    ("süt", "lt", "litresi", (25, 45)), ("yumurta", "", "tanesi", (4, 9)), ("peynir", "kg", "kilosu", (180, 420)),
                    ("pirinç", "kg", "kilosu", (45, 90)), ("çay", "paket", "paketi", (90, 220)), ("deterjan", "", "tanesi", (120, 300)),
@@ -2845,6 +2846,42 @@ def _t26_order(rng):
             fr = rng.choice([250, 300, 400, 500])
             x += f", {fr} tl üstü kargo bedava"; args["free_from"] = fr
     return "order.prepare", rng.choice(T26_ORDER_TR).replace("{X}", x), args
+
+
+# Chloe › Ucuzcum (2027-01-01): sahibin ihtiyaç cümlesi aramaya gider (yalnız eğitim verisi). Ürünler ve sayılar uydurma
+# değil, yalnız istek biçimidir; fiyat hiçbir cevaba yazılmaz. "satın al" / "sipariş ver" bu komut değildir (T26_NEG'de ask).
+T26_SHOP_KIND = ["kulaklık", "airfryer", "süpürge", "powerbank", "telefon", "tablet", "monitör", "kahve makinesi", "ütü", "saç kurutma makinesi",
+                 "klavye", "mouse", "hoparlör", "blender", "su ısıtıcı", "akıllı saat"]
+T26_SHOP_NEED = {"kulaklık": ["ANC", "gürültü engelleme", "30 saat pil", "40 saat pil", "bluetooth 5.3", "kablosuz"],
+                 "airfryer": ["en az 4 litre", "5 litre", "1400 W ve üstü", "dokunmatik", "yağsız"],
+                 "süpürge": ["kablosuz", "en az 2000 W", "torbasız", "HEPA"],
+                 "powerbank": ["20000 mAh", "en az 10000 mAh", "hızlı şarj", "USB-C"],
+                 "telefon": ["128 GB", "en az 8 GB RAM", "5000 mAh", "NFC"],
+                 "tablet": ["128 GB", "11 inç", "kalemli", "wifi"],
+                 "monitör": ["27 inç", "144 Hz", "IPS", "USB-C"],
+                 "kahve makinesi": ["öğütücülü", "1,5 litre", "15 bar"],
+                 "ütü": ["buharlı", "2400 W", "seramik taban"],
+                 "saç kurutma makinesi": ["2000 W", "iyonik", "katlanabilir"],
+                 "klavye": ["mekanik", "kablosuz", "Türkçe Q"],
+                 "mouse": ["kablosuz", "sessiz", "şarjlı"],
+                 "hoparlör": ["su geçirmez", "20 W", "bluetooth"],
+                 "blender": ["1000 W", "cam hazneli", "1,5 litre"],
+                 "su ısıtıcı": ["1,7 litre", "çelik", "2200 W"],
+                 "akıllı saat": ["GPS", "nabız ölçer", "su geçirmez", "7 gün pil"]}
+T26_SHOP_TR = ["en ucuz {X} bul", "Ucuzcum'da ara: {X}", "bana en ucuz {X} bul", "{X} arıyorum, en uygununu bul",
+               "Chloe, en ucuz {X} bak", "{X} en ucuz nerede", "ucuzcum {X}", "{X} için fiyat karşılaştır", "{X} lazım, ucuzunu bul"]
+
+
+def _t26_shop(rng):
+    kind = rng.choice(T26_SHOP_KIND)
+    needs = rng.sample(T26_SHOP_NEED[kind], rng.randint(0, min(3, len(T26_SHOP_NEED[kind]))))
+    parts = [kind] + needs
+    if rng.random() < 0.5:
+        b = rng.choice([500, 750, 1000, 1500, 2000, 2500, 3000, 5000, 10000, 15000])
+        bt = f"{b:,}".replace(",", ".") + rng.choice([" TL", " tl", " lira"])
+        parts.insert(0, bt + rng.choice([" altında", " altı", "'ye kadar"])) if rng.random() < 0.5 else parts.append("bütçe " + bt)
+    need = rng.choice([", ", ", ", " "]).join(parts)
+    return "shop.find", rng.choice(T26_SHOP_TR).replace("{X}", need), {"need": need}
 
 
 # Vera › Dergi (2026-12-07): bütün sayı ya da tek bölüm; "internette ara" Sophia'da kalır (web.search)
@@ -2918,7 +2955,7 @@ def _gap_tur26_once(rng):
     r = rng.random()
     if r > 0.97:  # seyrek yeni komutlar (yalnız eğitim): Vera'nın dergisi, Chloe'nin sipariş taslağı, EkBot'un defteri; ajan seçmeden
         k = rng.random()
-        return _t26_news(rng) if k < 0.3 else _t26_order(rng) if k < 0.55 else _t26_journal(rng) if k < 0.75 else _t26_change(rng)
+        return _t26_news(rng) if k < 0.3 else _t26_order(rng) if k < 0.55 else _t26_journal(rng) if k < 0.75 else _t26_change(rng) if k < 0.88 else _t26_shop(rng)
     agent = "zoe" if r < 0.30 else "emma" if r < 0.55 else "mike" if r < 0.70 else rng.choice(
         [a for a in T26_AGENT_CMDS if a not in ("zoe", "emma", "mike")])
     # Üçte biri karşı örnek: ajanın alanında soru (iş değil); bazen ajana seslenerek
@@ -2931,7 +2968,7 @@ def _gap_tur26_once(rng):
     if agent == "lexi" and rng.random() < 0.5:
         return _t26_lexi(rng)
     if agent == "chloe" and rng.random() < 0.5:
-        return _t26_order(rng)
+        return _t26_order(rng) if rng.random() < 0.5 else _t26_shop(rng)
     if agent == "vera":
         return _t26_news(rng)
     if agent == "ekbot" and rng.random() < 0.4:

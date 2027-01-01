@@ -435,6 +435,17 @@
    "err_code": "E_ARG_RANGE"
   },
   {
+   "name": "ucuzcum ihtiyaç geçerli",
+   "input": "{\"v\": 1, \"id\": \"u1\", \"cmd\": \"shop.find\", \"args\": {\"need\": \"2.000 TL altında kulaklık, ANC, 30 saat pil\"}}",
+   "ok": true
+  },
+  {
+   "name": "ucuzcum ihtiyaç eksik",
+   "input": "{\"v\": 1, \"id\": \"u2\", \"cmd\": \"shop.find\", \"args\": {}}",
+   "ok": false,
+   "err_code": "E_ARG_MISSING"
+  },
+  {
    "name": "ekbot defteri geçerli",
    "input": "{\"v\": 1, \"id\": \"j1\", \"cmd\": \"market.journal\", \"args\": {\"coin\": \"btc\"}}",
    "ok": true

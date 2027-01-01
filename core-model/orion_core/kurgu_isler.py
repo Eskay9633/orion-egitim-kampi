@@ -106,6 +106,10 @@ URUN = [("2 paket makarna 28 lira", "2 paket makarna 28 lira"), ("3 kilo portaka
 SORGU = ["bisiklet lastiği değişimi", "ehliyet yenileme evrakları", "kedi tüyü dökülmesi", "müze giriş saatleri", "kestane pişirme", "pasaport ücreti", "kombi hata kodu", "tren biletinde iade"]
 ETIKET = ["çay", "makarna", "mola", "ütü", "kek", "ders", "meditasyon", "saç maskesi"]
 KART = [("su içme", "metric"), ("haftalık yürüyüş", "chart"), ("alışveriş", "list"), ("günün notu", "note"), ("kitap okuma", "metric"), ("ev harcaması", "chart")]
+# Chloe › Ucuzcum ihtiyaç cümlesi (2027-01-01): yalnız isteğin biçimi; fiyat ya da ürün bilgisi cevaba girmez
+ALIS = ["2.000 TL altında kulaklık, gürültü engelleme", "airfryer, en az 4 litre", "kablosuz süpürge, torbasız", "20000 mAh powerbank",
+        "1.500 TL altında su ısıtıcı", "27 inç monitör, 144 Hz", "mekanik klavye, kablosuz", "5.000 TL altında tablet, 128 GB",
+        "buharlı ütü", "akıllı saat, GPS", "blender, 1000 W", "saç kurutma makinesi, iyonik"]
 IHTIYAC = ["uzun metin özeti", "kod yazma", "resim tanıma", "Türkçe düzeltme", "tablo okuma", "ses yazma"]
 
 
@@ -253,7 +257,7 @@ class _Slot:
 
 _LISTE = {"olay": OLAY, "not": NOT, "anahtar": ANAHTAR, "konu": KONU, "soz": SOZ, "ceviri": CEVIRI, "resim": RESIM, "repo": REPO, "site": SITE, "sayfa": SAYFA,
           "posta": POSTA, "baslik": BASLIK, "beceri": BECERI, "hedef": HEDEF, "rol": ROL, "hafiza": HAFIZA, "kod": KOD, "repois": REPO_IS, "kontrol": KONTROL,
-          "reklam": REKLAM, "haber": HABER, "sorgu": SORGU, "etiket": ETIKET, "ihtiyac": IHTIYAC, "kurulu": KURULU}
+          "reklam": REKLAM, "haber": HABER, "sorgu": SORGU, "etiket": ETIKET, "ihtiyac": IHTIYAC, "kurulu": KURULU, "alis": ALIS}
 _SAYI = {"dk": [3, 4, 6, 7, 8, 9, 12, 14, 18, 22, 35, 40, 50], "a": list(range(13, 98, 7)), "b": list(range(3, 29, 4)), "saat": [7, 8, 9, 18, 19, 20, 21],
          "butce": [1500, 2000, 4000, 6000, 7500, 12000], "tik": [2, 3, 5, 6, 8], "fiyat": [90, 120, 250, 1800, 2400, 3500, 70000, 95000]}
 
@@ -412,6 +416,9 @@ _is("calc.eval", "chloe", {"expr": "$fiyat/$b"},
 _is("order.prepare", "chloe", {"items": "$urunler"},
     ["sepeti toparla: {urun}, {urun_2}", "şunları alacağım, toplamını çıkar: {urun}, {urun_2}", "sipariş listesi yap: {urun}, {urun_2}", "bakkala vereceğim listeyi hazırla: {urun}, {urun_2}"], ["alışveriş taslağı lazım; içinde {urun}, {urun_2} olsun"],
     ["Sepeti hazırlıyorum; sipariş vermem, yalnız taslak."])
+_is("shop.find", "chloe", {"need": "$alis"},
+    ["en ucuz {alis} bul", "{alis} arıyorum, en uygununu bul", "Ucuzcum'da ara: {alis}", "bana en uygun {alis} bul", "{alis} için fiyat karşılaştır"],
+    ["{alis} lazım, ucuzunu bul"], ["Ucuzcum'da arıyorum; satın almam, kargo dahil en uygununu nedeniyle gösteririm."])
 _is("seo.audit", "grace", {"url": "$site"},
     ["{site} Google'da niye çıkmıyor, bir incele", "sitem {site}, arama motorlarına uygun mu", "{site} için SEO kontrolü yap", "{site} başlıkları düzgün mü, SEO açısından bak"], ["{site} aramalarda dipte kalmış, röntgenini çek"], ["Siteyi arama motoru gözüyle inceleyip eksiklerini sıralayacağım; onaylarsan başlarım.", "Grace siteye bakacak, neyi düzeltmen gerektiğini tek tek yazacak."])
 _is("ad.check", "maya", {"text": "$reklam"},

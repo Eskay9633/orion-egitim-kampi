@@ -63,3 +63,33 @@ def test_exam_scores_pazar():
         it = item_of(r)
         assert it and it["alan"] == "pazar" and score(it, it["altin"]) == 1.0
         assert score(it, "Merhaba!") < 1.0
+
+
+def test_ihtiyac_kargo_dahil_ve_neden():
+    """2027-01-01: ihtiyaç cümlesi → şartları tutanların kargo dahil en ucuzu, nedeni; "?" sayılmaz; bütçe aşılırsa zorlama yok"""
+    line = re.compile(r"\d\) (\S+ \d+) \(([^)]*)\) ([\d.]+) ₺, (kargo bedava|kargo ([\d.]+) ₺)")
+    seen = {"ic": 0, "asar": 0}
+    for seed in range(1, 30):
+        for r in pazar_rows({"seed": seed}):
+            if r["kind"] != "pazar-ihtiyac":
+                continue
+            b, a = r["bilgi"], r["turns"][0][1]
+            budget = int(re.search(r"bütçe en çok ([\d.]+) ₺", b).group(1).replace(".", ""))
+            mins = [float(x.replace(",", ".")) for x in re.findall(r"en az ([\d,]+) ", b)]
+            rows = []
+            for m in line.finditer(b):
+                vals = [None if v.startswith("?") else float(v.split()[0].replace(",", ".")) for v in m.group(2).split(", ")]
+                tot = int(m.group(3).replace(".", "")) + (int(m.group(5).replace(".", "")) if m.group(5) else 0)
+                rows.append((m.group(1), vals, tot))
+            ok = [x for x in rows if all(v is not None and v >= lo for v, lo in zip(x[1], mins))]
+            best = min(ok, key=lambda x: (x[2], x[0]))
+            trap = next(x for x in rows if None in x[1])
+            assert best[0] in a and trap[0] in a and "yazmıyor" in a
+            if best[2] <= budget:
+                seen["ic"] += 1
+                assert a.startswith(best[0]) and "Neden:" in a and "kargo dahil toplam" in a and "sitede değişmiş olabilir" in a
+                assert f"{budget - best[2]:,}".replace(",", ".") + " ₺ altında" in a
+            else:
+                seen["asar"] += 1
+                assert a.startswith("Bütçene uyan yok") and f"{best[2] - budget:,}".replace(",", ".") + " ₺ aşıyor" in a
+    assert seen["ic"] > 10 and seen["asar"] > 2, seen

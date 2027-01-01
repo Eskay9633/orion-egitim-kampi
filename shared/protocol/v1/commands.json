@@ -1153,6 +1153,15 @@
         }
       }
     },
+    "shop.find": {
+      "agent": "chloe",
+      "doc": "Chloe › Ucuzcum: sahibin ihtiyaç cümlesi (\"2.000 TL altında kulaklık, ANC, 30 saat pil\") Ucuzcum ekranında aranır; ürün türü, olmazsa olmazlar ve bütçe ayrıştırılır, mağaza sayfaları Orion'un tarayıcı kurallarıyla (az ve yavaş, doğrulama atlatılmaz, giriş/sepet/ödeme sayfasına girilmez) okunur, kargo dahil en uygunu nedeniyle gösterilir. Okunamayan özellik \"?\" kalır, uydurma fiyat yok. SATIN ALMAZ, giriş yapmaz; yalnız sahip isteyince arar.",
+      "needs_net": true,
+      "effect": "read",
+      "args": {
+        "need": {"type": "string", "required": true, "minLen": 2, "maxLen": 300}
+      }
+    },
     "help": {
       "agent": "orion",
       "doc": "Yapılabilecek işleri listeler.",
