@@ -1,0 +1,65 @@
+name: kaggle-arsiv
+
+# 2027-01-01 (sahibin kararı): karışık veriyle eğitilmiş O12 sonucu, devam noktalarına dokunmadan AYRI adla arşivlenir
+# (yalnız karşılaştırma; telefona gitmez). kaggle/arsiv-istek.txt: 1. satır güncel Unix zamanı (30 dk içinde),
+# 2. satır "ÇEKİRDEK ETİKET", ör. "orion-sohbet-dev sohbet-kaggle-dev-o12-karisik". Etiket kaggle-devam-* olamaz.
+on:
+  push:
+    branches: [main]
+    paths: ['kaggle/arsiv-istek.txt']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kaggle-arsiv
+  cancel-in-progress: false
+
+env:
+  KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+  KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+  KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  arsiv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: İstek
+        id: n
+        run: |
+          T=$(sed -n 1p kaggle/arsiv-istek.txt | tr -dc 0-9); NOW=$(date -u +%s)
+          [ -n "$T" ] && [ $((NOW - T)) -lt 1800 ] && [ $((T - NOW)) -lt 300 ] || { echo "::error::istek eski ya da bozuk"; exit 1; }
+          read -r K TAG < <(sed -n 2p kaggle/arsiv-istek.txt)
+          echo "$K" | grep -Eq '^orion-[a-z0-9-]+$' || { echo "::error::çekirdek adı geçersiz"; exit 1; }
+          echo "$TAG" | grep -Eq '^sohbet-[a-z0-9-]+$' || { echo "::error::etiket geçersiz"; exit 1; }
+          case "$TAG" in kaggle-devam-*|*devam*) echo "::error::devam noktasına yazılmaz"; exit 1;; esac
+          echo "kid=$KAGGLE_USERNAME/$K" >> "$GITHUB_OUTPUT"; echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Kaggle aracı
+        run: pip install -q kaggle
+      - name: Çıktıyı indir ve arşivle
+        run: |
+          KID="${{ steps.n.outputs.kid }}"; TAG="${{ steps.n.outputs.tag }}"
+          O=$(kaggle kernels status "$KID" 2>&1 | tr 'A-Z' 'a-z' || true); echo "$O"
+          case "$O" in *running*|*queued*) echo "::error::oturum sürüyor; bitince arşivlenir"; exit 1;; esac
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "Zaten var: $TAG (dokunulmadı)"; exit 0; fi
+          mkdir -p kout && kaggle kernels output "$KID" -p kout >/dev/null
+          python kaggle/gunluk.py kout || true
+          M=$(find kout -path '*chat-export/manifest.json' | head -1)
+          [ -n "$M" ] || { echo "::error::çıktıda model yok"; exit 1; }
+          EXP=$(dirname "$M"); RUN=$(dirname "$EXP")/chat-run; BEST=$(dirname "$EXP")/chat-export-best
+          F="$EXP/model.bin $EXP/tokenizer.json $EXP/manifest.json $EXP/parity.json $EXP/samples.json"
+          if [ -f "$BEST/manifest.json" ]; then cp "$BEST/model.bin" kout/model-best.bin; cp "$BEST/manifest.json" kout/manifest-best.json; F="$F kout/model-best.bin kout/manifest-best.json"; fi
+          if ls "$RUN"/ckpt.pt.part* >/dev/null 2>&1; then F="$F $(ls "$RUN"/ckpt.pt.part*)"; elif [ -f "$RUN/ckpt.pt" ]; then
+            split -b 1900000000 -d -a 2 "$RUN/ckpt.pt" kout/ckpt.pt.part; F="$F $(ls kout/ckpt.pt.part*)"; fi
+          ls -la $F
+          sha256sum $F | sed "s#  .*/#  #" > kout/SHA256SUMS; F="$F kout/SHA256SUMS"
+          NOTES=$(python -c "import json;m=json.load(open('$M'));print(f\"ARŞİV (yalnız karşılaştırma, telefona gitmez). Karışık veriyle (dış derlem + hazır veri + kurgu) eğitildi; temiz hatta girmez. Çekirdek $KID · {m['params']:,} parametre · adım {m['step']} · ppl {m['val_ppl_int8']:.1f} · sınav {m.get('qa_score')} · ana {m.get('cog_ana')} · bilişsel {m.get('cog_bilissel')}\")")
+          OK=""; for D in 0 30 90 240; do sleep $D
+            if gh release view "$TAG" >/dev/null 2>&1; then gh release upload "$TAG" $F --clobber && { OK=1; break; }
+            else gh release create "$TAG" $F --target "$GITHUB_SHA" --prerelease --title "Arşiv: $TAG" --notes "$NOTES" && { OK=1; break; }; fi
+          done
+          [ -n "$OK" ] || { echo "::error::Release oluşturulamadı"; exit 1; }
+          echo "Arşivlendi: $TAG" | tee -a "$GITHUB_STEP_SUMMARY"
