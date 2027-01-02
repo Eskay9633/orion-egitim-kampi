@@ -25,6 +25,7 @@ from .protocol import ProtocolError, load_schema, validate_request
 
 SOURCE, LICENSE = "kurgu-kasaba", "orion-kendi"
 N_TUR = 7  # ilçe başına her türden satır
+N_DEGIL = 4  # "iş değil" konusu başına N_TUR katı (2027-01-02)
 EK_URI = datagen.ATTACHED
 
 # ------------------------------------------------------------------ Türkçe ekler
@@ -121,6 +122,67 @@ KADAR = [("yarım saat", 30), ("15 dakika", 15), ("1 saat", 60), ("bir gün", 14
 KURULU = ["ilaç", "spor", "çöp", "fatura", "ders", "su içme", "çiçek sulama", "yürüyüş", "kira", "servis", "aidat", "pazar alışverişi"]
 
 
+# ------------------------------------------------------------------ geniş eğitim havuzları (2027-01-02, O13 karnesi)
+# O13 öz sınavında telefon işlerinin çoğunda argüman sorudan kopyalanmıyordu: model eğitimde ~100 kez gördüğü değeri
+# ("perde ölçüsü", "bebek uyku düzeni") yazıyordu. Neden: her serbest metin yuvasının eğitim havuzu 6-16 değerdi.
+# Çözüm: eğitimde yuvaların çoğu kendi sözcüklerimizden birleşik üretilir (her değer nadir görülür, kopyalamak tek
+# genellenebilir yol olur). Sınav havuzu (_bol'un son dörtte biri) aynen kalır ve üretilen değer onunla çakışamaz.
+# Sözcükler bizim; dış kaynak yok.
+_OWNER = ["ayse", "kemal", "elif", "deniz", "selin", "murat", "zeynep", "hakan", "derya", "onur", "gulay", "tarik", "nuran", "cem", "pelin", "ufuk",
+          "meltem", "okul", "kulup", "koop", "muhtarlik", "atolye", "dernek", "ekip", "aile", "kasaba", "mahalle", "kutuphane"]
+_REPO_A = ["bahce", "fatura", "etut", "hava", "tarif", "puan", "stok", "masal", "nobet", "kira", "aidat", "ders", "servis", "pazar", "hasat", "sut",
+           "arı", "bal", "yol", "minibus", "ilac", "randevu", "sinav", "gezi", "harita", "foto", "muzik", "oyun", "kitap", "kumbara"]
+_REPO_B = ["defteri", "robotu", "programi", "kutusu", "sitesi", "tablosu", "takip", "oyunu", "cizelgesi", "hesap", "listesi", "botu", "paneli",
+           "arsivi", "sayaci", "haritasi", "rehberi", "kayit", "planlayici", "uygulamasi"]
+_YER = ["mutfak", "balkon", "bodrum", "bahçe", "salon", "çatı", "garaj", "banyo", "yazlık", "depo", "koridor", "çocuk odası", "ahır", "kümes", "dükkân", "ofis"]
+_ESYA = ["dolabı", "perdesi", "lambası", "kilidi", "musluğu", "prizi", "rafı", "halısı", "penceresi", "kapısı", "sobası", "saati", "aynası", "boyası", "zemini"]
+_BILGI = ["ölçüsü", "rengi", "anahtarı", "faturası", "garantisi", "tamir günü", "fiyatı", "numarası", "ustası", "siparişi"]
+_KONU_A = ["balkonda", "evde", "kışın", "köyde", "okulda", "bahçede", "yazın", "apartmanda", "çocuklarla", "az bütçeyle", "yaşlılar için", "sabahları"]
+_KONU_B = ["domates yetiştirme", "kompost yapma", "enerji tasarrufu", "su biriktirme", "kitap kulübü kurma", "tavuk besleme", "turşu kurma", "bisiklet bakımı",
+           "yürüyüş rotası", "ekmek mayalama", "arı kovanı bakımı", "fide çoğaltma", "ev içi egzersiz", "kışlık odun saklama", "salça yapma", "çilek yetiştirme",
+           "kedi bakımı", "uyku düzeni", "kurutulmuş meyve", "yün örme"]
+_SOZ_ZAMAN = ["yarın sabah", "akşama doğru", "cumartesi", "hafta sonu", "öğleden sonra", "bu akşam", "pazartesi", "biraz sonra", "yarın öğlen", "salı günü"]
+_SOZ_EYLEM = ["seni arayacağım", "pazara gidiyorum", "ilaçlarını getiririm", "toplantıya geç kalacağım", "anahtarı bırakırım", "bahçeyi sularım", "kargoyu alırım",
+              "çocukları ben alırım", "sana uğrayacağım", "faturayı yatırırım", "dükkânı açmayacağım", "minibüsle geliyorum", "tarladayım, dönünce yazarım",
+              "yemeği ben yaparım", "kitabını getiririm", "ustayı çağırdım", "hesabı sonra konuşuruz", "erken çıkacağım"]
+_TAT = ["çayı", "kahveyi", "çorbayı", "yemeği", "salatayı", "ayranı", "tatlıyı", "ekmeği", "peyniri", "zeytini", "pilavı", "meyve suyunu"]
+_TERCIH = ["şekersiz severim", "acısız severim", "az tuzlu isterim", "sıcak içerim", "soğuk severim", "hiç sevmem", "bol limonlu severim", "az pişmiş istemem"]
+_HUY = ["akşam sekizden sonra aranmak istemem", "pazar günleri dinlenirim", "uzun mesaj okumam", "sabah erken kalkarım", "kalabalıktan hoşlanmam",
+        "cuma akşamları bahçedeyim", "gece vardiyasında çalışıyorum", "merdiven çıkmakta zorlanıyorum", "gözlüksüz okuyamam", "toz alerjim var"]
+_SOYAD = ["kaya", "demir", "yildiz", "aydin", "ozturk", "celik", "sahin", "arslan", "dogan", "kurt", "koc", "bulut", "tekin", "aksoy", "polat"]
+_ALAN = ["ornek.com", "posta.net", "kooperatif.org", "ciftlik.com.tr", "okulumuz.k12.tr", "dukkan.com", "atolye.net", "dernek.org.tr"]
+_SORGU_A = ["tohum", "kombi", "bisiklet", "buzdolabı", "traktör", "çamaşır makinesi", "telefon", "minibüs", "kümes", "sulama borusu", "arı kovanı", "soba"]
+_SORGU_B = ["arıza kodu", "bakım zamanı", "fiyatları", "yedek parçası", "kullanım kılavuzu", "temizliği", "garanti şartı", "kurulumu"]
+_NOT_SON = ["mavi kutuda", "üst rafta", "salı günü geliyor", "ayın onunda ödenecek", "komşuda duruyor", "kırmızı defterde yazılı", "arabanın torpidosunda",
+            "perşembeye kadar lazım", "tamirciye verildi", "kapının arkasında asılı", "çekmecenin en altında", "cumartesi teslim edilecek"]
+
+
+def _uret(ad: str, g: random.Random) -> str | None:
+    """Eğitimde serbest metin yuvası için birleşik değer (sınav havuzuna değmez)"""
+    c = g.choice
+    if ad == "repo":
+        return f"{c(_OWNER)}/{c(_REPO_A)}-{c(_REPO_B)}"
+    if ad == "anahtar":
+        e = c(_ESYA)  # "kapısı" → "kapısının" (iyelikten sonra ilgi eki: n + son ünlü + n)
+        return c([f"{c(_YER)} {e}", f"{c(_YER)} {e}n{e[-1]}n {c(_BILGI)}"])
+    if ad == "konu":
+        return f"{c(_KONU_A)} {c(_KONU_B)}"
+    if ad == "soz":
+        return f"{c(_SOZ_ZAMAN)} {c(_SOZ_EYLEM)}"
+    if ad == "hafiza":
+        return c([f"{c(_TAT)} {c(_TERCIH)}", c(_HUY)])
+    if ad == "not":
+        return f"{c(_YER)} {c(_ESYA)} {c(_NOT_SON)}"
+    if ad == "posta":
+        return f"{c(_OWNER)}.{c(_SOYAD)}@{c(_ALAN)}"
+    if ad == "sorgu":
+        return f"{c(_SORGU_A)} {c(_SORGU_B)}"
+    return None
+
+
+_URET_PAY = 0.75  # eğitimde yuvanın bu payı birleşik üretilir; kalanı eski havuzdan
+
+
 def _bol(xs: list, sinav: bool) -> list:
     k = max(1, len(xs) // 4)
     return xs[-k:] if sinav else xs[:-k]
@@ -137,7 +199,12 @@ class _Slot:
 
     def _sec(self, ad: str, xs: list):
         if ad not in self.v:
-            self.v[ad] = self.g.choice(_bol(xs, self.sinav))
+            x = None
+            if not self.sinav and self.g.random() < _URET_PAY:
+                x = _uret(ad, self.g)
+                if x is not None and x in _bol(xs, True):  # sınav değeri eğitimde görülmez
+                    x = None
+            self.v[ad] = x if x is not None else self.g.choice(_bol(xs, self.sinav))
         return self.v[ad]
 
     def _num(self, ad: str, xs: list):
@@ -769,8 +836,9 @@ def isler_rows(d: dict, n: int = N_TUR) -> list[dict]:
     out: list[dict] = []
     for cmd in sorted(IS):
         out += [x[0] for x in (is_satiri(g, cmd) for _ in range(n * len(IS[cmd]))) if x]
+    # 2027-01-02 (O13 karnesi: iş olmayan sözde %92 yanlış İş): "iş değil" satırları dört katı
     for konu in sorted(DEGIL_E):
-        out += [x for x in (degil_satiri(g, konu) for _ in range(n)) if x]
+        out += [x for x in (degil_satiri(g, konu) for _ in range(n * N_DEGIL)) if x]
     return out + [x for x in (eksik_satiri(g) for _ in range(n * 3)) if x]
 
 

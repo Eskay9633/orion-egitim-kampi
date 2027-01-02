@@ -76,6 +76,30 @@ HATA = {"herkes": "herkez", "yalnız": "yanlız", "yanlış": "yalnış", "her �
 DUZ = ["Yarın herkes saat {s}'de meydanda olacak.", "Bu işte yalnız değilsin, {ad} da yanında.", "Tarifte yanlış bir ölçü var, {n} kaşık yeterli.", "Pazardan her şey {n}00 liraya geldi.", "Sana bir şey soracağım, {s}'de müsait misin?", "Şimdi çıkıyorum, {n} dakika sonra oradayım.", "Yardımın için teşekkür ederim {ad}.",
        "Eğer yağmur yağarsa {s}'de evde buluşuruz.", "Toplantıya birkaç kişi geç kaldı, {n} dakika bekledik.", "Yeni program {n} gün sonra başlıyor.", "Köyümüze hoş geldiniz, {ad} sizi bekliyor.", "{ad} için küçük bir sürpriz hazırladık.", "Doktor günde {n} dakika egzersiz önerdi.", "Dükkânda {n} eski makine duruyor.",
        "Sergide pek çok orijinal resim vardı, {n} tanesini beğendim.", "Berber {s}'de açılıyor, tıraş için erken git."]
+# Geniş eğitim cümleleri (2027-01-02, O13 karnesi: yazı bölümü 0/30; model düzelteceği cümle yerine ezber cümle yazıyordu,
+# eğitimde 12 cümle yüzlerce kez görülmüştü). Eğitimde cümlelerin çoğu bu kalıplardan kurulur; her kalıpta HATA'dan bir
+# sözcük var, yuvalar kendi sözcüklerimiz. Sınav cümleleri (DUZ'un son dörtte biri) aynen kalır.
+DUZ_KALIP = ["{zaman} herkes {yer} toplanacak.", "{ad} bu işte yalnız kalmasın, {yer} bekliyorum.", "Listede yanlış bir sayı var, {n} {esya} yeterli.",
+             "{yer} her şey hazır, {zaman} başlıyoruz.", "{ad}, sana bir şey soracağım, {zaman} müsait misin?", "Şimdi çıkıyorum, {n} dakikaya {yer} olurum.",
+             "{esya} için teşekkür ederim {ad}.", "Eğer {zaman} yağmur yağarsa {yer} buluşuruz.", "{yer} birkaç {esya} kaldı, {ad} alacak.",
+             "Yeni program {zaman} başlıyor, {ad} haber verdi.", "{yer} hoş geldiniz, {ad} sizi bekliyor.", "{ad} için {yer} küçük bir sürpriz var.",
+             "{ad} her sabah {n} dakika egzersiz yapıyor.", "{yer} {n} eski makine duruyor.", "Pazarda pek çok {esya} vardı, {n} tanesini aldım.",
+             "{ad} {zaman} tıraş olmaya gidecek.", "Bu {esya} orijinal değil, {ad} fark etti.", "Eğer {ad} gelirse {yer} birkaç sandalye açalım.",
+             "{zaman} herkes {esya} getirsin, yanlış olmasın.", "Şimdi {ad} aradı, her şey yolunda."]
+DUZ_YER = ["meydanda", "okulun önünde", "kahvede", "pazar yerinde", "muhtarlıkta", "bahçede", "kütüphanede", "durakta", "camide", "sahilde", "fırının önünde", "kooperatifte"]
+DUZ_ZAMAN = ["yarın sabah", "bu akşam", "cumartesi", "pazartesi", "öğleden sonra", "saat 10'da", "hafta sonu", "bayramda", "salı günü", "akşam yemeğinden sonra"]
+DUZ_ESYA = ["kaşık", "kilo elma", "koli", "defter", "sandalye", "kavanoz", "fide", "bilet", "ekmek", "tabak", "şişe süt", "paket çay"]
+DUZ_URET_PAY = 0.75
+
+
+def _duz_cumle(g: random.Random, sinav: bool) -> str:
+    if not sinav and g.random() < DUZ_URET_PAY:
+        x = g.choice(DUZ_KALIP).format(zaman=g.choice(DUZ_ZAMAN), yer=g.choice(DUZ_YER), esya=g.choice(DUZ_ESYA), n=g.randint(2, 19),
+                                       ad=g.choice(_bol(ADLAR, False)))
+        return x[:1].upper() + x[1:]
+    return g.choice(_bol(DUZ, sinav)).format(s=g.choice(["7", "8", "9"]), n=g.randint(3, 9), ad=g.choice(_bol(ADLAR, sinav)))
+
+
 DUZELT_E = ["yazım hatası var mı, düzelt: {m}", "şunun imlasını düzeltir misin: {m}", "göndereceğim ama hata olmasın: {m}", "doğru yazılışıyla yaz: {m}", "bunu düzgün yaz: {m}"]
 DUZELT_S = ["öğretmen kızmasın, yazımını toparla: {m}"]
 YAPILACAK = ["markete uğra", "faturayı öde", "kuru temizlemeyi al", "toplantı notunu gönder", "çiçekleri sula", "annemi ara", "arabayı yıkat", "raporu bitir", "bilet al", "ilaçları yazdır", "çocuğun ödevine bak", "kargoyu ver", "yedek anahtar yaptır", "bavulu indir", "pil değiştir", "kitabı iade et"]
@@ -152,7 +176,7 @@ def kibar(g: random.Random, sinav: bool = False) -> dict | None:
 
 def duzelt(g: random.Random, sinav: bool = False) -> dict | None:
     n = 1 if sinav or g.random() < 0.6 else 2
-    dogru = " ".join(x.format(s=g.choice(["7", "8", "9"]), n=g.randint(3, 9), ad=g.choice(_bol(ADLAR, sinav))) for x in g.sample(_bol(DUZ, sinav), n))
+    dogru = " ".join(_duz_cumle(g, sinav) for _ in range(n))
     dogru = dogru.replace("9'de", "9'da")
     bozuk, liste = dogru, []
     for d_, y in HATA.items():
