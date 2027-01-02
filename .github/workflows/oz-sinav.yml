@@ -5,7 +5,7 @@ name: oz-sinav
 #   1. Sınav ilçesi kurulur (tohum >= 9 000 000; eğitim ilçeleri 1 000 000'dan başlar, bu tohumlara hiç inmez)
 #   2. Kurgu satırları → Sınav Salonu soruları; 2026-12-10 (sahibin kararı): AJAN BAŞINA 120 soru (16 × 120 = 1920),
 #      yarısına kadar ajanın kendi alanı, kalanı kendi motorunun köprü soruları (ajan-motor-sinavi.jsonl: işi doğru
-#      motora 'İş:' satırıyla vermek, motor sonucunu aktarmak). Soru başına ~19 sn → 8 paralel parça (~75 dk).
+#      motora 'İş:' satırıyla vermek, motor sonucunu aktarmak). Soru başına ~19 sn → 16 paralel parça (2027-01-02; önce 8).
 #   3. En yeni "sohbet-*" Release'indeki model (telefondakiyle aynı model.bin) cevaplar, süre bütçesiyle
 #   4. Alan ve ajan karnesi + aile çarpanı → "oz-sinav" Release'i (oz-sinav.json, carpan.json, sinav.jsonl)
 # kurgu-verisi yayın işi carpan.json'ı indirip seçimde aile sınırlarına uygular (kurgu.py --weights, [0,75; 1,5]).
@@ -62,7 +62,8 @@ jobs:
             echo "Tamamla: koşu $O, 16 parça"
           else
             echo "onceki=" >> $GITHUB_OUTPUT
-            echo 'parcalar=[0,1,2,3,4,5,6,7]' >> $GITHUB_OUTPUT
+            # 2027-01-02 (sahibin onayı): yeni sınav da 16 parça; sorular ve puanlayıcı aynı, yalnız paylaştırma
+            echo 'parcalar=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]' >> $GITHUB_OUTPUT
           fi
       - name: Önceki sınav ve kayıtlı parçalar
         if: steps.kip.outputs.onceki != ''
@@ -164,7 +165,7 @@ jobs:
         working-directory: core-model
         run: |
           DK="${{ github.event.inputs.dakika || '300' }}"
-          if [ -n "$ONCEKI" ]; then SET=../oz/kalan.jsonl; N=16; else SET=../oz/sinav.jsonl; N=8; fi
+          if [ -n "$ONCEKI" ]; then SET=../oz/kalan.jsonl; N=16; else SET=../oz/sinav.jsonl; N=16; fi
           python -m orion_core.oz_sinav "$SET" /tmp/m ../oz/parca-${{ matrix.parca }}.json --dakika "$DK" \
             --parca ${{ matrix.parca }} --parcalar $N
       - uses: actions/upload-artifact@v4
